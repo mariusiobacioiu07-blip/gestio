@@ -19,6 +19,7 @@ export function differences(doc: Doc, a: Resolution, b: Resolution): string[] {
     if (x.delivered !== y.delivered) found.push(`${line.name}, entregadas: ${x.delivered} / ${y.delivered}`);
     if (x.rejected !== y.rejected) found.push(`${line.name}, rechazadas: ${x.rejected} / ${y.rejected}`);
     if (x.rejected && y.rejected && x.reason !== y.reason) found.push(`${line.name}, motivo: ${x.reason ? rejectReasons[x.reason] : "—"} / ${y.reason ? rejectReasons[y.reason] : "—"}`);
+    if (x.condition && y.condition && x.condition !== y.condition) found.push(`${line.name}, estado: ${conditionText[x.condition]} / ${conditionText[y.condition]}`);
     const s = a.evidence.serials[line.id];
     const t = b.evidence.serials[line.id];
     if (s && t && s !== t) found.push(`${line.name}, nº de serie: ${s} / ${t}`);
@@ -26,6 +27,7 @@ export function differences(doc: Doc, a: Resolution, b: Resolution): string[] {
   return found;
 }
 
+const conditionText = { bueno: "buen estado", desperfecto: "con desperfecto" };
 const withExtras = (r: Resolution) => [r, ...(r.extras ?? [])];
 export const isOpen = (d: Discrepancy) => d.status === "abierta";
 export const openDiscrepancies = (stop: Stop) => (stop.discrepancies ?? []).filter(isOpen);

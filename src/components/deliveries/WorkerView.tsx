@@ -6,37 +6,62 @@ import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { outcomes, unitName, type ConfirmLevel } from "@/features/deliveries/config";
+import { dayOptions, details, isDue, isUnassigned, jornadas, memberJornadas, registeredBy, uses, worksOn } from "@/features/deliveries/assign";
+import { outcomes, type ConfirmLevel } from "@/features/deliveries/config";
 import { hasRecordBy, openDiscrepancies } from "@/features/deliveries/discrepancies";
 import { addDays } from "@/features/deliveries/seed";
 import { docGroups, docRef, hasQuickDoc, quantities, refWord, shopOf, stopStatus, uid, nowIso, workerName } from "@/features/deliveries/logic";
 import { invoiceExists, mobileStop, sampleImport } from "@/features/deliveries/service";
 import { DeviceProvider, useDeliveries, useDevice } from "@/features/deliveries/store";
-import type { Doc, Group, Stop } from "@/features/deliveries/types";
+import type { Data, Doc, Group, Stop, Unit } from "@/features/deliveries/types";
 import { ConfirmFlow } from "./ConfirmFlow";
 import { ScanSimulator, scanTypes } from "./ScanSimulator";
 import { StatusBadge } from "./StatusBadge";
 
 const byDocument: ConfirmLevel[] = ["pedido", "factura", "albaran"];
 
-/** La jornada y los móviles que la comparten. */
+/** El móvil de cada trabajador. */
 export function WorkerView() {
   const { server, config } = useDeliveries();
-  const unit = config.assignBy;
   return (
-    <CrewPhones unit={unit} unitLabel={unitName[unit]} groups={server.groups[unit]} personName={(id) => workerName(server, id)}
+    <CrewPhones people={server.workers} groups={jornadas(server, config)} roles={{ driver: uses(config, "conductor"), helper: uses(config, "ayudante") }}
       hint="Dos móviles independientes comparten la jornada. Para probarlo: deja uno sin cobertura, registra la misma entrega en los dos y recupera la conexión. Si coinciden, se suman las pruebas; si no, decide administración."
-      render={(phone, group) => (
+      render={(phone) => (
         <DeviceProvider value={phone.id}>
-          <Phone key={`${unit}-${group.id}`} title={phone.title} group={group} member={phone.member} />
+          <Phone key={phone.member} title={phone.title} member={phone.member} />
         </DeviceProvider>
       )} />
   );
 }
 
+/** Con quién, con qué, cuándo y desde dónde se trabaja. Solo lo que usa la empresa. */
+export function CrewInfo({ data, group, member, unit, driver }: { data: Data; group: Group; member: string; unit: Unit; driver: boolean }) {
+  const others = group.members.filter((m) => m !== member).map((m) => `${workerName(data, m)}${driver && m === group.members[0] ? " (conduce)" : ""}`);
+  return (
+    <div className="text-sm">
+      {unit === "trabajador" ? <p>Solo tu trabajo</p> : unit !== "pareja" && <p className="font-semibold">{group.name}</p>}
+      {others.length > 0 && <p>Con {others.join(", ")}</p>}
+      {details(data, group).map((d) => <p key={d.dim}>{d.label}: {d.value}</p>)}
+    </div>
+  );
+}
+
+/** Lo que esta persona ya ha registrado. Sigue aquí aunque cambien la configuración o las asignaciones. */
+export function History({ items, onOpen }: { items: { id: string; date: string; title: string; detail: string }[]; onOpen: (id: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <details className="rounded-2xl bg-white p-3 shadow-card" data-tour="historial-movil">
+      <summary className="flex min-h-11 cursor-pointer items-center font-bold">Mi historial ({items.length})</summary>
+      <ul className="divide-y divide-line">
+        {items.map((x) => <li key={x.id}><button type="button" onClick={() => onOpen(x.id)} className="min-h-12 w-full py-2 text-left text-sm"><b className="block">{x.title}</b><span className="text-ink-500">{x.date.split("-").reverse().join("/")} · {x.detail}</span></button></li>)}
+      </ul>
+    </details>
+  );
+}
+
 type Screen = { name: "day" } | { name: "stop"; id: string } | { name: "confirm"; id: string; docIds: string[] } | { name: "new" } | { name: "incident"; id: string };
 
-function Phone({ title, group, member }: { title: string; group: Group; member: string }) {
+function Phone({ title, member }: { title: string; member: string }) {
   const { view: data, config, outbox, online, failNext, synced, notice, setOnline, setFailNext, retry, enqueue, closeNotice, id: device } = useDevice();
   const unit = config.assignBy;
   const [screen, setScreen] = useState<Screen>({ name: "day" });
@@ -45,10 +70,18 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
   const [day, setDay] = useState(data.today);
 
   const go = (next: Screen) => { setToast(""); setScreen(next); };
-  const onDay = (s: Stop) => !config.planByDate || s.date === day;
-  const mine = data.stops.filter((s) => s.assigned[unit] === group.id && onDay(s)).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
-  const free = data.stops.filter((s) => !s.assigned[unit] && onDay(s) && s.docs.some((d) => !s.resolutions[d.id]));
   const resolved = (s: Stop) => s.docs.every((d) => s.resolutions[d.id]);
+  const onDay = (s: Stop) => !config.planByDate || isDue(data.today, day, s.date, !resolved(s));
+  const crews = memberJornadas(data, config, member, config.planByDate ? day : data.today);
+  /** Jornada en la que entra lo que esta persona cree o coja. */
+  const group = crews[0];
+  // Todo lo que le toca o ya registró, sea cual sea la forma de repartir.
+  const own = data.stops.filter((s) => worksOn(data, config, s, member));
+  const place = new Map(crews.map((g, i) => [g.id, i]));
+  const rank = (s: Stop) => place.get(s.assigned[unit] ?? "") ?? 99;
+  const mine = own.filter(onDay).sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.order - b.order);
+  const history = data.stops.filter((s) => registeredBy(s, member)).sort((a, b) => b.date.localeCompare(a.date));
+  const free = data.stops.filter((s) => isUnassigned(data, config, s) && onDay(s) && !resolved(s) && !mine.includes(s));
   const done = mine.filter(resolved).length;
   const load = new Map<string, number>();
   for (const s of mine) for (const doc of s.docs) if (!s.resolutions[doc.id]) for (const line of doc.lines) load.set(line.name, (load.get(line.name) ?? 0) + line.qty);
@@ -83,7 +116,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
   let content: React.ReactNode;
 
   if (screen.name === "new") {
-    content = <>{back({ name: "day" })}<NewFromPhone group={group} member={member} onDone={() => { setScreen({ name: "day" }); setToast("Entrega guardada"); }} /></>;
+    content = <>{back({ name: "day" })}<NewFromPhone groupId={group?.id} member={member} onDone={() => { setScreen({ name: "day" }); setToast("Entrega guardada"); }} /></>;
   } else if (screen.name === "confirm" && stop) {
     content = (
       <>
@@ -170,53 +203,9 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
       </>
     );
   } else {
-    const route = unit === "ruta" || unit === "vehiculo";
-    const vehicle = data.vehicles.find((v) => v.id === group.vehicleId);
-    content = (
+    const workList = (
       <>
-        <div>
-          <h2 className="text-2xl font-extrabold">Mi jornada</h2>
-          <p className="text-sm text-ink-500">{new Date(`${config.planByDate ? day : data.today}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}{config.planByDate ? "" : " · todo lo asignado"}</p>
-        </div>
-        {config.planByDate && !config.quickOnly && (
-          <Segmented label="Día" value={day} onChange={setDay} options={[{ id: data.today, label: "Hoy" }, { id: addDays(data.today, 1), label: "Mañana" }]} />
-        )}
-        <Panel>
-          <p className="font-bold">{workerName(data, member)}</p>
-          {!config.quickOnly && (
-            <>
-              {group.members.length > 1 && <p className="text-sm">{unit === "equipo" ? `${group.name}: ` : "Con "}{group.members.filter((m) => m !== member).map((m) => workerName(data, m)).join(", ")}</p>}
-              {unit === "trabajador" && <p className="text-sm">Solo tus entregas</p>}
-              {(unit === "ruta" || unit === "zona") && <p className="text-sm">{group.name}</p>}
-              {route && vehicle && <p className="text-sm">Vehículo: {vehicle.name} ({vehicle.plate})</p>}
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-                {[["Establecimientos", mine.length], ["Facturas", mine.reduce((n, s) => n + s.docs.length, 0)], ["Unidades", mine.reduce((n, s) => n + quantities(s).total, 0)]].map(([k, v]) => (
-                  <div key={k} className="rounded-xl bg-mist p-2"><dd className="text-xl font-extrabold">{v}</dd><dt className="text-xs">{k}</dt></div>
-                ))}
-              </dl>
-              <p className="mt-3 mb-1 text-sm font-semibold">{mine.length - done} pendientes · {done} completadas</p>
-              <ProgressBar label="Progreso de la jornada" value={done} max={mine.length} />
-              {unit === "vehiculo" && (
-                <details className="mt-3 rounded-xl bg-mist p-3 text-sm">
-                  <summary className="cursor-pointer font-bold">Carga pendiente del vehículo: {[...load.values()].reduce((a, b) => a + b, 0)} unidades</summary>
-                  <ul className="mt-2 space-y-1">{[...load].map(([name, qty]) => <li key={name}>{qty} × {name}</li>)}</ul>
-                </details>
-              )}
-            </>
-          )}
-          <div className="mt-3">{connection}</div>
-        </Panel>
-
-        {config.quickOnly ? (
-          <>
-            {newButton}
-            <ul className="space-y-2" aria-label="Entregas enviadas">
-              {data.stops.filter((s) => hasQuickDoc(s) && s.assigned[unit] === group.id).map((s) => <li key={s.id} className="rounded-xl bg-white p-3 shadow-card"><b>{shopOf(data, s).name}</b> · {s.docs.filter((d) => s.resolutions[d.id]?.evidence.photos.includes("documento")).map((d) => d.invoiceRef).join(", ")}</li>)}
-            </ul>
-          </>
-        ) : (
-          <>
-            {!mine.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay entregas asignadas para esta jornada.</p>}
+            {!mine.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No tienes entregas asignadas para este día.</p>}
             <ol className="space-y-2" data-tour="visitas-movil">
               {mine.map((s, i) => (
                 <li key={s.id} className="flex gap-2">
@@ -241,26 +230,73 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
               ))}
             </ol>
             {!config.freeOrder && <p className="text-sm text-ink-500">El orden de las paradas lo fija la empresa.</p>}
-            {config.allowUnassigned && (
+      </>
+    );
+    content = (
+      <>
+        <div>
+          <h2 className="text-2xl font-extrabold">Mi jornada</h2>
+          <p className="text-sm text-ink-500">{new Date(`${config.planByDate ? day : data.today}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}{config.planByDate ? "" : " · todo lo asignado"}</p>
+        </div>
+        {config.planByDate && !config.quickOnly && (
+          <Segmented label="Día" value={day} onChange={setDay} options={dayOptions(data.today, addDays(data.today, 1), own.filter((s) => !resolved(s)).map((s) => s.date))} />
+        )}
+        <Panel>
+          <p className="font-bold">{workerName(data, member)}</p>
+          {!config.quickOnly && (
+            <>
+              {crews.map((crew) => <CrewInfo key={crew.id} data={data} group={crew} member={member} unit={unit} driver={uses(config, "conductor")} />)}
+              {!crews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                {[["Establecimientos", mine.length], ["Facturas", mine.reduce((n, s) => n + s.docs.length, 0)], ["Unidades", mine.reduce((n, s) => n + quantities(s).total, 0)]].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-mist p-2"><dd className="text-xl font-extrabold">{v}</dd><dt className="text-xs">{k}</dt></div>
+                ))}
+              </dl>
+              <p className="mt-3 mb-1 text-sm font-semibold">{mine.length - done} pendientes · {done} completadas</p>
+              <ProgressBar label="Progreso de la jornada" value={done} max={mine.length} />
+              {crews.some((crew) => crew.vehicleId) && (
+                <details className="mt-3 rounded-xl bg-mist p-3 text-sm">
+                  <summary className="cursor-pointer font-bold">Carga pendiente del vehículo: {[...load.values()].reduce((a, b) => a + b, 0)} unidades</summary>
+                  <ul className="mt-2 space-y-1">{[...load].map(([name, qty]) => <li key={name}>{qty} × {name}</li>)}</ul>
+                </details>
+              )}
+            </>
+          )}
+          <div className="mt-3">{connection}</div>
+        </Panel>
+
+        {config.quickOnly && newButton}
+        {config.quickOnly && (
+          <ul className="space-y-2" aria-label="Entregas enviadas">
+              {own.filter(hasQuickDoc).map((s) => <li key={s.id} className="rounded-xl bg-white p-3 shadow-card"><b>{shopOf(data, s).name}</b> · {s.docs.filter((d) => s.resolutions[d.id]?.evidence.photos.includes("documento")).map((d) => d.invoiceRef).join(", ")}</li>)}
+            </ul>
+        )}
+        {config.quickOnly ? own.some((s) => !hasQuickDoc(s)) && (
+          <details className="rounded-2xl bg-white p-3 shadow-card" data-tour="trabajo-asignado">
+            <summary className="flex min-h-11 cursor-pointer items-center font-bold">Trabajo asignado antes ({own.filter((s) => !resolved(s)).length} pendientes)</summary>
+            <div className="space-y-2 pt-2">{workList}</div>
+          </details>
+        ) : workList}
+        {!config.quickOnly && config.allowUnassigned && (
               <Panel title="Entregas sin asignar">
+                {free.length > 0 && !group && <p className="mb-2 text-sm text-ink-700">Para coger trabajo tienes que estar en una jornada. Pídeselo a la oficina.</p>}
                 {free.length ? (
                   <ul className="space-y-2">
                     {free.map((s) => (
                       <li key={s.id} className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold">{shopOf(data, s).name}</span>
-                        <button type="button" className={buttonClass("soft", "sm")} onClick={() => enqueue({ type: "claim", stopId: s.id, unit, groupId: group.id, by: member, label: `Coger ${shopOf(data, s).name}` })}>Coger</button>
+                        <button type="button" disabled={!group} className={buttonClass("soft", "sm", "disabled:opacity-40")} onClick={() => group && enqueue({ type: "claim", stopId: s.id, unit, groupId: group.id, by: member, label: `Coger ${shopOf(data, s).name}` })}>Coger</button>
                       </li>
                     ))}
                   </ul>
                 ) : <p className="text-sm text-ink-500">No queda ninguna.</p>}
               </Panel>
             )}
-            {newButton}
-          </>
-        )}
+        {!config.quickOnly && newButton}
+        <History items={history.map((s) => ({ id: s.id, date: s.date, title: shopOf(data, s).name, detail: s.docs.filter((d) => s.resolutions[d.id]).map((d) => `${d.invoiceRef}: ${outcomes[s.resolutions[d.id].outcome].toLowerCase()}`).join(" · ") }))} onOpen={(id) => go({ name: "stop", id })} />
         <div className="grid grid-cols-2 gap-2">
           {types.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => setScanning(true)}><ScanLine className="size-5" aria-hidden="true" /> Escanear</button>}
-          <button type="button" className={buttonClass("soft", "md")} onClick={() => { enqueue({ type: "end_day", unit, groupId: group.id, by: member, label: "Fin de jornada" }); setToast("Jornada finalizada"); }}>Finalizar jornada</button>
+          {crews.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => { for (const g of memberJornadas(data, config, member)) enqueue({ type: "end_day", unit, groupId: g.id, by: member, label: "Fin de jornada" }); setToast("Jornada finalizada"); }}>Finalizar jornada</button>}
         </div>
       </>
     );
@@ -306,7 +342,7 @@ function IncidentForm({ stopId, member, shopName, onDone }: { stopId: string; me
 type Method = "foto" | "movil" | "qr" | "barras";
 
 /** Altas desde el móvil: solo aparecen los métodos que la empresa haya activado. */
-function NewFromPhone({ group, member, onDone }: { group: Group; member: string; onDone: () => void }) {
+export function NewFromPhone({ groupId, member, onDone }: { groupId?: string; member: string; onDone: () => void }) {
   const { config } = useDevice();
   const methods: { id: Method; label: string }[] = [
     ...(config.quickOnly || config.intro.includes("foto") ? [{ id: "foto" as const, label: "Foto" }] : []),
@@ -315,7 +351,7 @@ function NewFromPhone({ group, member, onDone }: { group: Group; member: string;
     ...(!config.quickOnly && config.intro.includes("barras") ? [{ id: "barras" as const, label: "Código de barras" }] : []),
   ];
   const [method, setMethod] = useState(methods[0]?.id);
-  const props = { group, member, onDone };
+  const props = { groupId, member, onDone };
   return (
     <Panel title="Nueva entrega">
       {methods.length > 1 && <div className="mb-3"><Segmented label="Cómo crear la entrega" value={method!} onChange={setMethod} options={methods} /></div>}
@@ -326,10 +362,10 @@ function NewFromPhone({ group, member, onDone }: { group: Group; member: string;
   );
 }
 
-type CreateProps = { group: Group; member: string; onDone: () => void };
+type CreateProps = { /** Sin jornada, la entrega queda pendiente de asignar en la oficina. */ groupId?: string; member: string; onDone: () => void };
 
 /** Modalidad rápida: fotografiar, confirmar y enviar. */
-function PhotoDelivery({ group, member, onDone }: CreateProps) {
+function PhotoDelivery({ groupId, member, onDone }: CreateProps) {
   const { view, config, enqueue } = useDevice();
   const [pages, setPages] = useState(0);
   const [client, setClient] = useState("Tienda Sol");
@@ -360,7 +396,7 @@ function PhotoDelivery({ group, member, onDone }: CreateProps) {
           {existing && !repeated && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{reference} ya existe: tu registro se unirá a esa factura, sin crear otra entrega.</p>}
           <button type="button" disabled={!checked || !client.trim() || repeated || (signed && !signature)} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}
             onClick={() => {
-              enqueue({ type: "add", label: `Entrega rápida · ${client}`, ...mobileStop(view, config, { client: client.trim(), invoiceRef: reference, groupId: group.id, by: member, pages, signature }, nowIso(view.today)) });
+              enqueue({ type: "add", label: `Entrega rápida · ${client}`, ...mobileStop(view, config, { client: client.trim(), invoiceRef: reference, groupId, by: member, pages, signature }, nowIso(view.today)) });
               onDone();
             }}>
             <Check className="size-6" aria-hidden="true" /> Confirmar y enviar
@@ -372,7 +408,7 @@ function PhotoDelivery({ group, member, onDone }: CreateProps) {
   );
 }
 
-function ManualDelivery({ group, member, onDone }: CreateProps) {
+function ManualDelivery({ groupId, member, onDone }: CreateProps) {
   const { view, config, enqueue } = useDevice();
   const [form, setForm] = useState({ client: "", invoice: "", product: "", qty: 1 });
   const repeated = Boolean(form.invoice.trim()) && invoiceExists(view, form.invoice);
@@ -380,7 +416,7 @@ function ManualDelivery({ group, member, onDone }: CreateProps) {
     <form className="space-y-2" onSubmit={(e) => {
       e.preventDefault();
       if (repeated) return;
-      enqueue({ type: "add", label: `Alta · ${form.client}`, ...mobileStop(view, config, { client: form.client.trim(), invoiceRef: form.invoice.trim(), groupId: group.id, by: member, lines: [{ name: form.product.trim(), qty: form.qty, price: 0 }] }, nowIso(view.today)) });
+      enqueue({ type: "add", label: `Alta · ${form.client}`, ...mobileStop(view, config, { client: form.client.trim(), invoiceRef: form.invoice.trim(), groupId, by: member, lines: [{ name: form.product.trim(), qty: form.qty, price: 0 }] }, nowIso(view.today)) });
       onDone();
     }}>
       <Field label="Cliente"><input required className={inputClass} value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} /></Field>
@@ -393,7 +429,7 @@ function ManualDelivery({ group, member, onDone }: CreateProps) {
   );
 }
 
-function CodeDelivery({ method, group, member, onDone }: CreateProps & { method: "qr" | "barras" }) {
+function CodeDelivery({ method, groupId, member, onDone }: CreateProps & { method: "qr" | "barras" }) {
   const { view, config, enqueue } = useDevice();
   const [read, setRead] = useState(false);
   const row = sampleImport(view, method).rows[0];
@@ -408,7 +444,7 @@ function CodeDelivery({ method, group, member, onDone }: CreateProps & { method:
           <p role="status" className="rounded-xl bg-mist p-3 text-sm"><b>{row.invoiceRef} · {row.client}</b><br />{row.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
           {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Ya existe. No se duplica.</p>}
           <button type="button" disabled={repeated} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")} onClick={() => {
-            enqueue({ type: "add", label: `Alta · ${row.client}`, ...mobileStop(view, config, { client: row.client, invoiceRef: row.invoiceRef, groupId: group.id, by: member, lines: row.lines }, nowIso(view.today)) });
+            enqueue({ type: "add", label: `Alta · ${row.client}`, ...mobileStop(view, config, { client: row.client, invoiceRef: row.invoiceRef, groupId, by: member, lines: row.lines }, nowIso(view.today)) });
             onDone();
           }}>Crear entrega</button>
         </>

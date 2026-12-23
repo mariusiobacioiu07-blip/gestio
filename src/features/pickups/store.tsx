@@ -8,6 +8,7 @@ import { uid as deliveryUid } from "@/features/deliveries/logic";
 import type { Operation as DeliveryOperation } from "@/features/deliveries/types";
 import { defaultConfig, type PickupConfig } from "./config";
 import { nowIso, uid } from "./logic";
+import { reconfigure, withDeliveries } from "./planning";
 import { createPickupSeed } from "./seed";
 import { applyPickup, deliverSends, hasQueuedSends, pickupNotice } from "./service";
 import type { PickupData, PickupOperation } from "./types";
@@ -22,6 +23,7 @@ const store = createDeviceStore<PickupData, PickupConfig, PickupOperation>({
   uid,
   apply: applyPickup,
   notice: pickupNotice,
+  reconfigure,
   hasQueuedSends,
   deliverSends,
 });
@@ -55,10 +57,10 @@ export function DeliveriesBridge({ children }: { children: React.ReactNode }) {
         const op = { ...action.op, id: deliveryUid("op"), status: "guardada" } as DeliveryOperation;
         dispatch({ type: "enqueue", device: action.device!, op: { type: "entrega", op, id: uid("op"), label: op.label, status: "guardada" } });
       },
-      office: () => undefined,
-      setConfig: () => undefined,
-      setFailSend: () => undefined,
-      reset: () => undefined,
+      office: (change: (data: DeliveriesValue["server"]) => DeliveriesValue["server"]) => pickups.office((data) => withDeliveries(data, config, change(data.deliveries), nowIso(data.today))),
+      setConfig: (shared: PickupConfig["shared"]) => pickups.setConfig({ ...config, shared, modified: true }),
+      setFailSend: pickups.setFailSend,
+      reset: pickups.reset,
     } as unknown as DeliveriesValue;
   }, [pickups]);
   return <DeliveriesContext.Provider value={value}>{children}</DeliveriesContext.Provider>;

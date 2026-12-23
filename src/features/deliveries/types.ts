@@ -17,8 +17,17 @@ export type Vehicle = { id: string; name: string; plate: string };
 
 /** Criterio principal de reparto. Cada uno organiza el trabajo en grupos distintos. */
 export type Unit = "trabajador" | "pareja" | "equipo" | "vehiculo" | "ruta" | "zona";
-/** Quién comparte una jornada: una persona, una pareja, un equipo, la dotación de un vehículo, una ruta o una zona. */
-export type Group = { id: string; name: string; members: string[]; vehicleId?: string };
+/** Todo lo que puede formar parte de una asignación. Se combinan entre sí. */
+export type Dim = "trabajador" | "conductor" | "ayudante" | "equipo" | "vehiculo" | "ruta" | "zona" | "fecha" | "turno" | "almacen" | "delegacion";
+export type Shift = "manana" | "tarde";
+/** Con quién, con qué y desde dónde se hace una jornada. Con conductores, el primero conduce y el segundo ayuda. */
+export type Crew = { members: string[]; vehicleId?: string; teamId?: string; zones?: string[]; shift?: Shift; warehouseId?: string; branchId?: string };
+/** Una jornada: ruta, vehículo, pareja, equipo, zona o persona, con lo que lleve asignado. */
+export type Group = Crew & { id: string; name: string; /** Cambios que solo valen un día. */ byDate?: Record<string, Partial<Crew>>; history?: HistoryEntry[] };
+/** Reparto habitual guardado para reutilizarlo. */
+export type Preset = { id: string; name: string; unit: Unit; groups: Record<string, Crew> };
+/** Situación en el momento de registrar. No cambia aunque después cambien el equipo o la configuración. */
+export type Stamp = { level: "general" | "establecimiento" | "pedido" | "factura" | "albaran"; group?: string; members: string[]; vehicleId?: string; shift?: Shift; warehouseId?: string; branchId?: string };
 
 export type Line = { id: string; ref: string; name: string; qty: number; price: number; barcode: string; serial: boolean };
 /** Un pedido con su factura y su albarán. Una visita puede tener varios. */
@@ -37,6 +46,8 @@ export type LineResult = {
   reason?: RejectReason;
   note?: string;
   photo?: boolean;
+  /** Estado de lo entregado, si la empresa lo controla. */
+  condition?: "bueno" | "desperfecto";
 };
 
 export type PhotoKind = "albaran" | "factura" | "mercancia" | "extra" | "documento";
@@ -67,6 +78,7 @@ export type Resolution = {
   by: string;
   at: string;
   evidence: Evidence;
+  stamp?: Stamp;
   /** Registros de otras personas que coinciden con este: aportan pruebas, no cantidades. */
   extras?: Resolution[];
 };
@@ -163,6 +175,9 @@ export type Data = {
   managers: string[];
   vehicles: Vehicle[];
   groups: Record<Unit, Group[]>;
+  presets: Preset[];
+  warehouses: { id: string; name: string }[];
+  branches: { id: string; name: string }[];
   stops: Stop[];
   incidents: Incident[];
   returns: ReturnItem[];

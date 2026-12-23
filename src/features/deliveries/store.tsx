@@ -1,6 +1,7 @@
 "use client";
 
 import { createDeviceStore, type NewOp } from "@/features/common/devices";
+import { regroup } from "./assign";
 import { defaultConfig, type DeliveryConfig } from "./config";
 import { applyOperation, duplicateNotice, nowIso, uid } from "./logic";
 import { deliverSends, loadData } from "./service";
@@ -19,6 +20,7 @@ const store = createDeviceStore<Data, DeliveryConfig, Operation>({
   uid,
   apply: applyOperation,
   notice: duplicateNotice,
+  reconfigure: regroup,
   hasQueuedSends: (data) => data.sends.some((s) => s.status === "en_cola"),
   deliverSends,
 });

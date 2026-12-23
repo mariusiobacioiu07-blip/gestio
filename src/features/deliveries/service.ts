@@ -4,6 +4,7 @@
  */
 import type { DeliveryConfig, IntroMethod } from "./config";
 import { isDisputed } from "./discrepancies";
+import { place } from "./assign";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { createSeed, emptyEvidence } from "./seed";
 import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
@@ -129,7 +130,7 @@ export function updateStop(source: Data, config: DeliveryConfig, stopId: string,
   if (stop.date !== changes.date) stop.history.push({ at, text: `Fecha cambiada a ${changes.date}` });
   if (shop.phone !== changes.phone || shop.address !== changes.address || shop.notes !== changes.notes) stop.history.push({ at, text: "Datos del cliente modificados" });
   stop.date = changes.date;
-  stop.assigned[unit] = changes.groupId;
+  if (previous !== changes.groupId) place(stop, unit, changes.groupId);
   Object.assign(shop, { phone: changes.phone, address: changes.address, notes: changes.notes });
   return data;
 }
@@ -138,7 +139,7 @@ export function updateStop(source: Data, config: DeliveryConfig, stopId: string,
 export function autoAssign(source: Data, unit: Unit, at: string) {
   const data: Data = structuredClone(source);
   let assigned = 0;
-  for (const stop of data.stops.filter((s) => !s.assigned[unit])) {
+  for (const stop of data.stops.filter((s) => !groupById(data, unit, s.assigned[unit]))) {
     const group = ruleGroup(data, unit, shopOf(data, stop).zone);
     const visit = openVisit(data, unit, stop.establishmentId, stop.date, group.id, stop.id);
     if (visit?.assigned[unit]) {
@@ -149,7 +150,7 @@ export function autoAssign(source: Data, unit: Unit, at: string) {
       for (const item of [...data.sends, ...data.returns, ...data.incidents]) if (item.stopId === stop.id) item.stopId = visit.id;
       data.stops = data.stops.filter((s) => s.id !== stop.id);
     } else {
-      stop.assigned[unit] = group.id;
+      place(stop, unit, group.id);
       stop.history.push({ at, text: `Asignada por regla de zona a ${group.name}` });
     }
     assigned += 1;
@@ -214,7 +215,7 @@ export function closeIncident(source: Data, incidentId: string): Data {
 export function mobileStop(
   data: Data,
   config: DeliveryConfig,
-  input: { client: string; invoiceRef: string; groupId: string; by: string; pages?: number; signature?: string; lines?: Draft["lines"] },
+  input: { client: string; invoiceRef: string; groupId?: string; by: string; pages?: number; signature?: string; lines?: Draft["lines"] },
   at: string,
 ) {
   const id = uid("m");
@@ -223,7 +224,7 @@ export function mobileStop(
   const establishment = known.length === 1 ? known[0] : newShop(input.client, "Sin dirección previa");
   const doc = newDoc(id, input.invoiceRef, input.lines ?? []);
   const stop: Stop = {
-    id, date: data.today, establishmentId: establishment.id, assigned: { [config.assignBy]: input.groupId }, order: data.stops.length, docs: [doc], resolutions: {},
+    id, date: data.today, establishmentId: establishment.id, assigned: input.groupId ? { [config.assignBy]: input.groupId } : {}, order: data.stops.length, docs: [doc], resolutions: {},
     history: [{ at, text: input.pages ? "Entrega rápida creada en el móvil" : "Alta desde el móvil" }],
   };
   if (input.pages) {

@@ -7,12 +7,12 @@ import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Field, inputClass, NumberStepper, Panel, ProgressBar, Segmented } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
-import { unitName } from "@/features/deliveries/config";
+import { CrewInfo, History, NewFromPhone } from "@/components/deliveries/WorkerView";
+import { dayOptions, jornadas, memberJornadas, uses } from "@/features/deliveries/assign";
 import { addDays } from "@/features/deliveries/seed";
 import { DeviceProvider } from "@/features/deliveries/store";
-import type { Group } from "@/features/deliveries/types";
 import { attemptTitle } from "@/features/pickups/files";
-import { allRecords, nowIso, orderById, personName, plural, returningFromDelivery, shopById, uid, visitById } from "@/features/pickups/logic";
+import { allRecords, dayText, nowIso, orderById, personName, plural, returningFromDelivery, shopById, uid, visitById, visitGroup, worksOnVisit } from "@/features/pickups/logic";
 import { visitOrders } from "@/features/pickups/planning";
 import { DeliveriesBridge, PickupDevice, usePickupDevice, usePickups } from "@/features/pickups/store";
 import type { Attempt, Measure, Order, PickupData, PickupRequest, Visit } from "@/features/pickups/types";
@@ -20,17 +20,17 @@ import { FailForm, PickForm, type AttemptTarget } from "./AttemptForm";
 import { Conditions, OrderBadge, productText } from "./parts";
 import { AttemptDocuments } from "./Receipt";
 
-export function WorkerView() {
+/** `combined`: la empresa usa también Entregas, así que el móvil puede crear entregas nuevas. */
+export function WorkerView({ combined = false }: { combined?: boolean }) {
   const { server, config } = usePickups();
-  const unit = config.shared.assignBy;
   return (
     <DeliveriesBridge>
-      <CrewPhones unit={unit} unitLabel={unitName[unit]} groups={server.deliveries.groups[unit]} personName={(id) => personName(server, id)}
+      <CrewPhones people={server.deliveries.workers} groups={jornadas(server.deliveries, config.shared)} roles={{ driver: uses(config.shared, "conductor"), helper: uses(config.shared, "ayudante") }}
         hint="Dos móviles comparten la jornada. Deja uno sin cobertura, registra la misma recogida en los dos y recupera la conexión: si coinciden cuenta una vez; si no, decide la oficina."
-        render={(phone, group) => (
+        render={(phone) => (
           <PickupDevice value={phone.id}>
             <DeviceProvider value={phone.id}>
-              <Phone key={`${unit}-${group.id}-${server.today}`} title={phone.title} group={group} member={phone.member} />
+              <Phone key={`${phone.member}-${server.today}`} title={phone.title} member={phone.member} combined={combined} />
             </DeviceProvider>
           </PickupDevice>
         )} />
@@ -43,12 +43,13 @@ type Screen =
   | { name: "visit"; id: string }
   | { name: "deliver"; id: string }
   | { name: "pick" | "fail"; orderId: string; taskId: string; visitId: string }
+  | { name: "new" }
   | { name: "request"; id: string }
   | { name: "document"; orderId: string; attemptId: string; visitId: string };
 
 const requestStatus = { pendiente: ["Esperando respuesta", "amber"], informacion: ["Piden información", "blue"], aprobada: ["Autorizada", "green"], rechazada: ["No autorizada", "red"] } as const;
 
-function Phone({ title, group, member }: { title: string; group: Group; member: string }) {
+function Phone({ title, member, combined }: { title: string; member: string; combined: boolean }) {
   const device = usePickupDevice();
   const { view: data, config, enqueue } = device;
   const unit = config.shared.assignBy;
@@ -58,9 +59,19 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
   const go = (next: Screen) => { setScreen(next); setToast(""); };
 
   const date = config.shared.planByDate ? day : data.today;
-  const visits = data.visits
-    .filter((v) => v.assigned[unit] === group.id && v.date === date && v.status !== "cancelada" && v.status !== "no_atendida")
-    .sort((a, b) => a.order - b.order);
+  const crews = memberJornadas(data.deliveries, config.shared, member, date);
+  /** Jornada en la que entra lo que esta persona cree o coja. */
+  const group = crews[0];
+  const { intro, quickOnly } = config.shared;
+  const canCreate = combined && (quickOnly || intro.some((m) => ["foto", "movil", "qr", "barras"].includes(m)));
+  // Todo lo suyo, sea cual sea la forma de repartir. Desactivar una funcionalidad no esconde lo que ya existe.
+  const own = data.visits.filter((v) => worksOnVisit(data, config, v, member) && v.status !== "cancelada" && v.status !== "no_atendida");
+  const place = new Map(crews.map((g, i) => [g.id, i]));
+  const rank = (v: Visit) => place.get(v.assigned[unit] ?? "") ?? 99;
+  const visits = own
+    .filter((v) => v.date === date || (!config.shared.planByDate && v.date > date))
+    .sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.order - b.order);
+  const history = own.filter((v) => v.status === "terminada" || data.orders.some((o) => o.attempts.some((a) => a.visitId === v.id)) || data.deliveries.stops.some((s) => s.id === v.stopId && Object.keys(s.resolutions).length > 0)).sort((a, b) => b.date.localeCompare(a.date));
   const work = (v: Visit) => {
     const stop = data.deliveries.stops.find((s) => s.id === v.stopId);
     return { stop, docs: stop?.docs.length ?? 0, openDocs: stop?.docs.filter((d) => !stop.resolutions[d.id]).length ?? 0, orders: visitOrders(data, v.id), openOrders: data.orders.filter((o) => o.task?.visitId === v.id).length };
@@ -129,30 +140,32 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
         {order && attempt ? <div data-tour="justificante"><AttemptDocuments data={data} config={config} order={order} attempt={attempt} internal={false} /></div> : <p>Documento no disponible.</p>}
       </>
     );
+  } else if (screen.name === "new") {
+    content = <><Back onClick={() => go({ name: "day" })}>Mi jornada</Back><NewFromPhone groupId={group?.id} member={member} onDone={() => { go({ name: "day" }); setToast("Entrega guardada"); }} /></>;
   } else if (screen.name === "request") {
     const visit = visitById(data, screen.id)!;
     content = <RequestForm visit={visit} member={member} onDone={(sent) => { go({ name: "visit", id: visit.id }); if (sent) setToast(config.unplanned === "permitido" ? "Orden creada. Ya puedes recogerla." : "Petición guardada. Sigue con la jornada mientras responden."); }} />;
   } else {
     const done = visits.filter(isDone).length;
-    const free = config.shared.allowUnassigned ? data.visits.filter((v) => !v.assigned[unit] && v.date === date && v.status === "prevista") : [];
+    const free = config.shared.allowUnassigned ? data.visits.filter((v) => !visitGroup(data, config, v) && v.date === date && v.status === "prevista") : [];
     const move = (i: number, by: number) => {
       const ids = visits.map((v) => v.id);
       [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
       enqueue({ type: "reorder", visitIds: ids, label: "Nuevo orden de paradas" });
     };
-    const vehicle = data.deliveries.vehicles.find((v) => v.id === group.vehicleId);
     content = (
       <>
         <div>
           <h2 className="text-2xl font-extrabold">Mi jornada</h2>
           <p className="text-sm text-ink-500">{new Date(`${date}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
-        {config.shared.planByDate && <Segmented label="Día" value={day} onChange={setDay} options={[{ id: data.today, label: "Hoy" }, { id: addDays(data.today, 1), label: "Mañana" }]} />}
+        {config.shared.planByDate && <Segmented label="Día" value={day} onChange={setDay} options={dayOptions(data.today, addDays(data.today, 1), own.filter((v) => v.status === "prevista").map((v) => v.date))} />}
         <Panel>
           <p className="font-bold">{personName(data, member)}</p>
-          <p className="text-sm">{group.name}{vehicle && ` · ${vehicle.name} (${vehicle.plate})`}</p>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-            {[["Visitas", visits.length], ["Entregas", visits.filter((v) => v.stopId).length], ["Recogidas", visits.reduce((n, v) => n + work(v).orders.length, 0)]].map(([k, v]) => (
+          {crews.map((crew) => <CrewInfo key={crew.id} data={data.deliveries} group={crew} member={member} unit={unit} driver={uses(config.shared, "conductor")} />)}
+          {!crews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
+          <dl className="mt-3 flex gap-2 text-center *:flex-1">
+            {[["Visitas", visits.length], ...(config.modules.entregas || visits.some((v) => work(v).stop) ? [["Entregas", visits.filter((v) => work(v).stop).length] as const] : []), ["Recogidas", visits.reduce((n, v) => n + work(v).orders.length, 0)]].map(([k, v]) => (
               <div key={k} className="flex flex-col-reverse rounded-xl bg-mist p-2"><dt className="text-xs">{k}</dt><dd className="text-xl font-extrabold">{v}</dd></div>
             ))}
           </dl>
@@ -160,7 +173,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
           <ProgressBar label="Progreso de la jornada" value={done} max={visits.length} />
           <div className="mt-3"><DeviceBar {...device} /></div>
         </Panel>
-        {!visits.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay visitas asignadas para este día.</p>}
+        {!visits.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No tienes visitas asignadas para este día.</p>}
         <ol className="space-y-2" data-tour="visitas-movil">
           {visits.map((v, i) => {
             const { docs, orders, openOrders } = work(v);
@@ -171,7 +184,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight font-bold">{shop.name}</span>
-                    <span className="block text-sm text-ink-500">{[docs && "1 entrega", orders.length && `${orders.length} recogida(s)`].filter(Boolean).join(" · ") || "Solo visita"}</span>
+                    <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && "1 entrega", orders.length && `${orders.length} recogida(s)`].filter(Boolean).join(" · ") || "Solo visita"}</span>
                     <Badge tone={isDone(v) ? "green" : "blue"}>{isDone(v) ? "Hecha" : openOrders ? `${openOrders} por recoger` : "Pendiente"}</Badge>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-brand-600" aria-hidden="true" />
@@ -188,15 +201,18 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
         </ol>
         {free.length > 0 && (
           <Panel title="Visitas sin asignar">
+            {!group && <p className="mb-2 text-sm text-ink-700">Para coger trabajo tienes que estar en una jornada. Pídeselo a la oficina.</p>}
             <ul className="space-y-2">
               {free.map((v) => (
                 <li key={v.id} className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{shopById(data, v.shopId).name}</span>
-                  <button type="button" className={buttonClass("soft", "sm")} onClick={() => enqueue({ type: "claim", visitId: v.id, unit, groupId: group.id, by: member, label: `Coger ${shopById(data, v.shopId).name}` })}>Coger</button></li>
+                  <button type="button" disabled={!group} className={buttonClass("soft", "sm", "disabled:opacity-40")} onClick={() => group && enqueue({ type: "claim", visitId: v.id, unit, groupId: group.id, by: member, label: `Coger ${shopById(data, v.shopId).name}` })}>Coger</button></li>
               ))}
             </ul>
           </Panel>
         )}
+        {canCreate && <button type="button" data-tour="nueva-movil" onClick={() => go({ name: "new" })} className={buttonClass(quickOnly ? "primary" : "outline", "lg", "w-full")}><PackagePlus className="size-5" aria-hidden="true" /> Nueva entrega</button>}
         <RequestList list={requests} member={member} />
+        <History items={history.map((v) => { const { docs, openDocs, orders } = work(v); const made = orders.filter((o) => allRecords(o).some((a) => a.visitId === v.id)).length; return { id: v.id, date: v.date, title: shopById(data, v.shopId).name, detail: [docs > openDocs && `${docs - openDocs} entrega(s)`, made && `${made} recogida(s) registrada(s)`].filter(Boolean).join(" · ") || "Visita terminada" }; })} onOpen={(id) => go({ name: "visit", id })} />
       </>
     );
   }

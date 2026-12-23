@@ -1,7 +1,8 @@
 /** Datos ficticios. Ninguna empresa, persona, dirección, teléfono ni matrícula es real. */
+import { stampOf, uses } from "./assign";
 import type { DeliveryConfig } from "./config";
-import { createSends, docRef, filePath, shopOf, stopFiles } from "./logic";
-import type { Data, Doc, Establishment, Evidence, Line, Outcome, RejectReason, Sector, Stop, Unit } from "./types";
+import { createSends, docRef, filePath, shopOf, stopFiles, zones } from "./logic";
+import type { Data, Doc, Establishment, Evidence, Group, Line, Outcome, RejectReason, Sector, Stop, Unit } from "./types";
 
 const catalog: Record<Exclude<Sector, "otro">, [string, number, boolean?][]> = {
   electro: [["Lavadora 8 kg", 389, true], ["Microondas 23 L", 119, true], ["Frigorífico combi", 549, true], ["Lavavajillas 60 cm", 429, true], ["Horno multifunción", 279, true], ["Placa de inducción", 239, true], ["Televisor 50\"", 399, true]],
@@ -63,28 +64,34 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
 
 
   const workers = ["Laura Vidal", "Diego Ruiz", "Marta Solís", "Iván Prieto", "Nuria Cano", "Óscar Lema"].map((name, i) => ({ id: `w${i + 1}`, name, vehicleId: `v${Math.floor(i / 2) + 1}` }));
-  const group = (id: string, name: string, members: string[], vehicleId?: string) => ({ id, name, members, vehicleId });
+  const group = (id: string, name: string, members: string[], vehicleId?: string): Group => ({ id, name, members, vehicleId });
   const groups: Data["groups"] = {
-    trabajador: workers.map((w) => group(w.id, w.name, [w.id])),
-    pareja: [group("p1", "Laura y Diego", ["w1", "w2"]), group("p2", "Marta e Iván", ["w3", "w4"]), group("p3", "Nuria y Óscar", ["w5", "w6"])],
-    equipo: [group("t1", "Equipo Azul", ["w1", "w3", "w5"]), group("t2", "Equipo Verde", ["w2", "w4", "w6"])],
+    trabajador: workers.map((w) => group(w.id, w.name, [w.id], w.vehicleId)),
+    pareja: [group("p1", "Laura y Diego", ["w1", "w2"], "v1"), group("p2", "Marta e Iván", ["w3", "w4"], "v2"), group("p3", "Nuria y Óscar", ["w5", "w6"], "v3")],
+    equipo: [...(config.assignBy !== "equipo" && uses(config, "equipo")
+      ? [group("t1", "Equipo Azul", ["w1", "w2"], "v1"), group("t2", "Equipo Verde", ["w3", "w4"], "v2"), group("t3", "Equipo Rojo", ["w5", "w6"], "v3")]
+      : [group("t1", "Equipo Azul", ["w1", "w3", "w5"], "v1"), group("t2", "Equipo Verde", ["w2", "w4", "w6"], "v2")])],
     vehiculo: [group("v1", "Furgón 1 · DEMO-001", ["w1", "w4"], "v1"), group("v2", "Camión 2 · DEMO-002", ["w3", "w6"], "v2"), group("v3", "Furgón 3 · DEMO-003", ["w5", "w2"], "v3")],
     ruta: [group("rt1", "Ruta Centro", ["w1", "w2"], "v1"), group("rt2", "Ruta Norte", ["w3", "w4"], "v2"), group("rt3", "Ruta Sur", ["w5", "w6"], "v3")],
-    zona: [group("z-Centro", "Zona Centro", ["w1", "w2"]), group("z-Norte", "Zona Norte", ["w3", "w4"]), group("z-Sur", "Zona Sur", ["w5"]), group("z-Este", "Zona Este", ["w6"])],
+    zona: [group("z-Centro", "Zona Centro", ["w1", "w2"], "v1"), group("z-Norte", "Zona Norte", ["w3", "w4"], "v2"), group("z-Sur", "Zona Sur", ["w5"], "v3"), group("z-Este", "Zona Este", ["w6"])],
   };
+  // Lo demás que puede llevar una jornada. Solo se ve si la empresa lo usa.
+  for (const [unit, list] of Object.entries(groups) as [Unit, Group[]][])
+    list.forEach((g, i) => Object.assign(g, {
+      zones: zones.filter((_, z) => z % list.length === i), shift: i % 3 === 2 ? "tarde" : "manana", warehouseId: i % 2 ? "al2" : "al1", branchId: i % 2 ? "dg2" : "dg1",
+      teamId: unit !== "equipo" && uses(config, "equipo") && i < 3 ? `t${i + 1}` : undefined,
+    }));
 
   // Cada criterio reparte las mismas visitas de una forma distinta. La última queda sin asignar.
-  const assignment = (i: number): Partial<Record<Unit, string>> =>
-    i === 14
-      ? {}
-      : {
-          trabajador: `w${(i % 6) + 1}`,
-          pareja: [0, 1, 2, 9, 10].includes(i) ? "p1" : [3, 4, 11, 12].includes(i) ? "p2" : "p3",
-          equipo: i % 2 ? "t2" : "t1",
-          vehiculo: `v${(i % 3) + 1}`,
-          ruta: i === 1 || (i >= 6 && i < 10) ? "rt2" : i < 6 ? "rt1" : "rt3",
-          zona: `z-${establishments[i].zone}`,
-        };
+  const example = (i: number): Record<Unit, string> => ({
+    trabajador: `w${(i % 6) + 1}`,
+    pareja: [0, 1, 2, 9, 10].includes(i) ? "p1" : [3, 4, 11, 12].includes(i) ? "p2" : "p3",
+    equipo: i % 2 ? "t2" : "t1",
+    vehiculo: `v${(i % 3) + 1}`,
+    ruta: i === 1 || (i >= 6 && i < 10) ? "rt2" : i < 6 ? "rt1" : "rt3",
+    zona: `z-${establishments[i].zone}`,
+  });
+  const assignment = (i: number): Stop["assigned"] => (i === 14 ? {} : { [config.assignBy]: example(i)[config.assignBy] });
 
   const stops: Stop[] = establishments.map((shop, i) => {
     const id = `s${i + 1}`;
@@ -112,6 +119,9 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
       { id: "v3", name: "Furgón 3", plate: "DEMO-003" },
     ],
     groups,
+    presets: [],
+    warehouses: [{ id: "al1", name: "Almacén Central" }, { id: "al2", name: "Almacén Norte" }],
+    branches: [{ id: "dg1", name: "Delegación Centro" }, { id: "dg2", name: "Delegación Norte" }],
     stops, incidents: [], returns: [], alerts: [], log: [], sends: [], reports: [], runs: [],
   };
 
@@ -148,7 +158,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
           : result === "parcial" || result === "rechazada"
             ? { ...emptyEvidence(), photos: ["mercancia"], signature: "demo", receiver: "Receptor de ejemplo" }
             : emptyEvidence();
-      stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence };
+      stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence, stamp: stampOf(data, config, stop) };
       doc.lines.forEach((line, l) => {
         const qty = lines[l].rejected;
         if (qty) data.returns.push({ id: `ret-${line.id}`, lineId: line.id, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });

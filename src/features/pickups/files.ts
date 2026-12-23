@@ -1,4 +1,5 @@
 /** Archivos simulados: expediente interno, justificante con retirada y constancia de visita sin retirada. */
+import { jornada } from "../deliveries/assign";
 import { folderPath } from "../deliveries/logic";
 import { failReasons, type PickupConfig } from "./config";
 import { personName, shopById, slug, visitById } from "./logic";
@@ -10,8 +11,7 @@ export const receiptName = (attempt: Attempt) => (picksGoods(attempt) ? "Justifi
 export function attemptFiles(data: PickupData, config: PickupConfig, order: Order, attempt: Attempt): string[] {
   const visit = visitById(data, attempt.visitId);
   const worker = data.deliveries.workers.find((w) => w.id === attempt.by);
-  const group = data.deliveries.groups[config.shared.assignBy].find((g) => g.id === visit?.assigned[config.shared.assignBy]);
-  const vehicleId = group?.vehicleId ?? worker?.vehicleId;
+  const vehicleId = attempt.stamp?.vehicleId ?? jornada(data.deliveries, config.shared, visit?.assigned[config.shared.assignBy], visit?.date)?.vehicleId ?? worker?.vehicleId;
   const operation = attempt.outcome === "completa" ? "recogida completa" : attempt.outcome === "parcial" ? "recogida parcial" : "no recogida";
   const place = (name: string) => folderPath(config.shared, {
     fecha: attempt.at.slice(0, 10), trabajador: personName(data, attempt.by), vehiculo: data.deliveries.vehicles.find((v) => v.id === vehicleId)?.name ?? "Sin vehículo",

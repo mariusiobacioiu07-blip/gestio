@@ -1,4 +1,5 @@
 /** Cálculos de Recogidas: cantidades, estados, condiciones, pruebas y avisos. No modifican nada. */
+import { jornada, registeredBy } from "../deliveries/assign";
 import { baseChecks, checkLabel, failReasons, proofLabel, proofs, type PickupConfig, type ProofGroup } from "./config";
 import type { Attempt, AttemptEvidence, AttemptLine, CheckId, CheckMode, Order, PickupData, ProofId, UnitState, Visit } from "./types";
 
@@ -18,7 +19,18 @@ export const orderById = (data: PickupData, id: string) => data.orders.find((o) 
 export const visitById = (data: PickupData, id?: string) => data.visits.find((v) => v.id === id);
 export const personName = (data: PickupData, id?: string) => data.deliveries.workers.find((w) => w.id === id)?.name ?? id ?? "—";
 export const visitGroup = (data: PickupData, config: PickupConfig, visit?: Visit) =>
-  data.deliveries.groups[config.shared.assignBy].find((g) => g.id === visit?.assigned[config.shared.assignBy]);
+  jornada(data.deliveries, config.shared, visit?.assigned[config.shared.assignBy], visit?.date);
+
+/** Quién hizo la visita, si ya consta; si no, quién la tiene ahora. */
+export function visitMembers(data: PickupData, config: PickupConfig, visit: Visit): string[] {
+  const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
+  const stamps = [...data.orders.flatMap((o) => allRecords(o).filter((a) => a.visitId === visit.id).map((a) => a.stamp)), ...Object.values(stop?.resolutions ?? {}).map((r) => r.stamp)];
+  const known = stamps.flatMap((s) => s?.members ?? []);
+  return visit.status !== "prevista" && known.length ? [...new Set(known)] : (visitGroup(data, config, visit)?.members ?? []);
+}
+/** El trabajo es de la persona: le llega lo asignado y conserva lo que registró, cambie lo que cambie después. */
+export const worksOnVisit = (data: PickupData, config: PickupConfig, visit: Visit, member: string) =>
+  visitMembers(data, config, visit).includes(member) || data.orders.some((o) => allRecords(o).some((a) => a.visitId === visit.id && a.by === member)) || data.deliveries.stops.some((s) => s.id === visit.stopId && registeredBy(s, member));
 
 /* ---------- Cantidades ---------- */
 

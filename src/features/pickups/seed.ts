@@ -2,7 +2,7 @@
 import { addDays, createSeed as createDeliveries } from "../deliveries/seed";
 import type { PickupConfig } from "./config";
 import { attemptFiles } from "./files";
-import { generateRecurring, linkWaiting } from "./planning";
+import { generateRecurring, linkWaiting, visitOrders } from "./planning";
 import { buildOrder, type DraftLine, type OrderDraft } from "./service";
 import { newSend } from "../deliveries/logic";
 import type { Attempt, AttemptEvidence, FailReason, Order, PickupData, Visit } from "./types";
@@ -60,6 +60,15 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
 
   linkWaiting(data, at(today, "07:30"));
   for (const order of data.orders) order.history.sort((a, b) => a.at.localeCompare(b.at));
+  // Una empresa empieza solo con datos de lo que ha elegido.
+  if (!config.modules.recogidas) {
+    Object.assign(data, { orders: [], requests: [], recurring: [], sends: [], receipts: [], alerts: [], runs: [], incidents: [], reports: [], differences: [] });
+    data.visits = data.visits.filter((v) => v.stopId);
+  }
+  if (!config.modules.entregas) {
+    Object.assign(deliveries, { stops: [], sends: [], returns: [], incidents: [], reports: [], runs: [] });
+    data.visits = data.visits.filter((v) => visitOrders(data, v.id).length).map((v) => ({ ...v, stopId: undefined }));
+  }
   return data;
 
   function pastVisit(stopId: string, when: string): Visit {

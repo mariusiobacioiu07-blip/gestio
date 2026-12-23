@@ -24,9 +24,12 @@ export type DeviceState<Data, Config, Op> = {
   failSend: boolean;
   /** Día en que empezó la demostración: al reiniciar se vuelve a él aunque se haya avanzado. */
   start: string;
+  /** Empresa ya configurada: sus datos no se rehacen al cambiar la configuración. */
+  live: boolean;
   /** Ya se ha hecho algo: cambiar la configuración no debe rehacer los datos de ejemplo. */
   touched: boolean;
 };
+export type Start<Config> = { today: string; /** Configuración de partida, si no es la de ejemplo. */ config?: Config; live?: boolean };
 export type DeviceAction<Data, Config, Op> =
   | { type: "enqueue"; device: DeviceId; op: Op }
   | { type: "status"; device: DeviceId; id: string; status: BaseOperation["status"] }
@@ -53,6 +56,8 @@ export type DeviceStoreOptions<Data, Config, Op> = {
   apply: (data: Data, config: Config, op: Op, server: boolean, at: string) => Data;
   /** Aviso para quien envía algo que otra persona ya había registrado. */
   notice: (data: Data, op: Op) => string | undefined;
+  /** Adapta lo ya registrado cuando cambia la configuración a mitad de uso. */
+  reconfigure?: (data: Data, from: Config, to: Config) => Data;
   hasQueuedSends: (data: Data) => boolean;
   deliverSends: (data: Data, fail: boolean, at: string) => Data;
 };
@@ -63,9 +68,9 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
   const now = (data: Data) => options.now(options.today(data));
   const newDevice = (): Device<Data, Op> => ({ snapshot: null, online: true, failNext: false, outbox: [], synced: 0 });
 
-  function initial(today: string): State {
-    const config = structuredClone(options.defaultConfig);
-    return { start: today, server: options.load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: false };
+  function initial({ today, config: base, live = false }: Start<Config>): State {
+    const config = structuredClone(base ?? options.defaultConfig);
+    return { start: today, server: options.load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: live, live };
   }
 
   const patch = (state: State, id: DeviceId, change: Partial<Device<Data, Op>>): State => ({ ...state, devices: { ...state.devices, [id]: { ...state.devices[id], ...change } } });
@@ -97,13 +102,13 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
       case "office":
         return { ...state, server: action.change(state.server), touched: true };
       case "config":
-        return { ...state, config: action.config, server: state.touched ? state.server : options.load(options.today(state.server), action.config) };
+        return { ...state, config: action.config, server: state.touched ? (options.reconfigure?.(state.server, state.config, action.config) ?? state.server) : options.load(options.today(state.server), action.config) };
       case "failSend":
         return { ...state, failSend: action.value };
       case "deliver":
         return { ...state, server: options.deliverSends(state.server, state.failSend, now(state.server)), failSend: false };
       case "reset":
-        return initial(state.start);
+        return initial({ today: state.start, config: state.live ? state.config : undefined, live: state.live });
     }
   }
 
@@ -131,8 +136,8 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
     );
   }
 
-  function useValue(today: string) {
-    const [state, dispatch] = useReducer(reducer, today, initial);
+  function useValue(start: Start<Config>) {
+    const [state, dispatch] = useReducer(reducer, start, initial);
     useSync(state.devices.a, "a", dispatch);
     useSync(state.devices.b, "b", dispatch);
     const viewA = useView(state, state.devices.a);
@@ -163,8 +168,8 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
   const Context = createContext<ReturnType<typeof useValue> | null>(null);
   const DeviceContext = createContext<DeviceId>("a");
 
-  function Provider({ today, children }: { today: string; children: React.ReactNode }) {
-    return <Context.Provider value={useValue(today)}>{children}</Context.Provider>;
+  function Provider({ children, ...start }: Start<Config> & { children: React.ReactNode }) {
+    return <Context.Provider value={useValue(start)}>{children}</Context.Provider>;
   }
 
   function useStore() {

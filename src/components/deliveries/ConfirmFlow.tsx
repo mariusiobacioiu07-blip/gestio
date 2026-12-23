@@ -3,17 +3,17 @@
 import { Camera, Check, MapPin, ScanLine } from "lucide-react";
 import { useState } from "react";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
-import { Badge, Choice, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
+import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type RequirementId } from "@/features/deliveries/config";
+import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type ControlDetail, type RequirementId } from "@/features/deliveries/config";
 import { hasRecordBy } from "@/features/deliveries/discrepancies";
 import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
 import { useDevice } from "@/features/deliveries/store";
 import type { Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason, Stop } from "@/features/deliveries/types";
 
-type LineState = { rejected: number; counted: number; checked: boolean; reason?: RejectReason; note?: string; photo?: boolean };
-const blank: LineState = { rejected: 0, counted: 0, checked: false };
+type LineState = { rejected: number; counted: number; checked: boolean; reason?: RejectReason; note?: string; photo?: boolean; seen: boolean; condition?: LineResult["condition"] };
+const blank: LineState = { rejected: 0, counted: 0, checked: false, seen: false };
 
 function ReasonSelect({ value, onChange, label }: { value?: RejectReason; onChange: (v: RejectReason) => void; label: string }) {
   return (
@@ -45,13 +45,13 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const group = groupOf(outcome);
   const own = outcome === "otro" && config.customOutcomes.includes(reason);
   const detailed = config.confirmLevel !== "general";
-  const has = (id: "producto" | "cantidades" | "serie" | "barras") => detailed && config.control.includes(id);
+  const has = (id: ControlDetail) => detailed && config.control.includes(id);
   const delivered = (line: Line) => (group === "fallida" || outcome === "rechazada" ? 0 : line.qty - (outcome === "parcial" ? get(line.id).rejected : 0));
   const amount = docs.reduce((n, d) => n + docAmount(d), 0);
   const rejectedLines = outcome === "parcial" ? lines.filter((l) => get(l.id).rejected > 0) : [];
   const { modes, reasons } = effectiveRequirements(config, outcome, amount, shop.sector, {
     rejected: rejectedLines.length > 0,
-    damaged: rejectedLines.some((l) => get(l.id).reason === "danado") || (outcome === "rechazada" && allReason === "danado"),
+    damaged: rejectedLines.some((l) => get(l.id).reason === "danado") || lines.some((l) => delivered(l) > 0 && get(l.id).condition === "desperfecto") || (outcome === "rechazada" && allReason === "danado"),
   });
   // Si una regla depende de la foto de la factura, se ofrece aunque no sea un requisito.
   if (group !== "fallida" && modes.foto_factura === "no" && config.rules.some((r) => r.active && r.trigger === "foto_factura")) modes.foto_factura = "opcional";
@@ -70,6 +70,9 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
     const s = get(line.id);
     if (has("producto") && !has("cantidades") && !s.checked) problems.push(`Marcar: ${line.name}`);
     if (has("cantidades") && s.counted !== delivered(line)) problems.push(`Contar: ${line.name} (${delivered(line)})`);
+    if (has("visual") && !s.seen) problems.push(`Comprobar a la vista: ${line.name}`);
+    if (has("estado") && !s.condition) problems.push(`Estado: ${line.name}`);
+    if (has("estado") && s.condition === "desperfecto" && !s.note?.trim()) problems.push(`Describe el desperfecto: ${line.name}`);
     if (has("barras") && !evidence.scannedLines.includes(line.id)) problems.push(`Escanear: ${line.name}`);
     if (has("serie") && line.serial && !evidence.serials[line.id]) problems.push(`Nº de serie: ${line.name}`);
   }
@@ -87,7 +90,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           const done = delivered(line);
           const rejected = group === "parcial" ? line.qty - done : 0;
           const s = get(line.id);
-          return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: s.note, photo: s.photo };
+          return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: s.note, photo: s.photo, condition: done > 0 ? s.condition : undefined };
         });
         return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: reason.trim() || undefined, lines: results, by: actorId, at, evidence: record };
       }),
@@ -172,8 +175,8 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
 
       {/* La entrega parcial siempre pide los productos: hay que saber qué se rechaza. */}
       {(detailed || outcome === "parcial") && group !== "fallida" && outcome !== "rechazada" && lines.length > 0 && (
-        <Panel title="Productos" action={config.confirmAll && outcome === "completa" && (has("producto") || has("cantidades")) ? (
-          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setState(Object.fromEntries(lines.map((l) => [l.id, { ...blank, checked: true, counted: l.qty }])))}>Confirmar todos</button>
+        <Panel title="Productos" action={config.confirmAll && outcome === "completa" && (has("producto") || has("cantidades") || has("visual")) ? (
+          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setState(Object.fromEntries(lines.map((l) => [l.id, { ...get(l.id), checked: true, seen: true, counted: l.qty }])))}>Confirmar todos</button>
         ) : undefined}>
           <ul className="divide-y divide-line">
             {lines.map((line) => {
@@ -196,7 +199,24 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
                   {delivered(line) > 0 && (
                     <>
                       {has("producto") && !has("cantidades") && <Choice label="Entregado" checked={s.checked} onChange={(checked) => patch(line.id, { checked })} />}
+                      {has("visual") && (
+                        <div className="flex items-center gap-3">
+                          <span className="grid w-20 shrink-0 overflow-hidden rounded-lg" aria-hidden="true"><PhotoThumb kind="mercancia" /></span>
+                          <div className="min-w-0 flex-1"><Choice label="Es el producto correcto" checked={s.seen} onChange={(seen) => patch(line.id, { seen })} /></div>
+                        </div>
+                      )}
                       {has("cantidades") && <div className="flex items-center justify-between gap-2"><span className="text-sm">Unidades contadas</span><NumberStepper label={`Contadas de ${line.name}`} value={s.counted} max={delivered(line)} onChange={(counted) => patch(line.id, { counted })} /></div>}
+                      {has("estado") && (
+                        <div className="space-y-2">
+                          <Segmented label={`Estado de ${line.name}`} value={s.condition ?? ""} onChange={(condition) => patch(line.id, { condition: condition as "bueno" })} options={[{ id: "bueno", label: "Buen estado" }, { id: "desperfecto", label: "Con desperfecto" }]} />
+                          {s.condition === "desperfecto" && (
+                            <>
+                              <input className={inputClass} aria-label={`Desperfecto de ${line.name}`} placeholder="Qué desperfecto tiene" value={s.note ?? ""} onChange={(e) => patch(line.id, { note: e.target.value })} />
+                              {action(Boolean(s.photo), s.photo ? "Foto del desperfecto añadida" : "Foto del desperfecto (simulada)", () => patch(line.id, { photo: true }))}
+                            </>
+                          )}
+                        </div>
+                      )}
                       {has("barras") && action(evidence.scannedLines.includes(line.id), evidence.scannedLines.includes(line.id) ? "Código verificado" : "Escanear código", () => note({ scannedLines: [...evidence.scannedLines, line.id] }), ScanLine)}
                       {has("serie") && line.serial && action(Boolean(evidence.serials[line.id]), evidence.serials[line.id] ?? "Escanear nº de serie", () => note({ serials: { ...evidence.serials, [line.id]: `SN-DEMO-${line.id.toUpperCase()}` } }), ScanLine)}
                     </>

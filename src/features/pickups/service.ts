@@ -2,13 +2,14 @@
  * Acciones de la oficina y entrada de operaciones del móvil. Para pasar a servicios reales
  * se sustituye este archivo (y la sincronización común) por llamadas a la API.
  */
+import { landing, place } from "../deliveries/assign";
 import type { IntroMethod } from "../deliveries/config";
 import { applyOperation, duplicateNotice } from "../deliveries/logic";
 import { deliverSends as deliverList, retrySend as retryList } from "../deliveries/service";
 import type { Send } from "../deliveries/types";
 import { decideDispute, openCancellation, recordAttempt } from "./attempts";
 import type { PickupConfig } from "./config";
-import { allRecords, edit, orderById, personName, quantities, returningFromDelivery, shopById, visitById } from "./logic";
+import { allRecords, edit, orderById, personName, quantities, returningFromDelivery, shopById, visitById, visitGroup } from "./logic";
 import { addVisit, finishVisit, linkWaiting } from "./planning";
 import type { CheckId, CheckMode, Destination, GoodsUnit, Measure, Order, PickupData, PickupOperation, PickupRequest } from "./types";
 import { close } from "./warehouse";
@@ -251,7 +252,12 @@ export function applyPickup(source: PickupData, config: PickupConfig, op: Pickup
     const deliveries = applyOperation(source.deliveries, config.shared, op.op, server, at);
     return edit({ ...source, deliveries }, (data) => {
       data.applied.push(op.id);
-      if (op.op.type === "add") addVisit(data, config, { shopId: op.op.establishment.id, date: op.op.stop.date, groupId: op.op.stop.assigned[config.shared.assignBy], stopId: op.op.stop.id }, at);
+      if (op.op.type === "add") {
+        // La entrega puede haberse unido a otra visita o estar repetida: manda lo que ha quedado.
+        const doc = op.op.stop.docs[0].id;
+        const stop = data.deliveries.stops.find((s) => s.docs.some((d) => d.id === doc));
+        if (stop) addVisit(data, config, { shopId: stop.establishmentId, date: stop.date, groupId: stop.assigned[config.shared.assignBy], stopId: stop.id }, at);
+      }
       if (server) linkWaiting(data, at);
     });
   }
@@ -273,11 +279,13 @@ export function applyPickup(source: PickupData, config: PickupConfig, op: Pickup
     }
     if (op.type === "claim") {
       const visit = visitById(data, op.visitId);
-      if (visit && !visit.assigned[op.unit]) {
-        visit.assigned[op.unit] = op.groupId;
+      const unit = config.shared.assignBy;
+      const groupId = landing(data.deliveries, config.shared, op.unit, op.groupId, op.by);
+      if (visit && groupId && !visitGroup(data, config, visit)) {
+        place(visit, unit, groupId);
         visit.history.push({ at, text: `${personName(data, op.by)} se la asigna` });
         const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
-        if (stop) stop.assigned[op.unit] ??= op.groupId;
+        if (stop && !stop.assigned[unit]) place(stop, unit, groupId);
       }
     }
     if (op.type === "reorder") op.visitIds.forEach((id, i) => { const visit = visitById(data, id); if (visit) visit.order = i; });

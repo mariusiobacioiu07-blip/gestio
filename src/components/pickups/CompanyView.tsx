@@ -9,8 +9,9 @@ import { buttonClass } from "@/components/ui/Button";
 import { destinationName } from "@/features/deliveries/logic";
 import { actions, triggers } from "@/features/pickups/config";
 import { attemptTitle } from "@/features/pickups/files";
+import { Assignments } from "@/components/assign/Assignments";
 import { dayText, daysBetween, nextAction, nowIso, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
-import { cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
+import { moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
 import { approveBatch, closeIncident, retrySend } from "@/features/pickups/service";
 import { usePickups } from "@/features/pickups/store";
 import type { Order, Visit } from "@/features/pickups/types";
@@ -19,9 +20,10 @@ import { OrderDetail, PlanForm } from "./OrderDetail";
 import { OrderBadge, productText, Warnings } from "./parts";
 import { openRequests, Requests, ReviewSection, toReview } from "./Review";
 
-type Section = "ordenes" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos";
+type Section = "ordenes" | "asignaciones" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos";
 
-export function CompanyView() {
+/** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
+export function CompanyView({ embedded = false }: { embedded?: boolean }) {
   const { server, config } = usePickups();
   const [section, setSection] = useState<Section>("ordenes");
   const [open, setOpen] = useState<string>();
@@ -33,7 +35,7 @@ export function CompanyView() {
   const order = open ? orderById(server, open) : undefined;
   const sections: { id: Section; label: string }[] = [
     { id: "ordenes", label: "Órdenes" }, { id: "pendientes", label: "Pendientes" }, { id: "permisos", label: `Permisos${permits ? ` (${permits})` : ""}` }, { id: "revisar", label: `Por revisar${review ? ` (${review})` : ""}` },
-    { id: "visitas", label: "Visitas" }, { id: "envios", label: "Envíos" }, { id: "avisos", label: "Avisos y reglas" },
+    { id: "visitas", label: "Visitas" }, ...(embedded ? [] : [{ id: "asignaciones" as const, label: "Asignaciones" }]), { id: "envios", label: "Envíos" }, { id: "avisos", label: "Avisos y reglas" },
   ];
   const finish = (text: string) => { setSheet(undefined); setMessage(text); };
   return (
@@ -57,6 +59,7 @@ export function CompanyView() {
       {section === "permisos" && <Requests />}
       {section === "revisar" && <ReviewSection />}
       {section === "visitas" && <VisitsSection />}
+      {section === "asignaciones" && <PickupAssignments />}
       {section === "envios" && <SendsSection />}
       {section === "avisos" && <AlertsSection />}
       <Sheet open={Boolean(order)} onClose={() => setOpen(undefined)} title={order ? `${order.code} · ${shopById(server, order.shopId).name}` : ""}>{order && <OrderDetail order={order} />}</Sheet>
@@ -135,6 +138,15 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
+/** Las asignaciones de toda la empresa: sirven a la vez a entregas y recogidas. */
+export function PickupAssignments() {
+  const { server, config, office } = usePickups();
+  return (
+    <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => ({ ...d, deliveries: change(d.deliveries) }))}
+      work={(id, date) => openVisits(server, config, id, date)} onMove={(from, to, date) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date))} />
+  );
+}
+
 const visitStatus: Record<Visit["status"], string> = { prevista: "Prevista", terminada: "Terminada", cancelada: "Cancelada", no_atendida: "Nadie acudió" };
 function VisitsSection() {
   const { server, config, office } = usePickups();
@@ -162,7 +174,7 @@ function VisitsSection() {
             return (
               <li key={v.id} className="space-y-2 rounded-xl border border-line p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b>{shop.name}</b><Badge tone={v.status === "prevista" ? "blue" : "neutral"}>{visitStatus[v.status]}</Badge></div>
-                <p>{dayText(v.date)} · {v.stopId ? "con entrega" : "sin entrega"} · {tasks.length ? `recoger ${tasks.map((o) => o.code).join(", ")}` : "nada por recoger"}</p>
+                <p>{dayText(v.date)} {config.modules.entregas && (v.stopId ? " · con entrega" : " · sin entrega")} · {tasks.length ? `recoger ${tasks.map((o) => o.code).join(", ")}` : "nada por recoger"}</p>
                 {v.status === "prevista" ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <select className={`${inputClass} min-w-0 flex-1`} aria-label={`Quién va a ${name}`} value={v.assigned[unit] ?? ""} onChange={(e) => office((d) => reassignVisit(d, config, v.id, e.target.value || undefined, nowIso(d.today)))}><option value="">Sin asignar</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
@@ -179,12 +191,12 @@ function VisitsSection() {
 }
 
 function SendsSection() {
-  const { server, office, failSend, setFailSend } = usePickups();
+  const { server, config, office, failSend, setFailSend } = usePickups();
   const [box, setBox] = useState<"internos" | "tienda" | "entregas">("internos");
   const sends = box === "internos" ? server.sends : box === "tienda" ? server.receipts : server.deliveries.sends;
   return (
     <Panel title="Envíos (simulados)" action={<InfoTip id="recogidas.envios" />}>
-      <Segmented label="Tipo de envío" value={box} onChange={setBox} options={[{ id: "internos", label: `Expediente interno (${server.sends.length})` }, { id: "tienda", label: `Copias para la tienda (${server.receipts.length})` }, { id: "entregas", label: `Entregas (${server.deliveries.sends.length})` }]} />
+      <Segmented label="Tipo de envío" value={box} onChange={setBox} options={[{ id: "internos", label: `Expediente interno (${server.sends.length})` }, { id: "tienda", label: `Copias para la tienda (${server.receipts.length})` }, ...(config.modules.entregas ? [{ id: "entregas" as const, label: `Entregas (${server.deliveries.sends.length})` }] : [])]} />
       <div className="my-3"><Choice checked={failSend} onChange={setFailSend} label="Simular que falla el próximo envío" hint="Quedará en error y podrás reintentarlo sin duplicarlo." /></div>
       {sends.length ? <SendList sends={sends} nameOf={destinationName} onRetry={(id) => office((d) => retrySend(d, id, nowIso(d.today)))} onApprove={(first) => office((d) => approveBatch(d, first.batch, nowIso(d.today)))} /> : <p className="text-sm text-ink-500">{box === "tienda" ? "Ninguna. Se activan en Configurar, al elegir correo o WhatsApp de la tienda." : "Todavía no hay envíos."}</p>}
     </Panel>

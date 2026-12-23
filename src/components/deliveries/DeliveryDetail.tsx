@@ -5,9 +5,10 @@ import { useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
+import { crewOf, details, uses } from "@/features/deliveries/assign";
 import { outcomes, rejectReasons, unitName } from "@/features/deliveries/config";
 import { isDisputed } from "@/features/deliveries/discrepancies";
-import { docAmount, docStatus, filePath, groupById, money, nowIso, quantities, shopOf, stopFiles, stopStatus, time, workerName, type FileItem } from "@/features/deliveries/logic";
+import { docAmount, docStatus, filePath, money, nowIso, quantities, shopOf, stopFiles, stopStatus, time, workerName, type FileItem } from "@/features/deliveries/logic";
 import { updateStop } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
@@ -20,8 +21,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
   const unit = config.assignBy;
   const shop = shopOf(server, stop);
   const name = (id?: string) => workerName(server, id);
-  const group = groupById(server, unit, stop.assigned[unit]);
-  const vehicle = server.vehicles.find((v) => v.id === group?.vehicleId);
+  const crew = crewOf(server, config, stop);
   const [form, setForm] = useState({ date: stop.date, groupId: stop.assigned[unit], phone: shop.phone, address: shop.address, notes: shop.notes });
   const [saved, setSaved] = useState(false);
   const sum = quantities(stop);
@@ -46,9 +46,10 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           {row("Cliente", shop.name)}
           {row("Dirección", shop.address)}
           {row("Teléfono", shop.phone)}
-          {row(unitName[unit], group?.name ?? "Sin asignar")}
-          {unit !== "trabajador" && row("Personas", group?.members.map(name).join(", ") ?? "—")}
-          {vehicle && row("Vehículo", `${vehicle.name} · ${vehicle.plate}`)}
+          {row(unitName[unit], crew.name ?? "Sin asignar")}
+          {uses(config, "conductor") && crew.members[0] && row("Conductor", name(crew.members[0]))}
+          {unit !== "trabajador" && (uses(config, "conductor") ? crew.members.length > 1 && row(uses(config, "ayudante") ? "Ayudante" : "Más personas", crew.members.slice(1).map(name).join(", ")) : row("Personas", crew.members.map(name).join(", ") || "—"))}
+          {details(server, { id: "", name: "", ...crew }).map((d) => <div key={d.dim}>{row(d.label, d.value)}</div>)}
           {row("Fecha", stop.date.split("-").reverse().join("/"))}
           {row("Importe", money(stop.docs.reduce((n, d) => n + docAmount(d), 0)))}
         </dl>
@@ -71,7 +72,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
                       const r = result?.lines.find((l) => l.lineId === line.id);
                       return (
                         <tr key={line.id} className="border-t border-line align-top">
-                          <td className="py-1 pr-2">{line.name}{r?.reason && <span className="block text-xs text-red-800">{rejectReasons[r.reason]}{r.note ? `: ${r.note}` : ""}</span>}{result?.evidence.serials[line.id] && <span className="block text-xs text-ink-500">{result.evidence.serials[line.id]}</span>}</td>
+                          <td className="py-1 pr-2">{line.name}{r?.condition === "desperfecto" && <span className="block text-xs text-amber-900">Con desperfecto: {r.note}</span>}{r?.reason && <span className="block text-xs text-red-800">{rejectReasons[r.reason]}{r.note ? `: ${r.note}` : ""}</span>}{result?.evidence.serials[line.id] && <span className="block text-xs text-ink-500">{result.evidence.serials[line.id]}</span>}</td>
                           <td className="text-right tabular-nums">{line.qty}</td>
                           <td className="text-right tabular-nums">{r ? r.delivered : "—"}</td>
                           <td className="text-right tabular-nums">{r ? r.rejected : "—"}</td>

@@ -1,4 +1,5 @@
 /** Reglas de negocio puras: estados, cantidades, requisitos, asignación y aplicación de operaciones. */
+import { isUnassigned, jornada, landing, place, stampOf, uses } from "./assign";
 import {
   actions, destinations, groupOf, outcomes, rejectReasons, triggers,
   type ActionId, type ConfirmLevel, type DeliveryConfig, type DestinationId, type FileKey, type RequirementId, type Rule, type TriggerId,
@@ -84,6 +85,8 @@ export const zones = ["Centro", "Norte", "Sur", "Este"];
 export function ruleGroup(data: Data, unit: Unit, zone: string) {
   const groups = data.groups[unit];
   const index = Math.max(0, zones.indexOf(zone));
+  const own = groups.find((g) => g.zones?.includes(zone));
+  if (own) return own;
   return groups[index % groups.length];
 }
 
@@ -199,7 +202,9 @@ export function stopFiles(data: Data, config: DeliveryConfig, stop: Stop): FileI
 
   const addRecord = ({ batch, docs, list, suffix, note, operation }: FileRecord) => {
     const { evidence, by, at } = list[0];
-    const refs = unique(docs.map((d) => docRef(d, config.confirmLevel)));
+    // Los nombres no cambian si después se modifica la configuración.
+    const level = list[0].stamp?.level ?? config.confirmLevel;
+    const refs = unique(docs.map((d) => docRef(d, level)));
     const end = suffix ? `_${suffix}` : "";
     const common = { batch, by, at, note, invoices: unique(docs.map((d) => d.invoiceRef)), operation: operation ?? operationName(list.map((r) => r.outcome)) };
     const add = (kind: FileKind, base: string, extension: string, signature?: string) => push({ ...common, kind, signature, name: `${base}${end}.${extension}` });
@@ -212,8 +217,10 @@ export function stopFiles(data: Data, config: DeliveryConfig, stop: Stop): FileI
     if (evidence.signature) add("firma", `${refs}_firma-receptor`, "png", evidence.signature);
     if (evidence.docScanned) add("escaneo", `${refs}_documento-escaneado`, "pdf");
     docs.forEach((doc, i) => {
+      for (const result of list[i].lines.filter((l) => l.photo && !l.rejected && l.condition === "desperfecto"))
+        add("rechazo", `${docRef(doc, level)}_desperfecto-${slug(doc.lines.find((l) => l.id === result.lineId)!.name)}`, "jpg");
       for (const result of list[i].lines.filter((l) => l.photo && l.rejected > 0))
-        add("rechazo", `${docRef(doc, config.confirmLevel)}_rechazo-${slug(doc.lines.find((l) => l.id === result.lineId)!.name)}`, "jpg");
+        add("rechazo", `${docRef(doc, level)}_rechazo-${slug(doc.lines.find((l) => l.id === result.lineId)!.name)}`, "jpg");
     });
   };
 
@@ -261,8 +268,9 @@ export function folderPath(config: DeliveryConfig, values: Record<FileKey, strin
 
 /** Ruta completa de un archivo con las carpetas en el orden que eligió la empresa. */
 export function filePath(data: Data, config: DeliveryConfig, stop: Stop, file: FileItem) {
-  const group = groupById(data, "vehiculo", stop.assigned.vehiculo);
-  const vehicleId = config.assignBy === "vehiculo" && group ? group.vehicleId : data.workers.find((w) => w.id === file.by)?.vehicleId;
+  const stamp = Object.values(stop.resolutions).find((r) => r.batch === file.batch)?.stamp;
+  const planned = uses(config, "vehiculo") ? (jornada(data, config, stop.assigned[config.assignBy], stop.date)?.vehicleId) : undefined;
+  const vehicleId = stamp?.vehicleId ?? planned ?? data.workers.find((w) => w.id === file.by)?.vehicleId;
   return folderPath(config, {
     fecha: file.at.slice(0, 10),
     trabajador: workerName(data, file.by),
@@ -344,7 +352,7 @@ function batchEvents(stop: Stop, batch: string) {
   return eventsFor({
     outcomes: list.map((r) => r.outcome),
     rejected: rejected.length > 0 || list.some((r) => r.outcome === "rechazada"),
-    damaged: rejected.some((l) => l.reason === "danado"),
+    damaged: rejected.some((l) => l.reason === "danado") || list.some((r) => r.lines.some((l) => l.condition === "desperfecto")),
     signed: list.some((r) => allEvidence(r).some((e) => e.signature)),
     invoicePhoto: list.some((r) => allEvidence(r).some((e) => e.photos.includes("factura"))),
   });
@@ -690,6 +698,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
     const stop = find(op.stopId);
     if (!stop) return data;
     // Un documento ya registrado no se registra dos veces (conductor y ayudante, reintentos).
+    for (const r of op.resolutions) r.stamp ??= stampOf(data, config, stop);
     const fresh = op.resolutions.filter((r) => !stop.resolutions[r.docId]);
     const again = op.resolutions.filter((r) => stop.resolutions[r.docId]);
     for (const r of again) recordAgain(data, config, stop, r, server, at);
@@ -720,6 +729,9 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
     // La misma factura no entra dos veces (reintentos, o alta previa en la oficina).
     if (invoiceTaken(data, doc.invoiceRef)) return data;
     if (!data.establishments.some((e) => e.id === op.establishment.id)) data.establishments.push(op.establishment);
+    const [[unit, groupId] = []] = Object.entries(incoming.assigned) as [Unit, string][];
+    const target = incoming.assigned[config.assignBy] ?? (unit && landing(data, config, unit, groupId, incoming.resolutions[doc.id]?.by));
+    incoming.assigned = target ? { [config.assignBy]: target } : {};
     let stop = openVisit(data, config.assignBy, incoming.establishmentId, incoming.date, incoming.assigned[config.assignBy]);
     if (stop) {
       stop.assigned[config.assignBy] ??= incoming.assigned[config.assignBy];
@@ -731,6 +743,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
       data.stops.push(stop);
     }
     const resolution = incoming.resolutions[doc.id];
+    if (resolution) (stop.resolutions[doc.id] ?? resolution).stamp ??= stampOf(data, config, incoming);
     if (server && resolution) deliver(stop, [resolution.batch]);
     else if (server) stop.receivedAt = at;
   } else if (op.type === "reorder") {
@@ -740,8 +753,9 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
     });
   } else if (op.type === "claim") {
     const stop = find(op.stopId);
-    if (stop && !stop.assigned[op.unit]) {
-      stop.assigned[op.unit] = op.groupId;
+    const groupId = landing(data, config, op.unit, op.groupId, op.by);
+    if (stop && groupId && isUnassigned(data, config, stop)) {
+      place(stop, config.assignBy, groupId);
       stop.history.push({ at, text: `${workerName(data, op.by)} coge la entrega desde el móvil` });
     }
   } else if (op.type === "end_day" && server) {

@@ -1,0 +1,61 @@
+import type { Group } from "../../../features/catalog/types";
+
+const both: Group["modules"] = ["entregas", "recogidas"];
+/** Apartados de la configuración, en el orden en que conviene decidirlos. */
+export const groups: Group[] = [
+  {
+    id: "funciones", title: "Funcionalidades", modules: both, intro: "Elige qué partes de Gestio usará tu empresa.",
+    choosing: "Puedes usar las dos a la vez: comparten equipo, rutas y clientes. Tiene que quedar al menos una.",
+    impact: { workers: "Verán solo el trabajo de las funcionalidades activas.", active: "Lo pendiente de una funcionalidad desactivada se guarda, pero deja de mostrarse.", future: "Lo nuevo solo se podrá crear en las activas." },
+  },
+  {
+    id: "entrada", title: "Cómo entra el trabajo", modules: both, tip: "comun.entrada", intro: "Decide de dónde salen las operaciones que gestionará tu empresa.",
+    choosing: "Puedes combinar todos los métodos que quieras. Lo que se repita se detecta y no se duplica.",
+    impact: { workers: "Solo cambia para ellos si activas o quitas la creación desde su móvil.", active: "Lo que ya ha entrado se queda como está.", future: "Aparecen o desaparecen los botones de alta e importación." },
+  },
+  {
+    id: "asignacion", title: "Organización y asignación", modules: both, tip: "comun.asignacion", intro: "Decide quién hace cada trabajo, con qué, cuándo y desde dónde.",
+    choosing: "Todo se puede combinar: una ruta puede llevar vehículo, conductor, ayudante, turno y almacén a la vez. Solo «Ayudantes» necesita que haya «Conductores».",
+    impact: { workers: "Cambia lo que ven en «Mi jornada» y con quién la comparten.", active: "Cada operación pendiente sigue con las mismas personas y el mismo vehículo siempre que la nueva organización los tenga. Ninguna se duplica.", future: "Lo nuevo se asignará con la nueva organización." },
+  },
+  {
+    id: "control", title: "Comprobación de la mercancía", modules: ["entregas"], tip: "entregas.control", intro: "Decide con qué detalle se comprueba lo que se entrega.",
+    choosing: "La forma de confirmar es una sola, porque cada entrega se cierra de una manera. Las comprobaciones por producto se pueden combinar todas.",
+    impact: { workers: "Cambian los pasos antes de confirmar.", active: "Las entregas ya confirmadas no se tocan. Las pendientes pedirán lo nuevo.", future: "Todas usarán el nuevo control." },
+  },
+  {
+    id: "pruebas", title: "Pruebas de la entrega", modules: ["entregas"], tip: "entregas.requisitos", intro: "Decide qué debe quedar demostrado según cómo termine la entrega.",
+    choosing: "Puedes pedir varias pruebas a la vez, y pueden ser distintas si la entrega es completa, parcial o no se realiza.",
+    impact: { workers: "No podrán confirmar sin las pruebas obligatorias.", active: "Las pendientes pedirán las nuevas pruebas. Las cerradas conservan las suyas.", future: "Todas pedirán las nuevas pruebas." },
+  },
+  {
+    id: "condiciones", title: "Condiciones de recogida", modules: ["recogidas"], tip: "recogidas.condiciones", intro: "Decide qué debe cumplir la mercancía para poder traerla.",
+    choosing: "Puedes exigir varias condiciones a la vez. El tipo de recogida y lo que pasa si algo falla son una sola elección, porque no pueden aplicarse dos respuestas distintas.",
+    impact: { workers: "Cambia lo que comprueban antes de cargar.", active: "Las órdenes pendientes usarán las nuevas condiciones, salvo las que tengan las suyas.", future: "Las órdenes nuevas nacerán con ellas." },
+  },
+  {
+    id: "justificantes", title: "Firmas y copia de la tienda", modules: ["recogidas"], tip: "recogidas.pruebas", intro: "Decide qué se firma y qué se queda la tienda.",
+    choosing: "Puedes combinar firmas, fotos y formas de entregar la copia. Lo imprevisto tiene una sola norma para que nadie dude en la tienda.",
+    impact: { workers: "Cambia lo que piden a la tienda y la copia que entregan.", active: "Los justificantes ya emitidos no cambian.", future: "Las próximas visitas usarán lo nuevo." },
+  },
+  {
+    id: "seguimiento", title: "Seguimiento y almacén", modules: ["recogidas"], tip: "recogidas.reprogramar", intro: "Decide qué pasa si no se puede recoger y cómo se comprueba lo que llega.",
+    choosing: "Quién programa la siguiente visita y cuántas personas comprueban son elecciones únicas. Los avisos se pueden usar todos a la vez.",
+    impact: { workers: "Puede cambiar cuándo les vuelve a aparecer una orden.", active: "Lo ya programado se mantiene.", future: "Los próximos intentos y recepciones usarán lo nuevo." },
+  },
+  {
+    id: "destino", title: "Documentación y envíos", modules: both, tip: "entregas.destino", intro: "Decide dónde llega la información y cómo se ordena.",
+    choosing: "Puedes usar varios destinos y varias carpetas a la vez. Revisar antes de enviar o enviar directamente se excluyen entre sí.",
+    impact: { workers: "Nada: siguen confirmando igual.", active: "Lo ya enviado no se reenvía.", future: "Los próximos expedientes irán a los nuevos destinos." },
+  },
+  {
+    id: "reglas", title: "Automatizaciones de Entregas", modules: ["entregas"], tip: "entregas.reglas", intro: "Decide qué hace Gestio solo cuando ocurre algo en una entrega.",
+    choosing: "Puedes tener todas las reglas que quieras, incluso varias para el mismo suceso.",
+    impact: { workers: "Solo les afectan las reglas que exigen o impiden algo al confirmar.", active: "No se aplican a lo ya registrado.", future: "Se ejecutan con los próximos registros." },
+  },
+  {
+    id: "reglas_recogidas", title: "Automatizaciones de Recogidas", modules: ["recogidas"], tip: "recogidas.reglas", intro: "Decide qué hace Gestio solo cuando ocurre algo en una recogida.",
+    choosing: "Puedes tener todas las reglas que quieras, incluso varias para el mismo suceso.",
+    impact: { workers: "Nada: trabajan igual.", active: "No se aplican a lo ya registrado.", future: "Se ejecutan con los próximos registros." },
+  },
+];

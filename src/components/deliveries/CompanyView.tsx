@@ -4,8 +4,10 @@ import { FolderOpen, Mail, Plug, Plus, Search, Server, Trash2, Upload, Workflow 
 import { useState } from "react";
 import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
+import { Assignments } from "@/components/assign/Assignments";
+import { crewOf, moveWork, openWork, shifts, uses } from "@/features/deliveries/assign";
 import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
-import { actionLabel, docStatus, filePath, groupById, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
+import { actionLabel, docStatus, filePath, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
 import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
@@ -17,11 +19,12 @@ import { SendGroups } from "./Sends";
 import { DocBadge, StatusBadge } from "./StatusBadge";
 
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
-type Section = "entregas" | "discrepancias" | "envios" | "archivos" | "automatizaciones";
+type Section = "entregas" | "asignaciones" | "discrepancias" | "envios" | "archivos" | "automatizaciones";
 type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado";
-const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "" };
+const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "", shift: "", warehouse: "", branch: "", zone: "" };
 
-export function CompanyView() {
+/** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
+export function CompanyView({ embedded = false }: { embedded?: boolean }) {
   const { server, config, office } = useDeliveries();
   const [section, setSection] = useState<Section>("entregas");
   const [quick, setQuick] = useState<Quick>("todas");
@@ -33,13 +36,14 @@ export function CompanyView() {
 
   const unit = config.assignBy;
   const groups = server.groups[unit];
-  const hasVehicles = unit === "vehiculo" || unit === "ruta";
+  const hasVehicles = uses(config, "vehiculo");
   // Repartiendo por vehículo, la columna del grupo ya es la del vehículo.
-  const vehicleColumn = unit === "ruta";
+  const vehicleColumn = hasVehicles && unit !== "vehiculo";
   const shop = (s: Stop) => shopOf(server, s);
-  const group = (s: Stop) => groupById(server, unit, s.assigned[unit]);
+  const crews = new Map(server.stops.map((s) => [s.id, crewOf(server, config, s)]));
+  const group = (s: Stop) => crews.get(s.id);
   const groupName = (s: Stop) => group(s)?.name ?? "Sin asignar";
-  const people = (s: Stop) => group(s)?.members.map((m) => workerName(server, m)).join(", ") ?? "—";
+  const people = (s: Stop) => group(s)?.members.map((m) => workerName(server, m)).join(", ") || "—";
   const vehicleName = (s: Stop) => server.vehicles.find((v) => v.id === group(s)?.vehicleId)?.name ?? "—";
   const status = (s: Stop) => stopStatus(s, server.today, unit);
   const pendingDocs = (s: Stop) => ["revision", "error", "bloqueada"].includes(docStatus(server, s.id));
@@ -70,6 +74,10 @@ export function CompanyView() {
     .filter((s) => !filters.vehicle || group(s)?.vehicleId === filters.vehicle)
     .filter((s) => !filters.group || (s.assigned[unit] ?? "ninguno") === filters.group)
     .filter((s) => !filters.date || s.date === filters.date)
+    .filter((s) => !filters.shift || group(s)?.shift === filters.shift)
+    .filter((s) => !filters.warehouse || group(s)?.warehouseId === filters.warehouse)
+    .filter((s) => !filters.branch || group(s)?.branchId === filters.branch)
+    .filter((s) => !filters.zone || shop(s).zone === filters.zone)
     // En el envío rápido, lo recién recibido va primero.
     .sort((a, b) => (config.quickOnly ? Number(hasQuickDoc(b)) - Number(hasQuickDoc(a)) : 0) || sortKey(a).localeCompare(sortKey(b), "es"));
   const selected = server.stops.find((s) => s.id === open);
@@ -145,12 +153,14 @@ export function CompanyView() {
 
       <div data-tour="secciones"><Segmented label="Sección del panel" value={section} onChange={setSection} options={[
         { id: "entregas", label: "Entregas" },
+        ...(embedded ? [] : [{ id: "asignaciones" as const, label: "Asignaciones" }]),
         { id: "discrepancias", label: disputes ? `Discrepancias (${disputes})` : "Discrepancias" },
         { id: "envios", label: "Envíos" },
         { id: "archivos", label: "Archivos" },
         { id: "automatizaciones", label: "Reglas" },
       ]} /></div>
 
+      {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega" work={(id, date) => openWork(server, unit, id, date).length} onMove={(from, to, date) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date))} />}
       {section === "entregas" && (
         <>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-tour="cifras">
@@ -175,6 +185,10 @@ export function CompanyView() {
               {select("Trabajador", "worker", server.workers)}
               {hasVehicles && select("Vehículo", "vehicle", server.vehicles)}
               {unit !== "trabajador" && unit !== "vehiculo" && select(unitName[unit], "group", [...groups, { id: "ninguno", name: "Sin asignar" }])}
+              {uses(config, "zona") && unit !== "zona" && select("Zona", "zone", zones.map((z) => ({ id: z, name: z })))}
+              {uses(config, "turno") && select("Turno", "shift", shifts)}
+              {uses(config, "almacen") && select("Almacén", "warehouse", server.warehouses)}
+              {uses(config, "delegacion") && select("Delegación", "branch", server.branches)}
               <input type="date" className={inputClass} aria-label="Filtrar por fecha" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

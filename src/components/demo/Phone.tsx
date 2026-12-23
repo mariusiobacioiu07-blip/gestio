@@ -7,44 +7,46 @@ import { Badge, Field, inputClass, Panel, Segmented } from "@/components/demo/ui
 import { buttonClass } from "@/components/ui/Button";
 import type { BaseOperation, DeviceId } from "@/features/common/devices";
 
-type Crew = { id: string; name: string; members: string[]; vehicleId?: string };
-const crewUnits = ["pareja", "vehiculo", "ruta", "zona"];
+type Crew = { id: string; name: string; members: string[] };
 
-/** La jornada y los móviles que la comparten. */
-export function CrewPhones<G extends Crew>({ unit, unitLabel, groups, personName, hint, render }: {
-  unit: string;
-  unitLabel: string;
-  groups: G[];
-  personName: (id: string) => string;
+/**
+ * Móviles de la demostración. Cada uno es de una persona, tenga o no jornada: la aplicación no depende
+ * de cómo reparta la empresa. Si comparte la jornada con alguien, se enseña también el segundo móvil.
+ */
+export function CrewPhones({ people, groups, roles, hint, render }: {
+  people: { id: string; name: string }[];
+  /** Jornadas de hoy, solo para saber con quién se comparte el trabajo. */
+  groups: Crew[];
+  /** La empresa distingue conductor y ayudante: el primero conduce. */
+  roles: { driver: boolean; helper: boolean };
   hint: string;
-  render: (phone: { id: DeviceId; member: string; title: string }, group: G) => React.ReactNode;
+  render: (phone: { id: DeviceId; member: string; title: string }) => React.ReactNode;
 }) {
-  const [groupId, setGroupId] = useState("");
+  const busy = groups.find((g) => g.members.length)?.members[0];
   const [picked, setPicked] = useState<Partial<Record<DeviceId, string>>>({});
   const [shown, setShown] = useState<DeviceId>("a");
-  const group = groups.find((g) => g.id === groupId) ?? groups[0];
-  const owner = (device: DeviceId, fallback?: string) => (picked[device] && group.members.includes(picked[device]!) ? picked[device]! : fallback);
-  const first = owner("a", group.members[0])!;
-  const second = owner("b", group.members.find((m) => m !== first));
-  const phones: { id: DeviceId; member: string; title: string }[] = [
-    { id: "a", member: first, title: crewUnits.includes(unit) && group.members.length > 1 ? "Móvil del conductor" : "Móvil 1" },
-    ...(second && second !== first ? [{ id: "b" as const, member: second, title: crewUnits.includes(unit) ? "Móvil del ayudante" : "Móvil 2" }] : []),
-  ];
+  const first = picked.a ?? busy ?? people[0].id;
+  const group = groups.find((g) => g.members.includes(first));
+  const mates = group?.members.filter((m) => m !== first) ?? [];
+  const second = picked.b && mates.includes(picked.b) ? picked.b : mates[0];
+  const role = (member: string, other: string) => (!group || group.members.length < 2 ? other : roles.driver && member === group.members[0] ? "Móvil del conductor" : roles.helper && member === group.members[1] ? "Móvil del ayudante" : other);
+  const phones: { id: DeviceId; member: string; title: string }[] = [{ id: "a", member: first, title: role(first, "Móvil 1") }, ...(second ? [{ id: "b" as const, member: second, title: role(second, "Móvil 2") }] : [])];
   const active = phones.some((p) => p.id === shown) ? shown : "a";
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? id;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="sr-only">Aplicación del trabajador</h1>
       <Panel>
         <div data-tour="jornada">
-          <Field label={`Jornada (reparto por ${unitLabel.toLowerCase()})`}>
-            <select className={inputClass} value={group.id} onChange={(e) => { setGroupId(e.target.value); setPicked({}); }}>
-              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}{unit === "trabajador" ? "" : ` · ${g.members.map((m) => personName(m).split(" ")[0]).join(", ")}`}</option>)}
+          <Field label="¿De quién es el móvil?">
+            <select className={inputClass} value={first} onChange={(e) => setPicked({ a: e.target.value })}>
+              {people.map((p) => { const mine = groups.filter((g) => g.members.includes(p.id) && g.name !== p.name).map((g) => g.name); return <option key={p.id} value={p.id}>{p.name}{mine.length ? ` · ${mine.join(", ")}` : groups.some((g) => g.members.includes(p.id)) ? "" : " · sin jornada hoy"}</option>; })}
             </select>
           </Field>
         </div>
         <p className="mt-2 text-sm text-ink-500">
-          {phones.length > 1 ? hint : "Con este reparto, esta jornada es de una sola persona y usa un móvil."}
+          {phones.length > 1 ? hint : group ? "Esta persona no comparte la jornada con nadie: usa un móvil." : "Hoy no está en ninguna jornada. Puede entrar igualmente y consultar lo que ha registrado."}
         </p>
         {phones.length > 1 && (
           <div className="mt-2 lg:hidden">
@@ -56,14 +58,14 @@ export function CrewPhones<G extends Crew>({ unit, unitLabel, groups, personName
         {phones.map((phone) => (
           <div key={phone.id} className={`${active === phone.id ? "" : "hidden lg:block"} min-w-0`}>
             <p className="mb-1 text-center text-sm font-bold text-ink-700">{phone.title}</p>
-            {group.members.length > 2 && (
+            {phone.id === "b" && mates.length > 1 && (
               <div className="mb-2">
-                <select className={inputClass} aria-label={`Quién usa el ${phone.title.toLowerCase()}`} value={phone.member} onChange={(e) => setPicked({ ...picked, a: first, b: second, [phone.id]: e.target.value })}>
-                  {group.members.filter((m) => m === phone.member || !phones.some((p) => p.member === m)).map((m) => <option key={m} value={m}>{personName(m)}</option>)}
+                <select className={inputClass} aria-label="Quién usa el segundo móvil" value={phone.member} onChange={(e) => setPicked({ ...picked, b: e.target.value })}>
+                  {mates.map((m) => <option key={m} value={m}>{nameOf(m)}</option>)}
                 </select>
               </div>
             )}
-            {render(phone, group)}
+            {render(phone)}
           </div>
         ))}
       </div>

@@ -1,0 +1,186 @@
+// Catálogo de opciones: explicaciones, comportamiento, dependencias, recomendaciones, resumen, cambios y guardado.
+const { contador, cargarLogica } = require("./apoyo");
+const cargar = cargarLogica("catalog");
+const C = cargar("catalog"), R = cargar("recommend"), S = cargar("summary"), X = cargar("changes"), G = cargar("storage");
+const P = cargar("pickups/config"), D = cargar("deliveries/config"), A = cargar("deliveries/assign");
+const { ok, fin } = contador();
+/** Muestra solo el punto en el que dos valores empiezan a ser distintos. */
+const distinto = (a, b) => {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return `…${a.slice(Math.max(0, i - 60), i + 60)} ≠ …${b.slice(Math.max(0, i - 60), i + 60)}`;
+};
+const claves = (x) => (Array.isArray(x) ? x.map(claves) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, claves(x[k])])) : x);
+const igual = (x, y, m) => { const a = claves(x), b = claves(y); return ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${distinto(JSON.stringify(a) ?? "", JSON.stringify(b) ?? "")}`); };
+const clone = structuredClone;
+const plantillas = P.templates.map((t) => t.config);
+
+/* ---------- Ninguna opción sin explicación ---------- */
+const palabras = (t) => t.trim().split(/\s+/).length;
+const sinTildes = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+igual(new Set(C.options.map((o) => o.id)).size, C.options.length, "Identificadores únicos");
+const breves = new Map();
+for (const o of C.options) {
+  for (const campo of ["short", "long", "benefit", "who", "staff", "example"]) ok(o.text?.[campo]?.trim(), `${o.id}: falta ${campo}`);
+  ok(o.text.short.startsWith("Permite "), `${o.id}: la explicación no dice qué capacidad obtiene la empresa`);
+  ok(palabras(o.text.short) >= 7 && palabras(o.text.short) <= 26, `${o.id}: explicación de ${palabras(o.text.short)} palabras`);
+  ok(!/\b(pulsa|haz clic|marca la casilla|API REST|JSON|endpoint)\b/i.test(o.text.short), `${o.id}: la explicación es una instrucción o un tecnicismo`);
+  ok(!breves.has(o.text.short), `${o.id}: repite la explicación de ${breves.get(o.text.short)}`);
+  breves.set(o.text.short, o.id);
+  ok(sinTildes(o.text.short) !== sinTildes(o.name), `${o.id}: repite el nombre`);
+  ok(o.effect.trim() && o.question.trim() && o.name.trim(), `${o.id}: sin comportamiento descrito`);
+  ok(C.groups.some((g) => g.id === o.group), `${o.id}: apartado inexistente`);
+}
+for (const p of C.rulePieces) ok(p.text?.short?.startsWith("Permite ") && p.text.example, `${p.module}.${p.kind}.${p.id}: sin explicación`);
+for (const p of C.planned) ok(p.short.startsWith("Permitirá "), `${p.name}: debe presentarse como futuro`);
+igual(C.planned.length + 2, 18, "Dieciocho funcionalidades");
+for (const g of C.groups) ok(g.title && g.intro && g.choosing && g.impact.workers && g.impact.active && g.impact.future, `${g.id}: apartado incompleto`);
+// Los textos pedidos, al pie de la letra.
+const literales = {
+  "control.producto": "Permite controlar por separado cada producto incluido en una entrega o recogida.",
+  "control.cantidades": "Permite conocer cuántas unidades de cada producto se han entregado, recogido, rechazado o quedado pendientes.",
+  "control.serie": "Permite identificar y realizar el seguimiento individual de cada unidad mediante su número de serie.",
+  "control.visual": "Permite que los trabajadores verifiquen los productos sin necesidad de introducir códigos manualmente.",
+  "control.estado": "Permite registrar y controlar daños, desperfectos y condiciones de los productos durante las operaciones.",
+  "control.barras": "Permite identificar y comprobar los productos mediante el escaneo de sus códigos de barras.",
+  "control.conjunta": "Permite agilizar las operaciones confirmando varios productos o documentos mediante una sola acción cuando corresponda.",
+  "entrada.manual": "Permite a la empresa registrar directamente sus operaciones desde el panel de administración.",
+  "entrada.pdf": "Permite incorporar información procedente de documentos PDF, como facturas, albaranes y hojas de ruta.",
+  "entrada.excel": "Permite incorporar operaciones utilizando las hojas de cálculo que ya utiliza la empresa.",
+  "entrada.csv": "Permite importar archivos de datos generados por otros programas de gestión.",
+  "entrada.masiva": "Permite procesar múltiples archivos y operaciones simultáneamente.",
+  "entrada.foto": "Permite registrar información a partir de fotografías de documentos físicos.",
+  "entrada.correo": "Permite incorporar documentación recibida mediante una dirección de correo electrónico configurada.",
+  "entrada.erp": "Permite conectar Gestio con el programa de gestión que utiliza actualmente la empresa.",
+  "entrada.api": "Permite que otras aplicaciones intercambien información automáticamente con Gestio.",
+};
+for (const [id, texto] of Object.entries(literales)) igual(C.optionById(id).text.short, texto, id);
+
+/* ---------- Todos los ajustes están en el catálogo ---------- */
+const ids = new Set(C.options.map((o) => o.id));
+const cubre = (prefijo, lista, omitir = []) => lista.forEach((x) => omitir.includes(x.id) || ok(ids.has(`${prefijo}.${x.id}`), `Falta ${prefijo}.${x.id}`));
+cubre("entrada", D.introMethods); cubre("control", D.confirmLevels); cubre("control", D.controlDetails); cubre("prueba", D.requirements); cubre("destino", D.destinations); cubre("carpeta", D.fileKeys);
+cubre("condicion", P.profiles); cubre("condicion", P.baseChecks); cubre("condicion", P.breachModes); cubre("justificante", P.proofs); cubre("copia", P.receiptChannels); cubre("imprevistas", P.unplannedModes);
+A.dims.forEach((d) => ok(ids.has(`asignacion.${d}`), `Falta asignacion.${d}`));
+for (const [modulo, M] of [["entregas", D], ["recogidas", P]]) for (const [kind, lista] of [["suceso", M.triggers], ["condicion", M.conditions], ["accion", M.actions]]) for (const x of lista) ok(S.pieceText(modulo, kind, x.id), `Falta la explicación de ${modulo}.${kind}.${x.id}`);
+
+/* ---------- Cada opción tiene comportamiento: leer y escribir cambia la configuración ---------- */
+for (const base of plantillas) {
+  for (const o of C.options) {
+    if (o.kind === "lista") { ok(typeof o.read(base) === "string", `${o.id}: lista ilegible`); continue; }
+    for (const s of o.scopes ?? [undefined]) {
+      const valores = o.kind === "nivel" ? o.levels.map((l) => l.id) : o.kind === "numero" ? [0, 7] : o.kind === "una" ? [true] : [true, false];
+      for (const v of valores) {
+        const antes = JSON.stringify(base);
+        const c = o.write(base, v, s?.id);
+        igual(o.read(c, s?.id), v, `${o.id} (${base.template}) no conserva ${v}`);
+        igual(JSON.stringify(base), antes, `${o.id}: ha modificado la configuración de partida`);
+        // Ninguna opción cambia otra en silencio: solo la actividad de recogida, que lo anuncia.
+        const otros = X.sideEffects(o, base, c);
+        if (!["condicion.reparto", "condicion.paqueteria", "condicion.muebles", "condicion.reparacion", "condicion.pales", "condicion.lavanderia"].includes(o.id)) igual(otros.map((x) => x.id), [], `${o.id} cambia otras opciones`);
+      }
+    }
+  }
+}
+ok(X.sideEffects(C.optionById("condicion.paqueteria"), plantillas[1], C.optionById("condicion.paqueteria").write(plantillas[1], true)).some((x) => x.id === "condicion.codigo"), "El cambio de actividad se anuncia");
+
+/* ---------- Selección múltiple y elección única ---------- */
+for (const g of C.groups) {
+  const multiples = C.options.filter((o) => o.group === g.id && o.kind === "varias");
+  if (g.id === "funciones") continue;
+  const todas = multiples.reduce((c, o) => o.write(c, true), clone(plantillas[0]));
+  for (const o of multiples) ok(o.read(todas) === true, `${o.id}: no se puede combinar con las demás de ${g.title}`);
+}
+const unicas = [...new Set(C.options.filter((o) => o.kind === "una").map((o) => `${o.group}|${o.question}`))];
+for (const clave of unicas) {
+  const lista = C.options.filter((o) => o.kind === "una" && `${o.group}|${o.question}` === clave);
+  ok(lista.length > 1, `${clave}: elección única con una sola opción`);
+  for (const o of lista) igual(lista.filter((x) => x.read(o.write(plantillas[1], true))).map((x) => x.id), [o.id], `${clave}: solo una`);
+  for (const base of plantillas) igual(lista.filter((x) => x.read(base)).length, 1, `${clave}: siempre hay una elegida`);
+}
+
+/* ---------- Dependencias e incompatibilidades explicadas ---------- */
+const opcion = C.optionById;
+const poner = (c, id, v = true) => opcion(id).write(c, v);
+const vacia = { ...clone(plantillas[0]), shared: A.setAssign(clone(plantillas[0].shared), ["trabajador"]) };
+ok(opcion("asignacion.ayudante").blocked(vacia)?.includes("Conductores"), "Ayudante necesita conductor y lo explica");
+ok(!opcion("asignacion.ayudante").blocked(poner(vacia, "asignacion.conductor")), "Con conductor se puede añadir ayudante");
+const pareja = poner(poner(vacia, "asignacion.conductor"), "asignacion.ayudante");
+ok(opcion("asignacion.conductor").blocked(pareja)?.includes("Ayudantes"), "No se quita el conductor si hay ayudante");
+ok(opcion("asignacion.trabajador").blocked(vacia)?.includes("al menos"), "Siempre queda alguien que trabaje");
+ok(!opcion("asignacion.trabajador").blocked(pareja), "Con conductor se puede quitar trabajador");
+ok(opcion("control.serie").blocked(poner(vacia, "control.general"))?.includes("confirmación general"), "Sin productos no hay comprobaciones");
+ok(opcion("imprevistas.almacen").blocked(poner(vacia, "imprevistas.prohibido")) && !opcion("imprevistas.almacen").blocked(poner(vacia, "imprevistas.autorizacion")), "El almacén solo autoriza si hay autorización");
+const solo = { ...vacia, modules: { entregas: true, recogidas: false } };
+ok(opcion("funcion.entregas").blocked(solo) && !opcion("funcion.recogidas").blocked(solo), "Queda al menos una funcionalidad");
+for (const o of C.options) for (const r of o.requires ?? []) ok(ids.has(r.id) && r.why, `${o.id}: dependencia ${r.id} sin explicar`);
+
+/* ---------- Preguntas adaptadas ---------- */
+const ver = (a) => R.visibleQuestions(a).map((q) => q.id);
+ok(!ver({ gestionar: ["entregas"] }).includes("embalaje") && ver({ gestionar: ["recogidas"] }).includes("embalaje"), "Solo se pregunta por embalajes si hay recogidas");
+ok(!ver({ trabajadores: ["1"] }).includes("dotacion") && ver({ trabajadores: ["2"], vehiculos: ["2"] }).includes("dotacion"), "Con una persona no se pregunta por ayudantes");
+ok(!ver({ trabajadores: ["2"] }).includes("equipos") && ver({ trabajadores: ["3"] }).includes("equipos"), "Equipos solo con plantilla suficiente");
+ok(!ver({ ahora: ["excel"], gestionar: ["entregas"] }).includes("fotosolo") && ver({ ahora: ["whatsapp"], gestionar: ["entregas"] }).includes("fotosolo"), "Solo fotos si hay papel o WhatsApp");
+igual(R.relevant({ trabajadores: ["1"], dotacion: ["2"], vehiculos: ["1"] }), { trabajadores: ["1"], vehiculos: ["1"] }, "Las respuestas que ya no proceden no cuentan");
+for (const q of R.accessQuestions) ok(q.why && q.options.length > 1, `${q.id}: sin motivo`);
+
+/* ---------- Propuesta ---------- */
+let azar = 7;
+const dado = (n) => ((azar = (azar * 1103515245 + 12345) % 2147483648) >> 8) % n;
+const responder = () => {
+  const a = {};
+  for (let i = 0; i < 3; i++) for (const q of R.visibleQuestions(a)) if (!a[q.id]) a[q.id] = q.multiple ? q.options.filter(() => dado(2)).map((x) => x.id).concat(q.options[dado(q.options.length)].id).filter((x, n, l) => l.indexOf(x) === n) : [q.options[dado(q.options.length)].id];
+  return a;
+};
+for (let i = 0; i < 400; i++) {
+  const a = responder();
+  const c = R.build(a), consejo = R.advise(a), activos = C.activeModules(c), m = `(caso ${i})`;
+  igual(activos.length === 2 ? ["entregas", "recogidas"] : activos, ["entregas", "recogidas"].filter((x) => a.gestionar.includes(x)), `Funcionalidades ${m}`);
+  for (const o of C.options.filter((o) => C.applies(o.modules, activos))) {
+    ok(consejo[o.id]?.why && ["recomendado", "opcional", "despues"].includes(consejo[o.id].status), `${o.id}: sin consejo`);
+    ok(!C.isOn(o, c) || o.kind === "lista" || consejo[o.id].status === "recomendado", `${o.id} se activa sin explicar por qué: ${m}`);
+    ok(consejo[o.id].status !== "recomendado" || C.isOn(o, c), `${o.id} se recomienda pero no se activa: ${m}`);
+  }
+  for (const clave of unicas) igual(C.options.filter((o) => o.kind === "una" && `${o.group}|${o.question}` === clave && o.read(c)).length, 1, `${clave} ${m}`);
+  ok(!c.shared.assign.includes("ayudante") || c.shared.assign.includes("conductor"), `Ayudante sin conductor ${m}`);
+  ok(c.shared.assign.some((d) => A.peopleDims.includes(d)), `Sin personas ${m}`);
+  igual(G.parse(G.serialize({ answers: a, config: c, saved: [], done: true })).config, c, `Se pierde configuración al guardar ${m}`);
+}
+const ejemplo = R.build({ sector: ["reparto"], gestionar: ["entregas", "recogidas"], trabajadores: ["3"], vehiculos: ["3"], dotacion: ["2"], equipos: ["no"], sitios: ["uno"], organiza: ["rutas", "vehiculo"], ahora: ["papel", "whatsapp"], documentos: ["pdf", "excel", "fotos"], fotosolo: ["no"], controlar: ["cantidades", "firma", "fotos", "sello"], numeros: ["si"], embalaje: ["no"], imprevistas: ["pedir"], almacen: ["si"], automatizar: ["archivar"], recibir: ["correo"], revision: ["no"] });
+igual(ejemplo.shared.assign, ["conductor", "ayudante", "vehiculo", "ruta"], "Ruta con vehículo, conductor y ayudante");
+const frases = S.summary(ejemplo).flatMap((x) => x.lines).join(" | ");
+for (const t of ["Entregas y Recogidas", "Asignación por ruta, vehículo, conductor y ayudante", "importación PDF", "Excel", "fotografía", "comprobación visual", "cantidades", "Foto", "firma", "doble comprobación", "correo", "Se envía automáticamente"]) ok(frases.toLowerCase().includes(t.toLowerCase()), `El resumen no menciona «${t}»: ${frases}`);
+const rapido = R.build({ sector: ["reparto"], gestionar: ["entregas"], trabajadores: ["1"], vehiculos: ["1"], sitios: ["uno"], ahora: ["whatsapp"], documentos: ["fotos"], fotosolo: ["si"], controlar: ["sello"], numeros: ["no"], recibir: ["panel"], revision: ["no"], organiza: ["nada"] });
+ok(rapido.shared.quickOnly && !rapido.modules.recogidas && rapido.shared.confirmLevel === "general", "Solo fotografías: modalidad rápida");
+
+/* ---------- Resumen fiel ---------- */
+for (const base of plantillas) for (const modules of [{ entregas: true, recogidas: true }, { entregas: true, recogidas: false }, { entregas: false, recogidas: true }]) {
+  const c = { ...clone(base), modules };
+  const r = S.summary(c);
+  ok(r.every((x) => x.group.modules.some((m) => modules[m])), "El resumen solo habla de lo activo");
+  for (const x of r) ok(x.lines.length || x.group.id.startsWith("reglas"), `${x.group.id}: resumen vacío`);
+  for (const l of r.flatMap((x) => x.lines)) ok(!/undefined|null|\[object/.test(l) && l.trim(), `Frase rota: ${l}`);
+  const hoja = S.templateSheet(c);
+  ok(hoja.functions.length && hoja.controls.length && hoja.workers.length, "Ficha de plantilla completa");
+}
+
+/* ---------- Cambios e impacto ---------- */
+igual(X.changes(plantillas[1], clone(plantillas[1])), [], "Sin cambios no hay nada que revisar");
+let otra = poner(poner(clone(plantillas[1]), "destino.drive", !opcion("destino.drive").read(plantillas[1])), "asignacion.turno");
+otra = { ...otra, rules: otra.rules.slice(1), customChecks: ["Vaciado"], checks: { ...otra.checks, Vaciado: "obligatorio" } };
+const lista = X.changes(plantillas[1], otra);
+igual(lista.map((x) => x.id).sort(), ["asignacion.turno", "destino.drive", "propia.Vaciado", "reglas_recogidas.p1"].sort(), "Se detecta cada cambio");
+ok(lista.every((x) => x.before !== x.after), "Cada cambio dice antes y después");
+igual(X.impact(lista).map((g) => g.id).sort(), ["asignacion", "condiciones", "destino", "reglas_recogidas"].sort(), "Apartados afectados");
+for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) { ok(X.changes(plantillas[a], plantillas[b]).length > 3, "Las plantillas son distintas"); }
+
+/* ---------- Guardado ---------- */
+for (const base of [...plantillas, otra]) igual(G.unpack(JSON.parse(JSON.stringify(G.pack(base)))), { ...base, modified: base.modified, shared: { ...base.shared, modified: base.modified, template: base.template } }, `Guardar y leer ${base.template}`);
+const guardada = { answers: { sector: ["muebles"] }, config: otra, saved: [{ id: "x", name: "Verano", at: "2027-01-15", config: plantillas[0] }], done: true };
+igual(G.parse(G.serialize(guardada)).saved.map((s) => s.name), ["Verano"], "Configuraciones guardadas");
+for (const roto of [null, "", "{", "[]", '"x"', "{}", '{"version":2}']) igual(G.parse(roto), undefined, `Contenido ajeno: ${roto}`);
+const malo = G.parse(JSON.stringify({ version: 1, answers: { sector: ["inventado"], gestionar: "x" }, config: { template: "otra", values: { "asignacion.conductor": false, "asignacion.trabajador": false, "asignacion.ayudante": true, "funcion.entregas": false, "funcion.recogidas": false, "prueba.firma": { completa: "raro" }, "seguimiento.dias": "NaN" }, rules: [{ trigger: "nada" }], recipients: [3, { channel: "fax", value: "1" }] }, saved: [1, {}] }));
+ok(malo && malo.config.shared.assign.includes("conductor") && malo.config.modules.entregas && !malo.config.shared.rules.length && !malo.config.shared.recipients.length && !malo.saved.length, "Un guardado dañado se repara sin fallar");
+igual(malo.answers, {}, "Respuestas inventadas fuera");
+
+fin();

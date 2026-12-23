@@ -1,5 +1,6 @@
 /** Preguntas y reglas de recomendación de cada módulo. */
 import { defaultConfig as deliveryDefault, type DeliveryConfig, type RequirementId, type RequirementMode } from "../deliveries/config";
+import { dimsOf, setAssign } from "../deliveries/assign";
 import { applyProfile, defaultConfig as pickupDefault, profiles, type PickupConfig, type ProfileId } from "../pickups/config";
 import { has, type Question, type Rule } from "./recommend";
 
@@ -38,7 +39,7 @@ const assignment = <C,>(read: (c: C) => DeliveryConfig, write: (c: C, d: Deliver
     : has(a, "equipo", "vehiculo") ? { value: "vehiculo", reason: "El trabajo va con el vehículo y se ve su carga pendiente." }
     : { value: "trabajador", reason: "Cada persona ve solo su lista." },
   read: (c) => read(c).assignBy,
-  write: (c, v) => write(c, { ...read(c), assignBy: v as DeliveryConfig["assignBy"], modified: true }),
+  write: (c, v) => write(c, { ...setAssign(read(c), [...dimsOf[v as DeliveryConfig["assignBy"]], ...read(c).assign.filter((d) => ["fecha", "turno", "almacen", "delegacion"].includes(d))]), modified: true }),
 });
 const autoZone = <C,>(read: (c: C) => DeliveryConfig, write: (c: C, d: DeliveryConfig) => C): Rule<C> => ({
   id: "zonas", title: "Asignación automática por zona", options: yesNo,

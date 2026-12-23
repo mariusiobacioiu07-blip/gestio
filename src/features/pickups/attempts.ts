@@ -1,9 +1,10 @@
 /** Registro de intentos en la empresa: qué unidades se mueven, registros dobles y consecuencias. */
+import { stampOf } from "../deliveries/assign";
 import { createSends, newSend } from "../deliveries/logic";
 import type { Send } from "../deliveries/types";
 import { actions, checkLabel, failReasons, triggers, type PickupConfig, type Rule, type TriggerId } from "./config";
 import { attemptFiles, attemptTitle, picksGoods, receiptName } from "./files";
-import { allRecords, amount, conditionsFor, failedAttempts, openDispute, personName, quantities, shopById, uid } from "./logic";
+import { allRecords, amount, conditionsFor, failedAttempts, openDispute, personName, quantities, shopById, uid, visitById } from "./logic";
 import { linkWaiting } from "./planning";
 import type { Attempt, GoodsUnit, Order, PickupData, RunOrigin } from "./types";
 
@@ -71,6 +72,8 @@ export function recordAttempt(data: PickupData, config: PickupConfig, incoming: 
   if (!order || allRecords(order).some((a) => a.id === incoming.id)) return;
   const next = structuredClone(incoming);
   const author = personName(data, next.by);
+  const visit = visitById(data, next.visitId);
+  if (visit) next.stamp ??= stampOf(data.deliveries, config.shared, visit);
   const current = order.attempts.find((a) => a.taskId === next.taskId);
   if (current) return recordAgain(data, config, order, current, next, server, at);
 

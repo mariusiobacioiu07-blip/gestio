@@ -5,7 +5,7 @@
  * - Intento: lo que pasó con una orden en una visita. Una orden acumula los que hagan falta.
  * - Movimiento físico: dónde está cada unidad. Solo cambia si alguien la mueve de verdad.
  */
-import type { Data as DeliveryData, HistoryEntry, Operation as DeliveryOperation, Send, Unit as AssignUnit } from "../deliveries/types";
+import type { Data as DeliveryData, HistoryEntry, Operation as DeliveryOperation, Send, Stamp, Unit as AssignUnit } from "../deliveries/types";
 
 /** Dónde está una unidad. Cada unidad está en un único sitio: así ninguna suma puede duplicarse. */
 export type UnitState =
@@ -89,6 +89,8 @@ export type Attempt = {
   extras?: Attempt[];
   dispute?: Dispute;
   exceptionReviewed?: { by: string; at: string };
+  /** Quién iba y con qué vehículo al registrar. */
+  stamp?: Stamp;
 };
 /** Dos registros del mismo intento que se contradicen. */
 export type Dispute = {

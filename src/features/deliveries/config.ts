@@ -1,5 +1,5 @@
 /** Configuración del módulo Entregas por empresa: opciones, plantillas y textos. */
-import type { FailedOutcome, Outcome, RejectReason, Unit } from "./types";
+import type { Dim, FailedOutcome, Outcome, RejectReason, Unit } from "./types";
 
 type Option<K extends string> = { id: K; label: string; hint?: string };
 
@@ -42,6 +42,8 @@ export const controlDetails = [
   { id: "producto", label: "Control individual por producto" },
   { id: "cantidades", label: "Control por cantidades" },
   { id: "serie", label: "Control por número de serie" },
+  { id: "visual", label: "Comprobación visual" },
+  { id: "estado", label: "Control de calidad y estado" },
   { id: "barras", label: "Verificación con código de barras" },
 ] as const satisfies readonly Option<string>[];
 export type ControlDetail = (typeof controlDetails)[number]["id"];
@@ -190,6 +192,9 @@ export type DeliveryConfig = {
   intro: IntroMethod[];
   /** Solo fotografiar y enviar, sin rutas ni pedidos previos. */
   quickOnly: boolean;
+  /** Todo lo que usa la empresa para organizarse. Se combina. */
+  assign: Dim[];
+  /** Lo que da nombre a cada jornada. Se deduce de `assign`: ver `leadUnit`. */
   assignBy: Unit;
   planByDate: boolean;
   autoAssign: boolean;
@@ -222,6 +227,7 @@ const essential: DeliveryConfig = {
   modified: false,
   intro: ["manual", "foto", "movil"],
   quickOnly: false,
+  assign: ["trabajador", "fecha"],
   assignBy: "trabajador",
   planByDate: true,
   autoAssign: false,
@@ -253,6 +259,7 @@ const professional: DeliveryConfig = {
   modified: false,
   intro: ["manual", "pdf", "excel", "foto"],
   quickOnly: false,
+  assign: ["conductor", "ayudante", "vehiculo", "ruta", "fecha"],
   assignBy: "ruta",
   planByDate: true,
   autoAssign: false,

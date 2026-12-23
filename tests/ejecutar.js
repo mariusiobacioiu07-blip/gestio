@@ -15,6 +15,8 @@ const PRUEBAS = {
   "recogidas-recorrido": { web: true, partes: 3 },
   "recogidas-diseno": { web: true, partes: 4 },
   "ayuda-logica": { web: false },
+  "catalogo-logica": { web: false },
+  "asignacion-logica": { web: false },
   "ayuda-recorrido": { web: true, partes: 4 },
   inicio: { web: true },
   "inicio-diseno": { web: true, partes: 2 },

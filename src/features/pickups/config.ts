@@ -118,6 +118,8 @@ export type ProductRule = { id: string; product: string; check: string; mode: Ch
 export type PickupConfig = {
   template: TemplateId;
   modified: boolean;
+  /** Funcionalidades que usa la empresa. Las demostraciones de cada módulo muestran solo la suya. */
+  modules: { entregas: boolean; recogidas: boolean };
   profile: ProfileId;
   /** Entrada, reparto, destinos, revisión y carpetas: los mismos ajustes que en Entregas. */
   shared: DeliveryConfig;
@@ -153,6 +155,7 @@ const rule = (id: string, trigger: TriggerId, action: ActionId, extra: Partial<R
 const professional: PickupConfig = {
   template: "profesional",
   modified: false,
+  modules: { entregas: true, recogidas: true },
   profile: "reparto",
   shared: deliveryDefault,
   multiLine: false,
