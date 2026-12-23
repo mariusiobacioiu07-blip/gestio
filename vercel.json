@@ -1,5 +1,4 @@
 {
-  "rewrites": [
-    { "source": "/productos/:slug", "destination": "/api/producto?slug=:slug" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs"
 }

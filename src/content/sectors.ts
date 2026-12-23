@@ -1,0 +1,30 @@
+import {
+  Armchair,
+  Car,
+  Forklift,
+  HardHat,
+  Package,
+  PlugZap,
+  Shapes,
+  SprayCan,
+  Truck,
+  UtensilsCrossed,
+  WashingMachine,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+export const sectors: { name: string; icon: LucideIcon }[] = [
+  { name: "Transporte y distribución", icon: Truck },
+  { name: "Electrodomésticos", icon: WashingMachine },
+  { name: "Muebles", icon: Armchair },
+  { name: "Alimentación y bebidas", icon: UtensilsCrossed },
+  { name: "Paquetería", icon: Package },
+  { name: "Construcción", icon: HardHat },
+  { name: "Recambios de automoción", icon: Car },
+  { name: "Instalaciones", icon: PlugZap },
+  { name: "Mantenimiento", icon: Wrench },
+  { name: "Alquiler de maquinaria", icon: Forklift },
+  { name: "Limpieza", icon: SprayCan },
+  { name: "Otros sectores", icon: Shapes },
+];
