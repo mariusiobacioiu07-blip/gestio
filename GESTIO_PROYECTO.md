@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Web anterior eliminada y publicado en producción
+Última actualización: 23-12-2026 · Fase 1 aprobada; a la espera de instrucciones de la fase 2
 
 ## Normas de trabajo
 
@@ -31,11 +31,15 @@ Componentes previstos:
 
 ## Estado actual
 
-- **Fase 1:** publicada en producción el 23-12-2026.
-- **Limpieza de la web anterior:** aprobada por el propietario y publicada en `main` el
-  23-12-2026. Cada publicación posterior necesita una autorización nueva.
+- **Fase 1:** terminada. El propietario ha aprobado la limpieza de la web anterior.
+- **Producción:** `main` (commit `f969552`) ya contiene la web limpia, publicada el 23-12-2026 tras
+  autorizarlo el propietario. **No hay autorización para nuevas publicaciones**: cada una se pide
+  aparte.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
-- **Fase 2:** **no autorizada**.
+- **Revisión externa:** el propietario quiere un enlace compartido de la vista previa para que
+  ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
+  link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
+- **Fase 2:** **no autorizada**. Se esperan las instrucciones del propietario.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles, PWA, pagos ni almacenamiento.
 
@@ -47,6 +51,9 @@ Componentes previstos:
    Cloudflare y almacenamiento.
 
 No se contratan ni configuran servicios nuevos por ahora.
+
+**Aplazado al final por decisión del propietario:** correo corporativo, Stripe, Cloudflare,
+Supabase, hosting y textos legales definitivos. No modificar servicios externos sin que lo pida.
 
 ## Arquitectura y tecnologías
 
@@ -155,13 +162,16 @@ Ninguna está desarrollada. Las seis primeras se muestran de entrada.
   de datos externas no se han tocado.
 - Las direcciones antiguas responden 404. Única excepción: `/index.html` lleva a la portada.
 - Los textos legales son nuevos y provisionales. No llevan correo hasta que exista uno de empresa.
-  Conservan el nombre y la ciudad del titular.
+  Conservan provisionalmente el nombre y la ciudad del titular (decisión del propietario).
 - La fotografía actual es provisional.
 - La maqueta del móvil usa proporciones de iPhone (9:19).
 
 ## Tareas pendientes
 
-### En paneles externos (las hace el propietario)
+### En paneles externos (las hace el propietario; aplazadas al final)
+
+Riesgo abierto mientras se aplazan: los enlaces de pago antiguos de Stripe siguen activos si no
+se desactivan, y la web ya no entrega el archivo.
 
 - [ ] **Stripe: desactivar los enlaces de pago de la plantilla Excel.** Sin la función de entrega,
       quien pague desde un enlace antiguo no recibirá el archivo.
