@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.1 (Entregas) corregida tras la revisión; pendiente de aprobación
+Última actualización: 23-12-2026 · Fase 2.1 (Entregas) con resolución de discrepancias; pendiente de aprobación
 
 ## Normas de trabajo
 
@@ -34,7 +34,8 @@ Componentes previstos:
 - **Fase 1:** terminada y aprobada.
 - **Fase 2.1 (Entregas):** terminada como demostración visual con datos ficticios. Publicada en
   `main` con autorización del propietario (23-12-2026). Revisada por él: pidió diez correcciones,
-  hechas y con publicación autorizada. **Pendiente de su aprobación.**
+  hechas y publicadas. Después pidió resolver los registros dobles (coincidencias y discrepancias),
+  también con publicación autorizada. **Pendiente de su aprobación.**
 - **Publicaciones:** cada una se autoriza aparte. Las autorizaciones de la fase 2.1 no valen para
   las siguientes.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -113,6 +114,7 @@ la tarjeta "Entregas" y el botón "Ver demo" de la portada.
 | `features/deliveries/types.ts` | Modelo de datos | Base del esquema de la base de datos |
 | `features/deliveries/config.ts` | Opciones y plantillas Esencial, Profesional y Personalizada | Configuración por empresa |
 | `features/deliveries/logic.ts` | Cantidades, requisitos, reglas, visitas, nombres de archivo y envíos | Las reglas deben ejecutarse en el servidor |
+| `features/deliveries/discrepancies.ts` | Cuándo dos registros coinciden o se contradicen | Se reutiliza en el servidor |
 | `features/deliveries/seed.ts` | Datos ficticios | Se elimina |
 | `features/deliveries/service.ts` | Acciones de oficina y almacén | Se sustituye por la API |
 | `features/deliveries/store.tsx` | Estado, dos móviles con su propia cola y envíos simulados | Se sustituye por la sincronización |
@@ -145,8 +147,21 @@ datos están disponibles al instante y habrá que añadirles estados de carga y 
   que la empresa las marca.
 - **Envíos:** uno por registro, destino y destinatario, con archivos, estado e historial. La oficina
   aprueba registro a registro. Correo y WhatsApp sin destinatario quedan señalados, no se ocultan.
-- **Dos móviles:** cada uno tiene su conexión, su copia y su cola. Gana el primer registro que
-  recibe la empresa; el segundo se descarta y se avisa a quien lo envió.
+- **Dos móviles:** cada uno tiene su conexión, su copia y su cola. También se puede añadir un
+  segundo registro a una entrega que ya registró otra persona («Añadir mi registro»).
+- **Registros dobles que coinciden:** cuentan una sola vez. Las fotos, la firma, el receptor y las
+  observaciones del segundo se conservan con su autor y se añaden a los envíos que no han salido.
+- **Registros que se contradicen:** se comparan solo resultado, cantidades, motivo de rechazo y
+  números de serie. Un receptor u observación distintos se suman, no son discrepancia. Se decide
+  factura a factura, aunque se hayan registrado juntas.
+- **Mientras hay discrepancia:** sus unidades salen de las estadísticas («en discrepancia»), sus
+  devoluciones no se pueden recibir y sus envíos quedan bloqueados. El panel sí muestra ambos
+  registros, porque es donde se decide.
+- **Al resolver** (Empresa → Discrepancias) son obligatorios responsable y motivo. Si vale la primera
+  versión, se desbloquea. Si vale otra, se anulan sus consecuencias automáticas y envíos, y se
+  aplican los de la validada. La versión descartada y sus archivos se conservan.
+- Lo que ya se envió no se puede retirar: se emite una rectificación. Lo que ya se recibió en
+  almacén no se borra: solo se genera la diferencia, o se avisa si sobra.
 - **Reglas:** el editor solo ofrece acciones con sentido para cada suceso. Las ejecuciones se ven en
   Empresa → Reglas.
 - Cambiar la configuración rehace los datos de ejemplo solo si aún no se ha usado la demostración.
@@ -158,14 +173,16 @@ datos están disponibles al instante y habrá que añadirles estados de carga y 
 - Cámara, escáner, reconocimiento, llamada, navegación, ubicación, archivos y envíos: simulados.
 - Los dos móviles se simulan en la misma pantalla; no se comunican entre dispositivos reales.
 - El reparto automático solo usa la zona. No hay cálculo de rutas ni de capacidad de carga.
-- Al descartar un registro duplicado se pierden también las fotos y la firma del segundo móvil. En
-  la versión real hay que decidir si se conservan como pruebas adicionales.
+- El responsable que resuelve una discrepancia se elige de una lista ficticia: no hay usuarios ni
+  permisos. Solo puede validar una de las versiones; no puede corregirlas ni reabrir la decisión.
 
 ### Pendiente de implementar de verdad
 
 - [ ] Autenticación, roles y aislamiento de datos entre empresas.
 - [ ] Base de datos, API y almacenamiento de fotos y firmas.
 - [ ] PWA con almacenamiento local, sincronización y resolución de conflictos entre dos móviles.
+- [ ] Discrepancias: permiso para resolver, historial inalterable y decidir si se admite una versión
+      corregida cuando ninguna es exacta.
 - [ ] Importadores de PDF, Excel y CSV; lectura de códigos y reconocimiento de documentos.
 - [ ] WhatsApp Business, correo, Drive, OneDrive, Dropbox, ERP, API y webhooks (requieren
       cuentas, costes y revisión de condiciones).

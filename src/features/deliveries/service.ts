@@ -3,6 +3,7 @@
  * se sustituye este archivo (y la sincronización de store.tsx) por llamadas a la API.
  */
 import type { DeliveryConfig, IntroMethod } from "./config";
+import { isDisputed } from "./discrepancies";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { createSeed, emptyEvidence } from "./seed";
 import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
@@ -144,6 +145,8 @@ export function autoAssign(source: Data, unit: Unit, at: string) {
       visit.docs.push(...stop.docs);
       Object.assign(visit.resolutions, stop.resolutions);
       visit.history.push({ at, text: `Unida por regla de zona: ${stop.docs.map((d) => d.invoiceRef).join(", ")}` });
+      visit.discrepancies = [...(visit.discrepancies ?? []), ...(stop.discrepancies ?? [])];
+      for (const item of [...data.sends, ...data.returns, ...data.incidents]) if (item.stopId === stop.id) item.stopId = visit.id;
       data.stops = data.stops.filter((s) => s.id !== stop.id);
     } else {
       stop.assigned[unit] = group.id;
@@ -168,6 +171,7 @@ export function approveSends(source: Data, stopId: string, batch: string, at: st
 export function retrySend(source: Data, sendId: string, at: string): Data {
   const data: Data = structuredClone(source);
   const send = data.sends.find((s) => s.id === sendId)!;
+  if (send.status !== "error") return source;
   send.status = "en_cola";
   send.history.push({ at, text: "Reintento solicitado" });
   return data;
@@ -189,6 +193,8 @@ export function deliverSends(source: Data, fail: boolean, at: string): Data {
 export function receiveReturn(source: Data, returnId: string, at: string): Data {
   const data: Data = structuredClone(source);
   const item = data.returns.find((r) => r.id === returnId)!;
+  // Mientras no se sepa qué se rechazó, no se da entrada a la mercancía.
+  if (isDisputed(data.stops.find((s) => s.id === item.stopId)!, item.docId)) return source;
   item.status = "recibido";
   item.receivedAt = at;
   data.stops.find((s) => s.id === item.stopId)?.history.push({ at, text: `Almacén recibe ${item.qty} × ${item.product}` });

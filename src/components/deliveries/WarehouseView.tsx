@@ -4,6 +4,7 @@ import { PackageCheck } from "lucide-react";
 import { Badge, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { rejectReasons } from "@/features/deliveries/config";
+import { isDisputed } from "@/features/deliveries/discrepancies";
 import { nowIso, quantities, stopStatus, time } from "@/features/deliveries/logic";
 import { receiveReturn } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
@@ -11,7 +12,9 @@ import { useDeliveries } from "@/features/deliveries/store";
 export function WarehouseView() {
   const { server, config, office } = useDeliveries();
   const shop = (stopId: string) => server.establishments.find((e) => e.id === server.stops.find((s) => s.id === stopId)!.establishmentId)!.name;
-  const coming = server.returns.filter((r) => r.status === "transito");
+  const transit = server.returns.filter((r) => r.status === "transito");
+  const disputed = transit.filter((r) => isDisputed(server.stops.find((s) => s.id === r.stopId)!, r.docId));
+  const coming = transit.filter((r) => !disputed.includes(r));
   const received = server.returns.filter((r) => r.status === "recibido");
   const undelivered = server.stops.filter((s) => stopStatus(s, server.today, config.assignBy) === "no_realizada");
   const alerts = server.alerts.filter((a) => a.audience === "almacen");
@@ -41,6 +44,12 @@ export function WarehouseView() {
           {!coming.length && <li className="text-sm text-ink-500">No hay mercancía rechazada de camino.</li>}
         </ul>
       </Panel>
+      {disputed.length > 0 && (
+        <Panel title="En espera por discrepancia">
+          <p className="mb-2 text-sm text-ink-700">No cuentan como devolución ni se pueden recibir hasta que administración decida qué registro es correcto.</p>
+          <ul className="space-y-1 text-sm">{disputed.map((r) => <li key={r.id}><Badge tone="red">En discrepancia</Badge> {r.qty} × {r.product} · {shop(r.stopId)}</li>)}</ul>
+        </Panel>
+      )}
       <Panel title="Recibido físicamente en almacén">
         <ul className="space-y-1 text-sm">
           {received.map((r) => <li key={r.id}><Badge tone="green">Recibido {time(r.receivedAt)}</Badge> {r.qty} × {r.product} · {shop(r.stopId)}</li>)}
@@ -55,7 +64,7 @@ export function WarehouseView() {
       </Panel>
       <Panel title="Avisos">
         <ul className="space-y-1 text-sm">
-          {alerts.map((a) => <li key={a.id}><span className="text-ink-500">{time(a.at)}</span> · {a.text}</li>)}
+          {alerts.map((a) => <li key={a.id}><span className="text-ink-500">{time(a.at)}</span> · {a.text}{a.closed && <b> {a.closed}.</b>}</li>)}
           {!alerts.length && <li className="text-ink-500">Sin avisos.</li>}
         </ul>
       </Panel>

@@ -105,6 +105,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
     today,
     establishments,
     workers,
+    managers: ["Elena Marín · Administración", "Tomás Gil · Tráfico"],
     vehicles: [
       { id: "v1", name: "Furgón 1", plate: "DEMO-001" },
       { id: "v2", name: "Camión 2", plate: "DEMO-002" },
@@ -150,7 +151,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
       stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence };
       doc.lines.forEach((line, l) => {
         const qty = lines[l].rejected;
-        if (qty) data.returns.push({ id: `ret-${line.id}`, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });
+        if (qty) data.returns.push({ id: `ret-${line.id}`, lineId: line.id, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });
       });
     });
     stop.receivedAt = at;

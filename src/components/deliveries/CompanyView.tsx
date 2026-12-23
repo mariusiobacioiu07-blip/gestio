@@ -9,13 +9,15 @@ import { actionLabel, docStatus, filePath, groupById, hasQuickDoc, nowIso, quant
 import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
+import { isDisputed, openDiscrepancies } from "@/features/deliveries/discrepancies";
 import { DeliveryDetail } from "./DeliveryDetail";
+import { DiscrepanciesSection, DiscrepancyBanner } from "./Discrepancies";
 import { autoMethods, fileMethods, ImportSimulator, methodNames } from "./ImportSimulator";
 import { SendGroups } from "./Sends";
 import { DocBadge, StatusBadge } from "./StatusBadge";
 
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
-type Section = "entregas" | "envios" | "archivos" | "automatizaciones";
+type Section = "entregas" | "discrepancias" | "envios" | "archivos" | "automatizaciones";
 type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado";
 const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "" };
 
@@ -40,18 +42,21 @@ export function CompanyView() {
   const people = (s: Stop) => group(s)?.members.map((m) => workerName(server, m)).join(", ") ?? "—";
   const vehicleName = (s: Stop) => server.vehicles.find((v) => v.id === group(s)?.vehicleId)?.name ?? "—";
   const status = (s: Stop) => stopStatus(s, server.today, unit);
-  const pendingDocs = (s: Stop) => ["revision", "error"].includes(docStatus(server, s.id));
-  const hasReturn = (s: Stop) => server.returns.some((r) => r.stopId === s.id && r.status === "transito");
+  const pendingDocs = (s: Stop) => ["revision", "error", "bloqueada"].includes(docStatus(server, s.id));
+  // Una devolución en discrepancia todavía no es un movimiento confirmado.
+  const pendingReturns = server.returns.filter((r) => r.status === "transito" && !isDisputed(server.stops.find((s) => s.id === r.stopId)!, r.docId));
+  const hasReturn = (s: Stop) => pendingReturns.some((r) => r.stopId === s.id);
+  const disputes = server.stops.reduce((n, s) => n + openDiscrepancies(s).length, 0);
   const hasIncident = (s: Stop) => server.incidents.some((i) => i.stopId === s.id && i.open);
   const matchesQuick = (s: Stop, q: Quick) =>
     q === "todas" || (q === "incidencias" ? hasIncident(s) : q === "documentos" ? pendingDocs(s) : q === "devoluciones" ? hasReturn(s) : status(s) === q);
 
   const counters: { id: Quick; label: string; value: number }[] = [
     { id: "todas", label: "Resumen: entregas", value: server.stops.length },
-    ...(Object.keys(statusLabels) as StopStatus[]).map((id) => ({ id: id as Quick, label: { pendiente: "Pendientes", reparto: "En reparto", completada: "Completadas", parcial: "Parciales", rechazada: "Rechazadas", no_realizada: "No realizadas" }[id], value: server.stops.filter((s) => status(s) === id).length })),
+    ...(Object.keys(statusLabels) as StopStatus[]).map((id) => ({ id: id as Quick, label: { pendiente: "Pendientes", reparto: "En reparto", completada: "Completadas", parcial: "Parciales", rechazada: "Rechazadas", no_realizada: "No realizadas", discrepancia: "En discrepancia" }[id], value: server.stops.filter((s) => status(s) === id).length })),
     { id: "incidencias", label: "Incidencias", value: server.incidents.filter((i) => i.open).length },
     { id: "documentos", label: "Documentación pendiente", value: server.stops.filter(pendingDocs).length },
-    { id: "devoluciones", label: "Devoluciones pendientes", value: server.returns.filter((r) => r.status === "transito").length },
+    { id: "devoluciones", label: "Devoluciones pendientes", value: pendingReturns.length },
   ];
 
   const sortKey = (s: Stop) =>
@@ -109,6 +114,7 @@ export function CompanyView() {
           )}
         </div>
       </div>
+      {section !== "discrepancias" && <DiscrepancyBanner count={disputes} onOpen={() => setSection("discrepancias")} />}
       {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
       {config.quickOnly && <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold">Modalidad de envío rápido: las entregas nacen en el móvil al fotografiar el documento. No se preparan ni asignan desde la oficina.</p>}
       {!config.quickOnly && !canCreate && !canImport && !automatic.length && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Ningún método de entrada desde la oficina está activado. Actívalo en Configurar.</p>}
@@ -139,6 +145,7 @@ export function CompanyView() {
 
       <Segmented label="Sección del panel" value={section} onChange={setSection} options={[
         { id: "entregas", label: "Entregas" },
+        { id: "discrepancias", label: disputes ? `Discrepancias (${disputes})` : "Discrepancias" },
         { id: "envios", label: "Envíos" },
         { id: "archivos", label: "Archivos" },
         { id: "automatizaciones", label: "Reglas" },
@@ -231,6 +238,7 @@ export function CompanyView() {
         </>
       )}
 
+      {section === "discrepancias" && <DiscrepanciesSection />}
       {section === "envios" && <SendsSection />}
       {section === "archivos" && <FilesSection />}
       {section === "automatizaciones" && <RulesSection />}
@@ -329,7 +337,7 @@ function RulesSection() {
       <Panel title="Reglas activas y sus ejecuciones">
         <ul className="space-y-2 text-sm">
           {config.rules.filter((r) => r.active).map((rule) => {
-            const runs = server.runs.filter((r) => r.ruleId === rule.id);
+            const runs = server.runs.filter((r) => r.ruleId === rule.id && !r.closed);
             return (
               <li key={rule.id} className="rounded-xl border border-line p-3">
                 <p className="font-bold">{triggerLabel(rule)} → {actionLabel(rule)}</p>
@@ -343,9 +351,9 @@ function RulesSection() {
         <p className="mt-2 text-sm text-ink-500">Las reglas se ejecutan cuando la empresa recibe un registro del móvil. Los datos de ejemplo previos no cuentan.</p>
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Avisos a tráfico y responsable">
+        <Panel title="Avisos a la oficina">
           <ul className="space-y-1 text-sm">
-            {server.alerts.filter((a) => a.audience !== "almacen").map((a) => <li key={a.id}><Badge tone="amber">{a.audience === "trafico" ? "Tráfico" : "Responsable"}</Badge> {a.text}</li>)}
+            {server.alerts.filter((a) => a.audience !== "almacen").map((a) => <li key={a.id}><Badge tone={a.closed ? "neutral" : "amber"}>{{ trafico: "Tráfico", responsable: "Responsable", administracion: "Administración", almacen: "Almacén" }[a.audience]}</Badge> {a.text}{a.closed && <b> {a.closed}.</b>}</li>)}
             {!server.alerts.some((a) => a.audience !== "almacen") && <li className="text-ink-500">Ninguno.</li>}
           </ul>
         </Panel>
@@ -355,7 +363,7 @@ function RulesSection() {
               <li key={r.id}>
                 <details>
                   <summary className="min-h-10 cursor-pointer py-2 font-semibold">{r.title} · {time(r.at)}</summary>
-                  <ul className="rounded-xl bg-mist p-2">{r.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                  <ul className="rounded-xl bg-mist p-2">{r.closed && <li><b>{r.closed}.</b></li>}{r.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
                 </details>
               </li>
             ))}

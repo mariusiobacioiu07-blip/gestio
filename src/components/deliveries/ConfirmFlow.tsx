@@ -6,6 +6,7 @@ import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type RequirementId } from "@/features/deliveries/config";
+import { hasRecordBy } from "@/features/deliveries/discrepancies";
 import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
 import { useDevice } from "@/features/deliveries/store";
@@ -25,7 +26,8 @@ function ReasonSelect({ value, onChange, label }: { value?: RejectReason; onChan
 
 export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; docIds: string[]; actorId: string; onDone: (saved: boolean) => void }) {
   const { view, config, enqueue } = useDevice();
-  const docs = stop.docs.filter((d) => docIds.includes(d.id) && !stop.resolutions[d.id]);
+  const docs = stop.docs.filter((d) => docIds.includes(d.id) && !hasRecordBy(stop, d.id, actorId));
+  const earlier = docs.map((d) => stop.resolutions[d.id]).filter(Boolean);
   const lines = docs.flatMap((d) => d.lines);
   const shop = shopOf(view, stop);
   const [reviewed, setReviewed] = useState<string[]>([]);
@@ -93,12 +95,10 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
     onDone(true);
   }
 
-  // El compañero puede haberlo registrado mientras esta pantalla estaba abierta.
   if (!docs.length) {
-    const first = stop.resolutions[docIds[0]];
     return (
       <div className="space-y-3">
-        <p role="status" className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900">Ya lo ha registrado {workerName(view, first?.by)}. No hace falta repetirlo.</p>
+        <p role="status" className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900">Ya has registrado estos documentos.</p>
         <button type="button" className={buttonClass("primary", "lg", "w-full")} onClick={() => onDone(false)}>Volver</button>
       </div>
     );
@@ -130,6 +130,12 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
 
   return (
     <div className="space-y-3">
+      {/* El compañero puede haberlo registrado antes o mientras esta pantalla estaba abierta. */}
+      {earlier.length > 0 && (
+        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+          {workerName(view, earlier[0].by)} ya lo ha registrado. Si coincide, se añadirán tus pruebas sin sumar cantidades. Si no, decidirá administración.
+        </p>
+      )}
       <p className="text-sm text-ink-500">{docs.map((d) => d.invoiceRef).join(" · ")}</p>
       <Panel>
         <Field label="Resultado de la entrega">

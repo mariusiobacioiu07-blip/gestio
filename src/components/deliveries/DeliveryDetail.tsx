@@ -6,10 +6,12 @@ import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { outcomes, rejectReasons, unitName } from "@/features/deliveries/config";
+import { isDisputed } from "@/features/deliveries/discrepancies";
 import { docAmount, docStatus, filePath, groupById, money, nowIso, quantities, shopOf, stopFiles, stopStatus, time, workerName, type FileItem } from "@/features/deliveries/logic";
 import { updateStop } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
+import { DiscrepancyCard } from "./Discrepancies";
 import { SendGroups } from "./Sends";
 import { DocBadge, StatusBadge } from "./StatusBadge";
 
@@ -27,11 +29,10 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
   const sends = server.sends.filter((s) => s.stopId === stop.id);
   const incidents = server.incidents.filter((i) => i.stopId === stop.id);
   const returns = server.returns.filter((r) => r.stopId === stop.id);
-  const signature = Object.values(stop.resolutions).find((r) => r.evidence.signature)?.evidence.signature;
   const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3 py-1"><dt className="text-ink-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>;
   const set = (change: Partial<typeof form>) => { setForm({ ...form, ...change }); setSaved(false); };
   const thumb = (file: FileItem) => {
-    if (file.kind === "firma") return signature ? <Signature value={signature} /> : null;
+    if (file.kind === "firma") return file.signature ? <Signature value={file.signature} /> : null;
     if (file.kind === "registro" || file.kind === "escaneo") return <FileText className="size-10 text-brand-600" aria-hidden="true" />;
     return <PhotoThumb kind={file.kind === "rechazo" || file.kind === "incidencia" ? "mercancia" : file.kind} />;
   };
@@ -39,6 +40,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><StatusBadge status={stopStatus(stop, server.today, unit)} />{stop.quick && <Badge tone="blue">Entrega rápida</Badge>}{stop.archivedAt && <Badge tone="green">Archivada</Badge>}</div>
+      {(stop.discrepancies ?? []).map((item) => <DiscrepancyCard key={item.id} stop={stop} item={item} />)}
       <Panel title="Cliente y reparto">
         <dl className="text-sm">
           {row("Cliente", shop.name)}
@@ -53,13 +55,14 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
       </Panel>
 
       <Panel title="Pedidos, facturas, albaranes y productos">
-        {!stop.quick && <p className="mb-2 text-sm">{sum.total} unidades: <b>entregadas {sum.delivered}</b>, rechazadas {sum.rejected}, no entregadas {sum.undelivered}, pendientes {sum.pending}.</p>}
+        {!stop.quick && <p className="mb-2 text-sm">{sum.total} unidades: <b>entregadas {sum.delivered}</b>, rechazadas {sum.rejected}, no entregadas {sum.undelivered}, pendientes {sum.pending}{sum.disputed > 0 && <b>, en discrepancia {sum.disputed}</b>}.</p>}
         {stop.docs.map((doc) => {
           const result = stop.resolutions[doc.id];
           return (
             <div key={doc.id} className="mb-3 rounded-xl border border-line p-3 text-sm">
               <p className="font-bold">Pedido {doc.orderRef} · Factura {doc.invoiceRef} · Albarán {doc.noteRef}</p>
               <p className="text-ink-500">{result ? `${outcomes[result.outcome]} · ${name(result.by)}${result.evidence.noTime ? "" : ` · ${time(result.at)}`}${result.reason ? ` · ${result.reason}` : ""}` : "Sin registrar"}</p>
+              {isDisputed(stop, doc.id) && <p className="font-semibold text-red-800">En discrepancia: se muestra el primer registro recibido, todavía sin validar.</p>}
               {doc.lines.length > 0 && (
                 <table className="mt-2 w-full text-left">
                   <thead className="text-xs text-ink-500"><tr><th className="font-semibold">Producto</th><th className="text-right font-semibold">Pedidas</th><th className="text-right font-semibold">Entreg.</th><th className="text-right font-semibold">Rech.</th></tr></thead>
@@ -83,6 +86,11 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
                   {[result.evidence.receiver && `Recibe: ${result.evidence.receiver}`, result.evidence.notes, result.evidence.location, ...Object.entries(result.evidence.custom).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(" · ")}
                 </p>
               )}
+              {result?.extras?.map((x) => (
+                <p key={x.batch} className="mt-2 rounded-lg bg-mist p-2">
+                  <b>{name(x.by)}</b> registró lo mismo{x.evidence.noTime ? "" : ` a las ${time(x.at)}`}. {[x.evidence.receiver && `Recibe: ${x.evidence.receiver}`, x.evidence.notes, ...x.lines.map((l) => l.note), ...Object.entries(x.evidence.custom).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(" · ") || "Sin observaciones."}
+                </p>
+              ))}
             </div>
           );
         })}
@@ -96,6 +104,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
                 <span className="grid w-20 shrink-0 place-items-center overflow-hidden" aria-hidden="true">{thumb(f)}</span>
                 <span className="min-w-0 text-sm break-all">
                   <b>{f.name}</b>
+                  <span className="block text-xs">{name(f.by)}{f.note && ` · ${f.note}`}</span>
                   <span className="block text-xs text-ink-500">{filePath(server, config, stop, f)}</span>
                 </span>
               </li>
@@ -115,7 +124,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
       <Panel title="Incidencias y devoluciones">
         {incidents.length + returns.length === 0 && <p className="text-sm text-ink-500">Ninguna.</p>}
         <ul className="space-y-1 text-sm">
-          {incidents.map((i) => <li key={i.id}><Badge tone={i.open ? "amber" : "neutral"}>{i.open ? "Abierta" : "Resuelta"}</Badge> <b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {name(i.by)}, {time(i.at)}</span></li>)}
+          {incidents.map((i) => <li key={i.id}><Badge tone={i.open ? "amber" : "neutral"}>{i.open ? "Abierta" : "Resuelta"}</Badge> <b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {name(i.by)}, {time(i.at)}</span>{i.extras?.map((x, n) => <span key={n} className="block pl-4">También {name(x.by)}, {time(x.at)}: {x.detail}</span>)}</li>)}
           {returns.map((r) => <li key={r.id}><Badge tone={r.status === "recibido" ? "green" : "amber"}>{r.status === "recibido" ? "Recibido en almacén" : "En tránsito de vuelta"}</Badge> {r.qty} × {r.product}</li>)}
         </ul>
       </Panel>

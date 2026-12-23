@@ -6,6 +6,7 @@ import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { outcomes, unitName, type ConfirmLevel } from "@/features/deliveries/config";
+import { hasRecordBy, openDiscrepancies } from "@/features/deliveries/discrepancies";
 import { addDays } from "@/features/deliveries/seed";
 import { docGroups, docRef, hasQuickDoc, quantities, refWord, shopOf, stopStatus, uid, nowIso, workerName } from "@/features/deliveries/logic";
 import { invoiceExists, mobileStop, sampleImport } from "@/features/deliveries/service";
@@ -46,7 +47,7 @@ export function WorkerView() {
           </select>
         </Field>
         <p className="mt-2 text-sm text-ink-500">
-          {phones.length > 1 ? "Dos móviles independientes comparten la jornada. Para probarlo: deja uno sin cobertura, registra la misma entrega en los dos y recupera la conexión; no se duplica." : "Con este reparto, esta jornada es de una sola persona y usa un móvil."}
+          {phones.length > 1 ? "Dos móviles independientes comparten la jornada. Para probarlo: deja uno sin cobertura, registra la misma entrega en los dos y recupera la conexión. Si coinciden, se suman las pruebas; si no, decide administración." : "Con este reparto, esta jornada es de una sola persona y usa un móvil."}
         </p>
         {phones.length > 1 && (
           <div className="mt-2 lg:hidden">
@@ -184,6 +185,8 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
     const blocks = perDoc ? docGroups(stop.docs, config.confirmLevel) : [stop.docs];
     const openBlocks = blocks.filter((block) => block.some((d) => !stop.resolutions[d.id]));
     const confirm = (docs: Doc[]) => go({ name: "confirm", id: stop.id, docIds: docs.filter((d) => !stop.resolutions[d.id]).map((d) => d.id) });
+    // Documentos de un compañero en los que esta persona aún puede aportar su registro.
+    const joinable = (docs: Doc[]) => docs.filter((d) => stop.resolutions[d.id] && !hasRecordBy(stop, d.id, member));
     const docList = (docs: Doc[]) => docs.map((doc) => {
       const result = stop.resolutions[doc.id];
       return (
@@ -202,6 +205,8 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
           {result && (
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Check className="size-4 text-ok" aria-hidden="true" />{outcomes[result.outcome]}{result.reason ? `: ${result.reason}` : ""} · registrada por {workerName(data, result.by)}</p>
           )}
+          {result?.extras && <p className="text-sm text-ink-500">También por {result.extras.map((x) => workerName(data, x.by)).join(", ")}</p>}
+          {openDiscrepancies(stop).some((x) => x.docId === doc.id) && <p className="text-sm font-semibold text-red-800">Hay registros distintos. Lo decidirá administración.</p>}
         </div>
       );
     });
@@ -228,6 +233,9 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
               {docList(block)}
               {perDoc && open && (
                 <button type="button" className={buttonClass("primary", "md", "mt-2 w-full")} onClick={() => confirm(block)}>Confirmar<span className="sr-only"> {name}</span></button>
+              )}
+              {joinable(block).length > 0 && (
+                <button type="button" className={buttonClass("soft", "md", "mt-2 w-full")} onClick={() => go({ name: "confirm", id: stop.id, docIds: joinable(block).map((d) => d.id) })}>Añadir mi registro<span className="sr-only"> de {name}</span></button>
               )}
             </Panel>
           );
@@ -424,7 +432,10 @@ function PhotoDelivery({ group, member, onDone }: CreateProps) {
   const [signature, setSignature] = useState<string>();
   const suggested = `F-${9001 + view.stops.filter((s) => s.quick).length}`;
   const reference = invoice.trim() || suggested;
-  const repeated = invoiceExists(view, reference);
+  const existing = view.stops.find((s) => s.docs.some((d) => d.invoiceRef.toLowerCase() === reference.toLowerCase()));
+  const existingDoc = existing?.docs.find((d) => d.invoiceRef.toLowerCase() === reference.toLowerCase());
+  // Si la registró otra persona, se admite como segundo registro; la misma persona no la repite.
+  const repeated = Boolean(existing && existingDoc && hasRecordBy(existing, existingDoc.id, member));
   // Una regla que impide confirmar sin firma también vale para el envío rápido.
   const signed = config.rules.some((r) => r.active && r.action === "impedir" && r.condition === "siempre");
   return (
@@ -439,7 +450,8 @@ function PhotoDelivery({ group, member, onDone }: CreateProps) {
           <Field label="Número de documento"><input className={inputClass} placeholder={suggested} value={invoice} onChange={(e) => setInvoice(e.target.value)} /></Field>
           <Choice label={`He revisado el número ${reference}`} hint="Lectura simulada con dudas: conviene comprobarla." checked={checked} onChange={setChecked} />
           {signed && <><p className="font-bold">Firma <Badge tone="amber">Obligatoria por regla</Badge></p><SignaturePad value={signature} onChange={setSignature} /></>}
-          {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Ya existe una entrega con {reference}. No se duplica.</p>}
+          {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Ya has registrado {reference}. No se duplica.</p>}
+          {existing && !repeated && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{reference} ya existe: tu registro se unirá a esa factura, sin crear otra entrega.</p>}
           <button type="button" disabled={!checked || !client.trim() || repeated || (signed && !signature)} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}
             onClick={() => {
               enqueue({ type: "add", label: `Entrega rápida · ${client}`, ...mobileStop(view, config, { client: client.trim(), invoiceRef: reference, groupId: group.id, by: member, pages, signature }, nowIso(view.today)) });

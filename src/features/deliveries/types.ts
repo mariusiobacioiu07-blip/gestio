@@ -67,11 +67,34 @@ export type Resolution = {
   by: string;
   at: string;
   evidence: Evidence;
+  /** Registros de otras personas que coinciden con este: aportan pruebas, no cantidades. */
+  extras?: Resolution[];
 };
+
+/** Registros contradictorios de un mismo documento. La primera versión es la que llegó antes. */
+export type Discrepancy = {
+  id: string;
+  docId: string;
+  versions: Resolution[];
+  status: "abierta" | "resuelta";
+  openedAt: string;
+  chosen?: number;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  reason?: string;
+  /** La decisión ya se ha trasladado a mercancía, reglas y envíos. */
+  applied?: boolean;
+  /** Archivado retirado mientras se resuelve. */
+  archivedAt?: string;
+  history: HistoryEntry[];
+};
+
+/** Registro y suceso que originaron una consecuencia automática, para poder anularla. */
+export type Origin = { batch: string; trigger: string };
 
 export type HistoryEntry = { at: string; text: string };
 
-export type SendStatus = "revision" | "en_cola" | "enviado" | "error" | "sin_destinatario";
+export type SendStatus = "revision" | "en_cola" | "enviado" | "error" | "sin_destinatario" | "bloqueado" | "anulado";
 /** Envío simulado de archivos a un destino. */
 export type Send = {
   id: string;
@@ -84,6 +107,11 @@ export type Send = {
   status: SendStatus;
   at: string;
   history: HistoryEntry[];
+  /** Estado al que vuelve si se desbloquea. */
+  heldStatus?: SendStatus;
+  origin?: Origin;
+  /** Visitas que resume, en los envíos de fin de jornada. */
+  stopIds?: string[];
 };
 
 export type Stop = {
@@ -95,17 +123,21 @@ export type Stop = {
   order: number;
   docs: Doc[];
   resolutions: Record<string, Resolution>;
+  discrepancies?: Discrepancy[];
   archivedAt?: string;
   receivedAt?: string;
   quick?: boolean;
   history: HistoryEntry[];
 };
 
-export type Incident = { id: string; stopId: string; docId?: string; title: string; detail: string; by: string; at: string; open: boolean; photo?: boolean };
+export type Incident = { id: string; stopId: string; docId?: string; title: string; detail: string; by: string; at: string; open: boolean; photo?: boolean; origin?: Origin;
+  /** La misma incidencia comunicada por otra persona. */
+  extras?: { by: string; at: string; detail: string; photo?: boolean }[] };
 export type ReturnItem = {
   id: string;
   stopId: string;
   docId: string;
+  lineId: string;
   product: string;
   ref: string;
   qty: number;
@@ -115,16 +147,20 @@ export type ReturnItem = {
   status: "transito" | "recibido";
   receivedAt?: string;
 };
-export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable"; text: string; at: string };
+export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable" | "administracion"; text: string; at: string; origin?: Origin; discrepancyId?: string;
+  /** Por qué ha dejado de estar vigente. */
+  closed?: string };
 export type LogEntry = { id: string; at: string; text: string };
-export type Report = { id: string; title: string; at: string; lines: string[] };
+export type Report = { id: string; title: string; at: string; lines: string[]; origin?: Origin; stopIds?: string[]; closed?: string };
 /** Cada vez que una regla produce una consecuencia. */
-export type RuleRun = { id: string; ruleId: string; at: string; text: string };
+export type RuleRun = { id: string; ruleId: string; at: string; text: string; origin?: Origin; closed?: string };
 
 export type Data = {
   today: string;
   establishments: Establishment[];
   workers: Worker[];
+  /** Personas de la oficina que pueden resolver discrepancias. */
+  managers: string[];
   vehicles: Vehicle[];
   groups: Record<Unit, Group[]>;
   stops: Stop[];

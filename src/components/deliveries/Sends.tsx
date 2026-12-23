@@ -14,6 +14,8 @@ const states: Record<SendStatus, [string, Tone]> = {
   enviado: ["Enviado", "green"],
   error: ["Error", "red"],
   sin_destinatario: ["Sin destinatario", "red"],
+  bloqueado: ["Bloqueado por discrepancia", "red"],
+  anulado: ["Anulado", "neutral"],
 };
 
 /** Envíos simulados agrupados por registro: qué archivos, a quién, en qué estado y su historial. */
