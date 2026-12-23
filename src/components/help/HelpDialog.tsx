@@ -1,12 +1,13 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /** Ventana de la ayuda: hoja inferior en móvil y panel lateral en pantallas grandes. */
 export function HelpDialog({ title, note, wide = false, onClose, children }: { title: string; note?: string; wide?: boolean; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Antes de quitarla de la página: así el navegador devuelve el foco a donde estaba.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();

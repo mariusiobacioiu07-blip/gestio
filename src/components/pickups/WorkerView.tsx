@@ -302,7 +302,7 @@ function RequestForm({ visit, member, onDone }: { visit: Visit; member: string; 
         {back.length > 0 && <p className="mt-2 rounded-xl bg-amber-50 p-2 text-sm">Ese producto ya vuelve al almacén por un rechazo de la entrega. Pídelo solo si es otra unidad.</p>}
       </Panel>
       <button type="button" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={!ready} onClick={() => { enqueue({ type: "request", request: request(), label: `Solicitud · ${draft.product.trim()}` }); onDone(true); }}>{config.unplanned === "permitido" ? "Crear orden" : "Pedir permiso"}</button>
-      <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone(false)}>Volver sin guardar</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone(false)}>Volver sin guardar</button>
     </>
   );
 }

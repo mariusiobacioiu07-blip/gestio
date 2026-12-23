@@ -99,9 +99,10 @@ async function dialog(p, trigger, title, label, how = "button") {
     await dialog(p, p.locator("#inicio").getByRole("button", { name: "Probar gratis" }), "prueba gratuita", L("hero Probar gratis"));
     // funciones
     const main = p.locator("#funcionalidades > div > ul button");
-    ok((await main.count()) === 5, L("no hay 5 tarjetas de aviso"));
-    ok((await p.locator('#funcionalidades > div > ul a[href="/funcionalidades/entregas"]').count()) === 1, L("tarjeta Entregas enlaza"));
-    for (let i = 0; i < 5; i++) {
+    ok((await main.count()) === 4, L("no hay 4 tarjetas de aviso"));
+    for (const m of ["entregas", "recogidas"])
+      ok((await p.locator(`#funcionalidades > div > ul a[href="/funcionalidades/${m}"]`).count()) === 1, L(`tarjeta ${m} enlaza`));
+    for (let i = 0; i < 4; i++) {
       const n = (await main.nth(i).textContent()).trim();
       await dialog(p, main.nth(i), n, L("tarjeta " + n));
     }
@@ -138,7 +139,11 @@ async function dialog(p, trigger, title, label, how = "button") {
       ok((await det.nth(i).getAttribute("open")) === null, L("FAQ " + i + " no cierra"));
     }
     // pie
-    for (const [l, t] of [["Ayuda", "ayuda"]]) await dialog(p, p.locator("footer").getByRole("button", { name: l }), t, L("pie " + l));
+    await p.locator("footer").getByRole("button", { name: "Ayuda" }).click();
+    const ayuda = p.getByRole("dialog", { name: "Ayuda de Gestio" });
+    await ayuda.waitFor();
+    await ayuda.getByRole("button", { name: "Cerrar ayuda" }).click();
+    ok((await ayuda.count()) === 0, L("la ayuda del pie se abre y se cierra"));
     const hrefs = await p.$$eval("a[href]", (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
     for (const h of hrefs) {
       if (h.startsWith("/#")) ok((await p.locator(h.slice(1)).count()) === 1, L("ancla rota " + h));

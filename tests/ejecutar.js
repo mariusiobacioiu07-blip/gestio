@@ -11,6 +11,11 @@ const PRUEBAS = {
   "entregas-discrepancias": { web: false },
   "entregas-recorrido": { web: true },
   "entregas-diseno": { web: true, partes: 2 },
+  "recogidas-logica": { web: false },
+  "recogidas-recorrido": { web: true, partes: 3 },
+  "recogidas-diseno": { web: true, partes: 4 },
+  "ayuda-logica": { web: false },
+  "ayuda-recorrido": { web: true, partes: 4 },
   inicio: { web: true },
   "inicio-diseno": { web: true, partes: 2 },
   sitio: { web: true, partes: 2 },
@@ -20,6 +25,8 @@ const GRUPOS = {
   logica: Object.keys(PRUEBAS).filter((n) => !PRUEBAS[n].web),
   web: Object.keys(PRUEBAS).filter((n) => PRUEBAS[n].web),
   entregas: Object.keys(PRUEBAS).filter((n) => n.startsWith("entregas")),
+  recogidas: Object.keys(PRUEBAS).filter((n) => n.startsWith("recogidas")),
+  ayuda: Object.keys(PRUEBAS).filter((n) => n.startsWith("ayuda")),
 };
 
 let servidor;

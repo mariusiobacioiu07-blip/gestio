@@ -118,6 +118,12 @@ export function nextAction(data: PickupData, config: PickupConfig, order: Order)
     const visit = visitById(data, order.task.visitId);
     return `Programada para el ${dayText(visit?.date)} · ${visitGroup(data, config, visit)?.name ?? "sin asignar"}`;
   }
+  // Sin nada en la tienda, lo siguiente ocurre en el destino.
+  const left = quantities(order);
+  if (!left.shop) {
+    if (left.transit) return `Recibir en ${order.destination.name}`;
+    return openDifferences(data, order.id).length ? "Resolver las diferencias" : left.received ? "Falta la segunda comprobación" : "Falta el cierre";
+  }
   if (order.wait.mode === "proxima") return `Espera la próxima visita a esta tienda${order.earliest && order.earliest > data.today ? `, desde el ${dayText(order.earliest)}` : ""}`;
   if (order.wait.mode === "fecha") return `Para el ${dayText(order.wait.date)}: falta una visita ese día`;
   if (order.wait.mode === "confirmacion") return `Espera confirmación de la tienda. Revisar el ${dayText(order.wait.review)}`;

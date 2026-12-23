@@ -14,7 +14,7 @@ export function AssistantButton() {
   return (
     <Panel title="¿No sabes qué elegir?">
       <p className="mb-3 text-ink-500">Responde unas preguntas sobre tu empresa y verás una propuesta explicada. No cambia nada hasta que la apliques.</p>
-      <button type="button" data-tour="asistente" aria-haspopup="dialog" onClick={() => setActive({ kind: "asistente" })} className={buttonClass("soft", "md")}><ListChecks className="size-5" aria-hidden="true" /> Configuración recomendada</button>
+      <button type="button" data-tour="asistente" aria-haspopup="dialog" onClick={() => setActive({ kind: "asistente" })} className={buttonClass("soft", "md", "w-full px-3 sm:w-auto sm:px-5")}><ListChecks className="size-5" aria-hidden="true" /> Configuración recomendada</button>
     </Panel>
   );
 }

@@ -1,6 +1,15 @@
 // Todo el sitio: enlaces, cabecera y pie, privacidad, formulario, 404, tamaños y accesibilidad.
 const { BASE, AXE, abrirNavegador, contador, repartir, parte } = require("./apoyo");
-const PAGES = ["/", "/contacto", "/aviso-legal", "/privacidad", "/cookies", "/terminos", "/funcionalidades/entregas"];
+const PAGES = [
+  "/",
+  "/contacto",
+  "/aviso-legal",
+  "/privacidad",
+  "/cookies",
+  "/terminos",
+  "/funcionalidades/entregas",
+  "/funcionalidades/recogidas",
+];
 const { ok, fin } = contador();
 (async () => {
   const b = await abrirNavegador();

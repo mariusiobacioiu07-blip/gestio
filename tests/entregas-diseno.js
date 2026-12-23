@@ -1,5 +1,5 @@
 // Entregas: 14 tamaños de pantalla sin desbordes en cada pantalla, y accesibilidad (axe).
-const { BASE, AXE, abrirNavegador, contador, repartir, rutaCaptura } = require("./apoyo");
+const { BASE, AXE, abrirNavegador, contador, medirPantalla, repartir, rutaCaptura } = require("./apoyo");
 const { ok, fin } = contador();
 const PAGE = BASE + "/funcionalidades/entregas";
 const sizes = repartir([
@@ -27,37 +27,7 @@ const sizes = repartir([
     const shot = [428, 834, 1440].includes(w),
       doAxe = [428, 1440].includes(w);
     const check = async (name) => {
-      const r = await p.evaluate(() => {
-        const W = document.documentElement.clientWidth;
-        const root = document.querySelector("dialog[open]") || document.body;
-        const out = [...root.querySelectorAll("*")]
-          .filter((e) => {
-            const c = e.getBoundingClientRect();
-            if (!c.width || !c.height) return false;
-            if (e.closest(".sr-only")) return false;
-            for (let a = e.parentElement; a; a = a.parentElement) {
-              const o = getComputedStyle(a).overflowX;
-              if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") {
-                if (a !== document.body && a !== document.documentElement && a.tagName !== "DIALOG") return false;
-              }
-            }
-            return c.right > W + 1 || c.left < -1;
-          })
-          .map((e) => e.tagName + "." + String(e.className).slice(0, 40));
-        const clipped = [...root.querySelectorAll("button,a,h1,h2,h3,label,legend,td,th")]
-          .filter(
-            (e) =>
-              e.offsetParent && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== "inline",
-          )
-          .map((e) => e.tagName + ":" + e.innerText.slice(0, 25));
-        const d = document.querySelector("dialog[open]");
-        return {
-          sw: document.documentElement.scrollWidth - W,
-          dsw: d ? d.scrollWidth - d.clientWidth : 0,
-          out: out.slice(0, 3),
-          clipped: clipped.slice(0, 3),
-        };
-      });
+      const r = await medirPantalla(p);
       ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
       if (doAxe) {
         await p.addScriptTag({ path: AXE });

@@ -73,7 +73,7 @@ export function OrderDetail({ order }: { order: Order }) {
       {canPlan(order) && <Panel title="Siguiente visita" action={<InfoTip id="recogidas.reprogramar" />}><PlanForm order={order} /></Panel>}
       <Panel title={`Intentos (${order.attempts.length})`}>
         {!order.attempts.length && <p className="text-sm text-ink-500">Todavía no se ha intentado.</p>}
-        <ol className="max-h-96 space-y-2 overflow-y-auto" tabIndex={0} aria-label={`Intentos de ${order.code}`}>
+        <ol className="relative max-h-96 space-y-2 overflow-y-auto" tabIndex={0} aria-label={`Intentos de ${order.code}`}>
           {[...order.attempts].reverse().map((a) => (
             <li key={a.id} className="rounded-xl border border-line p-3 text-sm">
               <p><b>{dayText(a.at)} · {attemptTitle(a)}</b></p>

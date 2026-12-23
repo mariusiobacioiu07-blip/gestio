@@ -52,7 +52,7 @@ export function SendList({ sends, showTitle = true, onRetry, onApprove, nameOf =
                     </span>
                   </div>
                   <details>
-                    <summary className="cursor-pointer text-xs font-semibold text-ink-500">Historial</summary>
+                    <summary className="min-h-10 cursor-pointer py-3 text-xs font-semibold text-ink-500">Historial</summary>
                     <ol className="mt-1 text-xs text-ink-700">{send.history.map((h, i) => <li key={i}>{time(h.at)} · {h.text}</li>)}</ol>
                   </details>
                 </li>

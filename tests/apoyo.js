@@ -68,7 +68,9 @@ function cargarLogica(funcionalidad, contenidos = []) {
     { cwd: RAIZ, stdio: "inherit" },
   );
   return (modulo) =>
-    modulo.startsWith("content/") ? require(path.join(destino, modulo)) : require(path.join(destino, "features", modulo.includes("/") ? modulo : `${funcionalidad}/${modulo}`));
+    modulo.startsWith("content/")
+      ? require(path.join(destino, modulo))
+      : require(path.join(destino, "features", modulo.includes("/") ? modulo : `${funcionalidad}/${modulo}`));
 }
 
 /** Parte que corresponde a este proceso cuando una prueba se reparte (PARTE=0/2, 1/2…). */
@@ -82,4 +84,37 @@ function rutaCaptura(nombre) {
   return path.join(SALIDA, "capturas", nombre + ".png");
 }
 
-module.exports = { RAIZ, BASE, AXE, abrirNavegador, contador, cargarLogica, repartir, parte, rutaCaptura };
+/** Desbordes y textos cortados de la pantalla actual, o de la ventana abierta. */
+const medirPantalla = (p) =>
+  p.evaluate(() => {
+    const W = document.documentElement.clientWidth;
+    const root = document.querySelector("dialog[open]") || document.body;
+    const out = [...root.querySelectorAll("*")]
+      .filter((e) => {
+        const c = e.getBoundingClientRect();
+        if (!c.width || !c.height) return false;
+        if (e.closest(".sr-only")) return false;
+        for (let a = e.parentElement; a; a = a.parentElement) {
+          const o = getComputedStyle(a).overflowX;
+          if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") {
+            if (a !== document.body && a !== document.documentElement && a.tagName !== "DIALOG") return false;
+          }
+        }
+        return c.right > W + 1 || c.left < -1;
+      })
+      .map((e) => e.tagName + "." + String(e.className).slice(0, 40));
+    const clipped = [...root.querySelectorAll("button,a,h1,h2,h3,label,legend,td,th")]
+      .filter(
+        (e) => e.offsetParent && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== "inline",
+      )
+      .map((e) => e.tagName + ":" + e.innerText.slice(0, 25));
+    const d = document.querySelector("dialog[open]");
+    return {
+      sw: document.documentElement.scrollWidth - W,
+      dsw: d ? d.scrollWidth - d.clientWidth : 0,
+      out: out.slice(0, 3),
+      clipped: clipped.slice(0, 3),
+    };
+  });
+
+module.exports = { medirPantalla, RAIZ, BASE, AXE, abrirNavegador, contador, cargarLogica, repartir, parte, rutaCaptura };

@@ -144,24 +144,26 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   };
   return (
     <>
-      <Panel title={`Recoger ${order.code}`}>
-        <p className="mb-2 text-sm text-ink-500">{productName(order)} · destino: {order.destination.name}</p>
-        {order.instructions && <p className="mb-2 rounded-xl bg-brand-50 p-3 text-sm">{order.instructions}</p>}
-        <Conditions config={config} order={order} />
-      </Panel>
-      {conditions.some((c) => isQuestion(c.id) || c.id === "codigo") && (
-        <Panel title="Comprobaciones">
-          <ul className="space-y-3" data-tour="comprobaciones">
-            {conditions.filter((c) => isQuestion(c.id)).map((c) => (
-              <li key={c.id}>
-                <p className="mb-1 font-semibold">{c.label}{c.mode === "opcional" && <span className="font-normal text-ink-500"> (opcional)</span>}</p>
-                <Segmented label={c.label} value={checks[c.id] ?? ""} onChange={(value) => setChecks({ ...checks, [c.id]: value })} options={[{ id: "si", label: "Sí, cumple" }, { id: "no", label: "No cumple" }]} />
-              </li>
-            ))}
-            {conditions.some((c) => c.id === "codigo") && <li><Field label="Código de devolución que presenta la tienda"><input className={inputClass} value={checks.codigo ?? ""} onChange={(e) => setChecks({ ...checks, codigo: e.target.value })} /></Field></li>}
-          </ul>
+      <div className="space-y-3" data-tour="comprobaciones">
+        <Panel title={`Recoger ${order.code}`}>
+          <p className="mb-2 text-sm text-ink-500">{productName(order)} · destino: {order.destination.name}</p>
+          {order.instructions && <p className="mb-2 rounded-xl bg-brand-50 p-3 text-sm">{order.instructions}</p>}
+          <Conditions config={config} order={order} />
         </Panel>
-      )}
+        {conditions.some((c) => isQuestion(c.id) || c.id === "codigo") && (
+          <Panel title="Comprobaciones">
+            <ul className="space-y-3">
+              {conditions.filter((c) => isQuestion(c.id)).map((c) => (
+                <li key={c.id}>
+                  <p className="mb-1 font-semibold">{c.label}{c.mode === "opcional" && <span className="font-normal text-ink-500"> (opcional)</span>}</p>
+                  <Segmented label={c.label} value={checks[c.id] ?? ""} onChange={(value) => setChecks({ ...checks, [c.id]: value })} options={[{ id: "si", label: "Sí, cumple" }, { id: "no", label: "No cumple" }]} />
+                </li>
+              ))}
+              {conditions.some((c) => c.id === "codigo") && <li><Field label="Código de devolución que presenta la tienda"><input className={inputClass} value={checks.codigo ?? ""} onChange={(e) => setChecks({ ...checks, codigo: e.target.value })} /></Field></li>}
+            </ul>
+          </Panel>
+        )}
+      </div>
       {breaches.length > 0 && (
         <div role="alert" className="space-y-2 rounded-2xl bg-red-50 p-4 text-sm text-red-900">
           <p className="font-bold">No cumple: {breaches.map((b) => b.label.toLowerCase()).join(", ")}.</p>
@@ -195,7 +197,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
           <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar recogida</button>
         </>
       )}
-      <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
     </>
   );
 }
@@ -232,7 +234,7 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
       <EvidenceFields config={config} group="sin_retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
       <Problems list={problems} />
       <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar visita</button>
-      <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
       {reason === "cerrado" && <Badge tone="amber">Si está cerrado, marca que la firma no se puede obtener</Badge>}
     </>
   );

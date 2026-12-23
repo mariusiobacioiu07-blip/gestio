@@ -740,6 +740,10 @@ const enviar = (d, cfg, ...lista) => recibir(d, cfg, op("attempt", { attempts: l
 {
   const cfg = base(),
     s = createPickupSeed(today, cfg);
+  for (const codigo of ["R-2009", "R-2010"]) {
+    const o = orden(s, codigo);
+    ok(L.nextAction(s, cfg, o) === `Recibir en ${o.destination.name}`, codigo + ": ya cargada, lo siguiente es recibirla");
+  }
   ok(orden(s, "R-2008").wait.mode === "oficina" && !orden(s, "R-2008").task, "sin fecha no se programa");
   let d = P.plan(s, "o2008", { mode: "proxima" }, at);
   ok(

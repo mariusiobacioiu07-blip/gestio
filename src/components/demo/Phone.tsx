@@ -85,7 +85,7 @@ export function PhoneFrame({ device, title, screen, notice, onCloseNotice, toast
   }, [screen]);
   return (
     <div ref={frame} aria-label={title} role="region" tabIndex={0} data-device={device}
-      className="scroll-mt-2 space-y-3 lg:h-[46rem] lg:overflow-y-auto lg:rounded-[2.5rem] lg:border-8 lg:border-ink-900 lg:bg-snow lg:p-4">
+      className="relative scroll-mt-2 space-y-3 lg:h-[46rem] lg:overflow-y-auto lg:rounded-[2.5rem] lg:border-8 lg:border-ink-900 lg:bg-snow lg:p-4">
       {notice && (
         <div role="alert" className="flex items-start gap-2 rounded-xl bg-amber-100 p-3 text-sm font-semibold text-amber-900">
           <span className="flex-1">{notice}</span>

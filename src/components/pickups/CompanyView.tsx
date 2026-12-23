@@ -42,7 +42,7 @@ export function CompanyView() {
         <h1 className="text-2xl font-extrabold tracking-tight">Recogidas de la empresa</h1>
         <div className="flex flex-wrap gap-2" data-tour="alta">
           {config.shared.intro.includes("manual") && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("nueva")}><Plus className="size-4" aria-hidden="true" /> Nueva orden</button>}
-          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("importar")}><Upload className="size-4" aria-hidden="true" /> Importar</button>
+          {config.shared.intro.some((m) => m !== "manual") && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("importar")}><Upload className="size-4" aria-hidden="true" /> Importar</button>}
         </div>
       </div>
       {message && <p role="status" className="rounded-xl bg-green-100 p-3 text-sm font-semibold text-green-900">{message}</p>}
@@ -76,7 +76,7 @@ function OrdersSection({ onOpen }: { onOpen: (id: string) => void }) {
     return all.includes(text.trim().toLowerCase()) && (!status || orderStatus(server, o) === status);
   });
   return (
-    <Panel title={`${list.length} órdenes`}>
+    <Panel title={`${list.length} ${list.length === 1 ? "orden" : "órdenes"}`}>
       <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_16rem]">
         <input className={inputClass} type="search" aria-label="Buscar orden" placeholder="Orden, tienda, producto o serie" value={text} onChange={(e) => setText(e.target.value)} />
         <select className={inputClass} aria-label="Estado" value={status} onChange={(e) => setStatus(e.target.value as OrderStatus)}><option value="">Todos los estados</option>{Object.entries(statusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>

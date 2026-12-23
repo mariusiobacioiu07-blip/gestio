@@ -21,7 +21,7 @@ export function ReceiptPaper({ data, order, attempt }: { data: PickupData; order
   return (
     <article aria-label={r.title} className="rounded-lg border border-line bg-white p-4 text-sm shadow-card">
       <p className="text-xs font-bold tracking-wide text-ink-500 uppercase">Documento de ejemplo, sin validez</p>
-      <h3 className="mt-1 text-lg font-extrabold">{r.title}</h3>
+      <h2 className="mt-1 text-lg font-extrabold">{r.title}</h2>
       <dl className="mt-2">
         <Row label="Orden">{r.code}</Row>
         <Row label="Referencia">{r.externalRef || "—"}</Row>
