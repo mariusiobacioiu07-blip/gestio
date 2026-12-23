@@ -5,6 +5,9 @@ import { Camera, ScanLine } from "lucide-react";
 import { useId, useState } from "react";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
+import { MerchandiseButton } from "@/components/goods/Merchandise";
+import { orderPackage } from "@/features/goods/documents";
+import { pickupRights } from "@/features/goods/goods";
 import { buttonClass } from "@/components/ui/Button";
 import { failReasons, type PickupConfig, type ProofGroup } from "@/features/pickups/config";
 import { amount, conditionsFor, evaluate, isQuestion, missingProofs, nowIso, proofNames, uid } from "@/features/pickups/logic";
@@ -89,14 +92,14 @@ function Problems({ list }: { list: string[] }) {
 }
 
 /** Qué unidades se llevan: cantidad, serie y daños. */
-function LineFields({ order, line, state, set, needSerial }: { order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
+function LineFields({ order, line, state, set, needSerial, showModel }: { showModel: boolean; order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
   const available = order.units.filter((u) => u.lineId === line.id && u.state === "tienda");
   const max = Math.max(available.length, state.qty);
   const known = available.map((u) => u.serial).filter((s): s is string => Boolean(s));
   const next = known.find((s) => !state.serials.some((x) => x.trim().toUpperCase() === s.toUpperCase()));
   return (
     <li className="space-y-2 rounded-xl border border-line p-3">
-      <p className="font-bold">{line.product}{line.model && <span className="font-normal text-ink-500"> · {line.model}</span>}</p>
+      <p className="font-bold">{line.product}{line.model && showModel && <span className="font-normal text-ink-500"> · {line.model}</span>}</p>
       {max > 1 ? <NumberStepper label={`Cantidad de ${line.product}`} value={state.qty} max={max} onChange={(qty) => set({ qty, serials: state.serials.slice(0, qty) })} /> : <p className="text-sm">{amount(1, line.measure)}</p>}
       {line.serial && state.qty > 0 && (
         <div className="space-y-2">
@@ -146,6 +149,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   return (
     <>
       <div className="space-y-3" data-tour="comprobaciones">
+        <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
         <Panel title={`Recoger ${order.code}`}>
           <p className="mb-2 text-sm text-ink-500">{productName(order)} · destino: {order.destination.name}</p>
           {order.instructions && <p className="mb-2 rounded-xl bg-brand-50 p-3 text-sm">{order.instructions}</p>}
@@ -189,7 +193,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
         <>
           <Panel title="Qué te llevas">
             <ul className="space-y-2" data-tour="cantidades">
-              {order.lines.map((l) => <LineFields key={l.id} order={order} line={l} state={lines[l.id]} needSerial={conditions.some((c) => c.id === "serie" && c.mode === "obligatorio")} set={(change) => setLines({ ...lines, [l.id]: { ...lines[l.id], ...change } })} />)}
+              {order.lines.map((l) => <LineFields showModel={pickupRights(config, order, "trabajador").has("modelos")} key={l.id} order={order} line={l} state={lines[l.id]} needSerial={conditions.some((c) => c.id === "serie" && c.mode === "obligatorio")} set={(change) => setLines({ ...lines, [l.id]: { ...lines[l.id], ...change } })} />)}
             </ul>
             {total > 0 && total < pending && <p className="mt-2 text-sm font-semibold">Recogida parcial: {count(pending - total, "seguirá pendiente", "seguirán pendientes")} en la tienda.</p>}
           </Panel>
@@ -221,6 +225,7 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
   };
   return (
     <>
+      <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
       <Panel title={`No se ha podido recoger ${order.code}`}>
         <p className="mb-3 text-sm text-ink-500">Se cierra la tarea de hoy. La orden sigue abierta con el mismo número.</p>
         <fieldset className="space-y-2" data-tour="motivos">

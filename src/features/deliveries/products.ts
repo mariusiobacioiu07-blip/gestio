@@ -1,0 +1,45 @@
+/** Fichas ficticias de los productos de ejemplo. Marcas y modelos inventados. */
+import type { ProductInfo } from "./types";
+
+const p = (description: string, brand?: string, model?: string, rest: Partial<ProductInfo> = {}): ProductInfo => ({ description, brand, model, photo: true, ...rest });
+
+export const products: Record<string, ProductInfo> = {
+  "Lavadora 8 kg": p("Lavadora de carga frontal, blanca. 60 × 60 × 85 cm.", "Hogarex", "LAV-800"),
+  "Microondas 23 L": p("Microondas con grill, 23 litros, negro.", "Hogarex", "MIC-230"),
+  "Frigorífico combi": p("Frigorífico de dos puertas, 185 cm de alto.", "Nevario", "FRI-320", { note: "Transportar siempre en vertical." }),
+  "Lavavajillas 60 cm": p("Lavavajillas de libre instalación para 14 servicios.", "Hogarex", "LVJ-60"),
+  "Horno multifunción": p("Horno eléctrico para encastrar, 60 cm.", "Nevario", "HOR-610"),
+  "Placa de inducción": p("Placa de tres zonas, 60 cm. Cristal frágil.", "Nevario", "PLA-300", { note: "Frágil: no apoyar nada encima." }),
+  "Televisor 50\"": p("Televisor de 50 pulgadas con soporte y mando.", "Visomar", "TV-50", { note: "Frágil: transportar de pie." }),
+  "Lavadora 7 kg": p("Lavadora usada, carga frontal, blanca.", "Hogarex", "LAV-700"),
+  "Mesa de comedor": p("Mesa de madera de 160 × 90 cm. Va en dos bultos.", "Rovira Mueble", "MES-160"),
+  "Silla tapizada": p("Silla tapizada en gris, montada.", "Rovira Mueble", "SIL-20"),
+  "Sofá de 3 plazas": p("Sofá de tela beis, 210 cm de ancho.", "Descansia", "SOF-210", { note: "Necesita dos personas." }),
+  "Estantería modular": p("Estantería de seis módulos, en caja plana.", "Rovira Mueble", "EST-6"),
+  "Colchón 150×190": p("Colchón enrollado y precintado.", "Descansia", "COL-150"),
+  "Armario de 2 puertas": p("Armario blanco desmontado. Va en tres bultos.", "Rovira Mueble", "ARM-2"),
+  "Caja de conservas": p("Caja de 24 latas de verdura en conserva de 400 g.", "Huerta Clara"),
+  "Saco de arroz 10 kg": p("Saco de arroz redondo de 10 kg.", "Molino Viejo", undefined, { note: "Mantener seco." }),
+  "Caja de aceite 12 u": p("Caja de 12 botellas de aceite de oliva de 1 litro.", "Olivar Demo", undefined, { note: "Cristal: no apilar más de tres cajas." }),
+  "Palé de harina": p("Palé de 40 sacos de harina de trigo.", "Molino Viejo", undefined, { note: "Descargar con transpaleta." }),
+  "Caja de pasta 20 u": p("Caja de 20 paquetes de macarrones de 500 g.", "Molino Viejo"),
+  "Caja de galletas": p("Caja de 12 paquetes de galletas.", "Dulce Demo", undefined, { note: "Frágil: colocar arriba." }),
+  "Agua 1,5 L (pack 6)": p("Pack de seis botellas de agua mineral.", "Fuente Demo"),
+  "Refresco cola (caja 24)": p("Caja de 24 latas de 33 cl.", "Burbuja"),
+  "Cerveza (barril 30 L)": p("Barril de 30 litros, retornable.", "Lúpulo Demo", "BAR-30", { note: "Preguntar si devuelven barriles vacíos." }),
+  "Zumo de naranja (caja 12)": p("Caja de 12 envases de un litro.", "Huerta Clara"),
+  "Vino tinto (caja 6)": p("Caja de seis botellas de 75 cl.", "Viña Ficticia", undefined, { note: "Cristal: mantener de pie." }),
+  "Café en grano 5 kg": p("Saco de café tostado de 5 kg.", "Tueste Demo"),
+  "Paquete pequeño": { description: "Hasta 2 kg." },
+  "Paquete mediano": { description: "Hasta 10 kg." },
+  "Paquete voluminoso": { description: "Hasta 25 kg.", note: "Puede necesitar carretilla." },
+  "Sobre certificado": { description: "Documentación certificada." },
+  "Caja frágil": { description: "Contenido de cristal o cerámica.", note: "No tumbar ni apilar." },
+  "Tubo portaplanos": { description: "Tubo de cartón de un metro." },
+  "Terminal de pago": p("Terminal de cobro con tarjeta, con su cargador.", "Cobrafácil", "TP-9"),
+  "Palé vacío": p("Palé de madera de 80 × 120 cm.", undefined, "EUR 80×120"),
+  "Barril vacío": p("Barril retornable de 30 litros, vacío.", "Lúpulo Demo", "BAR-30"),
+  "Expositor de vinos": p("Expositor metálico de cuatro baldas.", "Viña Ficticia", "EXP-4"),
+  "Saco de mantelería": { description: "Mantelería usada, en saco cerrado." },
+};
+export const productInfo = (name: string): ProductInfo => products[name.trim()] ?? {};

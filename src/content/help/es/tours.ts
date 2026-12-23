@@ -52,7 +52,9 @@ export const tours: Tour[] = [
     steps: [
       { title: "Tu jornada", text: "Elige de quién es el móvil. Con conductor y ayudante, cada uno tiene el suyo.", tab: "trabajador", open: ["volver-movil"], anchor: "jornada" },
       { title: "Las paradas de hoy", text: "Cada tarjeta es una tienda, aunque tenga varias facturas.", tab: "trabajador", open: ["volver-movil"], anchor: "visita-pendiente", practice: "Abre esta visita." },
-      { title: "Dentro de la visita", text: "Ves la dirección, las facturas y los productos. Cuando termines de descargar, confirma.", tab: "trabajador", open: visit, anchor: "confirmar", practice: "Pulsa para confirmar." },
+      { title: "Qué hay que descargar", text: "Cuántas facturas, productos y unidades hay. Cambia de vista o abre cada producto: mirar no confirma nada.", tab: "trabajador", open: visit, anchor: "mercancia" },
+      { title: "Los documentos", text: "Abre la factura, el pedido o el albarán y amplíalos con dos dedos.", tab: "trabajador", open: visit, anchor: "documentos" },
+      { title: "Confirmar la descarga", text: "Cuando termines de descargar, confirma.", tab: "trabajador", open: visit, anchor: "confirmar", practice: "Pulsa para confirmar." },
       { title: "El resultado", text: "Completa, parcial, rechazada o no realizada. Las preguntas cambian según lo que elijas.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "resultado" },
       { title: "Las pruebas", text: "Solo se piden las que ha elegido la empresa. Las obligatorias están marcadas.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "comprobantes" },
       { title: "Confirmar", text: "Se activa cuando no falta nada obligatorio. Encima verás qué queda.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "guardar", practice: "Completa las pruebas y pulsa, o sigue sin hacerlo." },
@@ -85,7 +87,7 @@ export const tours: Tour[] = [
     steps: [
       { title: "Tu jornada", text: "Elige de quién es el móvil.", tab: "trabajador", open: ["volver-movil"], anchor: "jornada" },
       { title: "Una visita por tienda", text: "Entregas y recogidas de la misma tienda van juntas, cada una con su resultado.", tab: "trabajador", open: ["volver-movil"], anchor: "visita-pendiente", practice: "Abre esta visita." },
-      { title: "Qué hay que recoger", text: "Aquí ves el producto, el motivo y las condiciones que debe cumplir.", tab: "trabajador", open: visit, anchor: "orden-movil" },
+      { title: "Qué hay que recoger", text: "Aquí ves el producto, la cantidad, el motivo, las condiciones y el documento de la orden. Mirarlo no registra nada.", tab: "trabajador", open: visit, anchor: "orden-movil" },
       { title: "Si no te lo pueden dar", text: "Registra el motivo. Tu tarea de hoy termina y la orden sigue abierta para otro día.", tab: "trabajador", open: visit, anchor: "no-recoger" },
       { title: "Si te lo llevas", text: "Empieza por aquí.", tab: "trabajador", open: visit, anchor: "recoger", practice: "Pulsa «Recoger»." },
       { title: "Comprobar antes de cargar", text: "Si algo obligatorio no se cumple, el móvil te dice qué hacer.", tab: "trabajador", open: [...visit, "recoger"], anchor: "comprobaciones" },

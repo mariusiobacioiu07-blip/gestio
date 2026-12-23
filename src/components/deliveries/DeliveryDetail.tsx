@@ -5,6 +5,8 @@ import { FileText } from "lucide-react";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { deliveryPackage } from "@/features/goods/documents";
 import { buttonClass } from "@/components/ui/Button";
 import { crewOf, details, orgOf, shownGroups, uses } from "@/features/deliveries/assign";
 import { outcomes, rejectReasons, unitName } from "@/features/deliveries/config";
@@ -57,6 +59,8 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           {row("Importe", money(stop.docs.reduce((n, d) => n + docAmount(d), 0)))}
         </dl>
       </Panel>
+
+      <Merchandise pack={deliveryPackage(server, config, stop, "oficina")} name={shop.name} />
 
       <Panel title="Pedidos, facturas, albaranes y productos">
         {!stop.quick && <p className="mb-2 text-sm">{count(sum.total, "unidad", "unidades")}: <b>entregadas {sum.delivered}</b>, rechazadas {sum.rejected}, no entregadas {sum.undelivered}, pendientes {sum.pending}{sum.disputed > 0 && <b>, en discrepancia {sum.disputed}</b>}.</p>}

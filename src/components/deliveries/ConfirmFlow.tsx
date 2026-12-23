@@ -9,6 +9,9 @@ import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type Co
 import { hasRecordBy } from "@/features/deliveries/discrepancies";
 import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
+import { MerchandiseButton } from "@/components/goods/Merchandise";
+import { deliveryPackage } from "@/features/goods/documents";
+import { deliveryRights } from "@/features/goods/goods";
 import { useDevice } from "@/features/deliveries/store";
 import type { Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason, Stop } from "@/features/deliveries/types";
 
@@ -28,6 +31,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const { view, config, enqueue } = useDevice();
   const docs = stop.docs.filter((d) => docIds.includes(d.id) && !hasRecordBy(stop, d.id, actorId));
   const earlier = docs.map((d) => stop.resolutions[d.id]).filter(Boolean);
+  const seen = deliveryRights(config, "trabajador");
   const lines = docs.flatMap((d) => d.lines);
   const shop = shopOf(view, stop);
   const [reviewed, setReviewed] = useState<string[]>([]);
@@ -140,6 +144,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
         </p>
       )}
       <p className="text-sm text-ink-500">{docs.map((d) => d.invoiceRef).join(" · ")}</p>
+      <MerchandiseButton pack={deliveryPackage(view, config, stop, "trabajador")} name={shop.name} />
       <div data-tour="resultado"><Panel>
         <Field label="Resultado de la entrega">
           <select className={`${inputClass} min-h-13 font-bold`} value={own ? `otro:${reason}` : outcome} onChange={(e) => {
@@ -183,7 +188,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
               const s = get(line.id);
               return (
                 <li key={line.id} className="space-y-2 py-3">
-                  <p className="font-semibold">{line.qty} × {line.name} <span className="text-sm font-normal text-ink-500">{line.ref}</span></p>
+                  <p className="font-semibold">{line.qty} × {line.name} <span className="text-sm font-normal text-ink-500">{seen.has("referencias") && line.ref}</span></p>
                   {outcome === "parcial" && (
                     <>
                       <div className="flex items-center justify-between gap-2"><span className="text-sm">Unidades rechazadas</span><NumberStepper label={`Rechazadas de ${line.name}`} value={s.rejected} max={line.qty} onChange={(rejected) => patch(line.id, { rejected, counted: 0 })} /></div>
@@ -218,7 +223,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
                         </div>
                       )}
                       {has("barras") && action(evidence.scannedLines.includes(line.id), evidence.scannedLines.includes(line.id) ? "Código verificado" : "Escanear código", () => note({ scannedLines: [...evidence.scannedLines, line.id] }), ScanLine)}
-                      {has("serie") && line.serial && action(Boolean(evidence.serials[line.id]), evidence.serials[line.id] ?? "Escanear nº de serie", () => note({ serials: { ...evidence.serials, [line.id]: `SN-DEMO-${line.id.toUpperCase()}` } }), ScanLine)}
+                      {has("serie") && line.serial && action(Boolean(evidence.serials[line.id]), evidence.serials[line.id] ?? "Escanear nº de serie", () => note({ serials: { ...evidence.serials, [line.id]: line.serials?.join(", ") ?? `SN-DEMO-${line.id.toUpperCase()}` } }), ScanLine)}
                     </>
                   )}
                 </li>

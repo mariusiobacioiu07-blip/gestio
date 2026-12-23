@@ -35,8 +35,8 @@ type Tab = (typeof tabs)[number]["id"];
 type Section = "inicio" | "asignaciones" | Module;
 /** Pasos de los asistentes de cada demostración, en el orden de sus apartados. */
 const wizard: Record<Module, GroupId[]> = {
-  entregas: ["funciones", "entrada", "asignacion", "control", "pruebas", "destino", "reglas"],
-  recogidas: ["funciones", "entrada", "asignacion", "condiciones", "justificantes", "seguimiento", "destino", "reglas_recogidas"],
+  entregas: ["funciones", "entrada", "asignacion", "control", "pruebas", "consulta", "destino", "reglas"],
+  recogidas: ["funciones", "entrada", "asignacion", "condiciones", "justificantes", "seguimiento", "consulta", "destino", "reglas_recogidas"],
 };
 const functions = [{ id: "entregas", name: "Entregas" }, { id: "recogidas", name: "Recogidas" }] as const;
 const nameOf = (m: Module) => functions.find((f) => f.id === m)!.name;

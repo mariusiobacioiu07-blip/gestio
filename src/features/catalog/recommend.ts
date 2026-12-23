@@ -208,6 +208,22 @@ export function wishes(raw: Answers): Record<string, Wish> {
   if (is("controlar", "lugar")) proof("ubicacion", asked("Quieres demostrar que se acudió. Tendrás que informar antes al equipo."), "obligatorio");
   if (quick || is("ahora", "papel")) proof("reconocimiento", said(quick ? "fotosolo" : "ahora", quick ? "Ordena las fotos leyendo el número del documento." : "Ordena los papeles leyendo su número.", "opcional"));
 
+  /* Lo que ve quien reparte */
+  const outside = is("flota", "subcontratados");
+  w["consulta.originales"] = general("Resuelve dudas en la puerta del cliente sin llamar a la oficina.");
+  w["consulta.productos"] = general("Hay que saber qué se descarga antes de confirmar nada.");
+  w["consulta.referencias"] = general("Ayuda a encontrar cada producto en la carga.");
+  w["consulta.modelos"] = is("mercancias", "electro") ? said("mercancias", "En electrodomésticos, el modelo distingue aparatos casi iguales.") : general("Se enseña solo cuando se conoce.");
+  w["consulta.series"] = is("controlar", "series") ? said("controlar", "Has pedido saber qué unidad exacta se entrega: conviene verla antes.") : general("Se enseña solo si figura en el documento. No obliga a leerla.");
+  w["consulta.fotos"] = is("numeros", "si") ? said("numeros", "Tu equipo trabajará con imágenes.") : general("Ayuda a reconocer el producto.");
+  w["consulta.observaciones"] = is("requisitos", "fragil") ? said("requisitos", "Con mercancía frágil conviene leer las notas antes de descargar.") : general("Avisa de lo frágil o de lo que va aparte.");
+  if (solo) { w["consulta.precios"] = said("tipo", "Trabajas solo: los importes son tuyos."); w["consulta.comerciales"] = said("tipo", "Trabajas solo: las condiciones las has acordado tú."); }
+  else if (!outside) {
+    w["consulta.precios"] = general("La factura que acompaña a la mercancía suele llevarlos. Quítalo si prefieres reservarlos.", "flota");
+    w["consulta.comerciales"] = general("Suelen ir en la factura. Si lo quitas, se enseña una versión sin ellos.", "flota");
+  }
+  if (!outside) w["consulta.descarga"] = general("Sirve si la tienda pide una copia.", "flota");
+
   /* Recogidas */
   const known = goodsProfile(a);
   w[`condicion.${known?.[0] ?? "reparto"}`] = known ? said("mercancias", known[1]) : general("Sirve para mercancías distintas: una orden por producto y una foto antes de cargar.", a.mercancias ? undefined : "mercancias");

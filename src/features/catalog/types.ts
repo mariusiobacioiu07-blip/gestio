@@ -21,7 +21,7 @@ export type Text = {
 /** Piezas de una regla automática: con una frase y su consecuencia es suficiente. */
 export type PieceText = { short: string; example: string };
 
-export type GroupId = "funciones" | "entrada" | "asignacion" | "control" | "pruebas" | "destino" | "reglas" | "condiciones" | "justificantes" | "seguimiento" | "reglas_recogidas";
+export type GroupId = "funciones" | "entrada" | "asignacion" | "control" | "pruebas" | "consulta" | "destino" | "reglas" | "condiciones" | "justificantes" | "seguimiento" | "reglas_recogidas";
 export type Kind = /** Se marca o no, junto a otras. */ "varias" | /** Solo una de su pregunta. */ "una" | /** Obligatorio, opcional… */ "nivel" | /** Un número; cero la desactiva. */ "numero" | /** Lista de textos propios. */ "lista";
 export type Value = boolean | string | number;
 export type Module = "entregas" | "recogidas";

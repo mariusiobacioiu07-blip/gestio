@@ -664,6 +664,17 @@ const URL_ACCESO = BASE + "/primer-acceso";
           !(await p.getByLabel("¿De quién es el móvil?").count()),
         "un solo móvil",
       );
+      const mercancia = p.locator('[data-tour="mercancia"]').filter({ visible: true }).first();
+      const abrirVisita = async () => {
+        await p.locator('[data-device="a"] ol li').getByRole("button", { name: /^\d+ / }).first().click();
+        await mercancia.waitFor();
+        for (const x of await mercancia.locator("details details summary").all()) await x.click();
+      };
+      await abrirVisita();
+      ok(
+        (await mercancia.locator("[data-block] li").count()) > 0 && (await mercancia.innerHTML()).includes("€"),
+        "el autónomo ve su mercancía y sus importes",
+      );
 
       /* ---------- Con transportistas subcontratados ---------- */
       await borrar();
@@ -686,6 +697,20 @@ const URL_ACCESO = BASE + "/primer-acceso";
       await p.sec(/^Asignaciones/);
       const externa = p.locator('[data-tour="jornadas"] li[aria-label]').filter({ hasText: "Transportes Demo Sur" });
       ok((await externa.count()) > 0, "una jornada la hace un transportista externo");
+      // El externo ve lo que descarga, pero no lo que paga el cliente.
+      const deExterno = await externa.first().getAttribute("aria-label");
+      await p.tab("Trabajador");
+      const movil = p.getByLabel("¿De quién es el móvil?");
+      const externo = (await movil.locator("option").allInnerTexts()).find((x) => x.includes(deExterno) || /Transportes Demo/.test(x));
+      ok(Boolean(externo), "el transportista externo tiene su móvil: " + deExterno);
+      if (externo) await movil.selectOption({ label: externo });
+      await abrirVisita();
+      ok(
+        (await mercancia.locator("[data-block] li").count()) > 0 && !(await p.locator('[data-device="a"]').innerHTML()).includes("€"),
+        "el externo ve la mercancía sin precios",
+      );
+      await p.tab("Panel");
+      await p.sec(/^Asignaciones/);
       const propia = p.locator('[data-tour="jornadas"] li[aria-label]').filter({ hasNotText: "Transportista" }).first();
       const nombre = await propia.getAttribute("aria-label");
       await propia

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Badge, Choice, Field, inputClass, Panel } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { orderPackage } from "@/features/goods/documents";
 import { buttonClass } from "@/components/ui/Button";
 import { attemptTitle } from "@/features/pickups/files";
 import { amount, canPlan, closingBlocks, dayText, nextAction, nowIso, openDifferences, openDispute, pendingCancellation, personName, shopById, time } from "@/features/pickups/logic";
@@ -65,9 +67,9 @@ export function OrderDetail({ order }: { order: Order }) {
         </ul>
         {order.weight !== undefined && <p className="mt-2 text-sm">Peso confirmado en destino: {order.weight.toLocaleString("es-ES")} kg</p>}
       </Panel>
+      <Merchandise pack={orderPackage(server, config, order, "oficina")} name={order.code} />
       <Panel title="Datos de la orden">
         <dl className="space-y-1 text-sm">{rows.map(([k, v]) => <div key={k} className="grid gap-x-3 sm:grid-cols-[11rem_1fr]"><dt className="text-ink-500">{k}</dt><dd className="font-semibold break-words">{v}</dd></div>)}</dl>
-        {order.instructions && <p className="mt-2 rounded-xl bg-brand-50 p-3 text-sm">{order.instructions}</p>}
         <div className="mt-3"><Conditions config={config} order={order} /></div>
       </Panel>
       {canPlan(order) && <Panel title="Siguiente visita" action={<InfoTip id="recogidas.reprogramar" />}><PlanForm order={order} /></Panel>}

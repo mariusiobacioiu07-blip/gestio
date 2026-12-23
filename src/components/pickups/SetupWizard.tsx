@@ -17,6 +17,7 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
         { group: "condiciones", title: "Condiciones de recogida" },
         { group: "justificantes", title: "Móvil y justificantes" },
         { group: "seguimiento", title: "Reprogramación y almacén" },
+        { group: "consulta", title: "Qué ve quien reparte", tip: "comun.consulta" },
         { group: "destino", title: "Destino de la información", tip: "recogidas.envios", note: "Aquí va el expediente interno. La copia de la tienda se elige en el paso 4." },
         { group: "reglas_recogidas", title: "Automatizaciones" },
       ]} />

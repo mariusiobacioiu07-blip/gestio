@@ -8,9 +8,12 @@ import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Field, inputClass, NumberStepper, Panel, ProgressBar, Segmented } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { deliveryPackage, orderPackage } from "@/features/goods/documents";
 import { CrewInfo, History, NewFromPhone } from "@/components/deliveries/WorkerView";
 import { dayOptions, jornadas, memberJornadas, phoneCrews, registeredBy, shownWorkers, uses } from "@/features/deliveries/assign";
 import { addDays } from "@/features/deliveries/seed";
+import { quantities } from "@/features/deliveries/logic";
 import { DeviceProvider } from "@/features/deliveries/store";
 import { attemptTitle } from "@/features/pickups/files";
 import { allRecords, dayText, nowIso, orderById, personName, plural, returningFromDelivery, shopById, uid, visitById, visitGroup, worksOnVisit } from "@/features/pickups/logic";
@@ -97,6 +100,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
           {shop.notes && <p className="mt-2 rounded-xl bg-brand-50 p-3 text-sm">{shop.notes}</p>}
           {ended && <p className="mt-2 text-sm font-semibold">Visita terminada a las {visit.leftAt?.slice(11, 16)}.</p>}
         </Panel>
+        {stop && stop.docs.length > 0 && <Merchandise pack={deliveryPackage(data.deliveries, config.shared, stop, "trabajador")} name={shop.name} />}
         {stop && (
           <Panel title="Entrega" action={<Badge tone={openDocs ? "blue" : "green"}>{openDocs ? count(openDocs, "factura pendiente", "facturas pendientes") : "Registrada"}</Badge>}>
             <p className="text-sm">{count(docs, "factura")}: {stop.docs.map((d) => d.invoiceRef).join(", ")}</p>
@@ -178,7 +182,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         {!visits.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No tienes visitas asignadas para este día.</p>}
         <ol className="space-y-2" data-tour="visitas-movil">
           {visits.map((v, i) => {
-            const { docs, orders, openOrders } = work(v);
+            const { stop, docs, orders, openOrders } = work(v);
             const shop = shopById(data, v.shopId);
             return (
               <li key={v.id} className="flex gap-2">
@@ -186,7 +190,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight font-bold">{shop.name}</span>
-                    <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && "1 entrega", orders.length && `${count(orders.length, "recogida")}`].filter(Boolean).join(" · ") || "Solo visita"}</span>
+                    <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && `1 entrega (${count(docs, "factura")}, ${count(quantities(stop!).total, "unidad", "unidades")})`, orders.length && `${count(orders.length, "recogida")}`].filter(Boolean).join(" · ") || "Solo visita"}</span>
                     <Badge tone={isDone(v) ? "green" : "blue"}>{isDone(v) ? "Hecha" : openOrders ? `${openOrders} por recoger` : "Pendiente"}</Badge>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-brand-600" aria-hidden="true" />
@@ -232,16 +236,18 @@ function OrderCard({ data, visit, order, member, go }: { data: PickupData; visit
   const active = order.task?.visitId === visit.id && visit.status === "prevista" && visit.date === data.today;
   const mine = attempt && allRecords(order).some((a) => a.taskId === attempt.taskId && a.by === member);
   const open = (name: "pick" | "fail", taskId: string) => go({ name, orderId: order.id, taskId, visitId: visit.id });
+  const pack = orderPackage(data, config, order, "trabajador");
   const back = order.exchangeRef ? returningFromDelivery(data, order.shopId, order.lines[0].product, order.exchangeRef) : [];
   return (
     <section aria-label={`Orden ${order.code}`} data-tour="orden-movil" className="space-y-2 rounded-2xl bg-white p-4 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold">{order.code}</h4>{attempt ? <Badge tone={attempt.outcome === "no_recogida" ? "amber" : "green"}>{attemptTitle(attempt)}</Badge> : <OrderBadge data={data} order={order} />}</div>
       <p className="font-semibold">{productText(order)}</p>
-      <p className="text-sm text-ink-500">Motivo de la recogida: {order.reason}{order.lines[0].model && ` · Modelo ${order.lines[0].model}`}</p>
+      <p className="text-sm text-ink-500">Motivo de la recogida: {order.reason}</p>
       {order.exchangeRef && <p className="text-sm"><Badge tone="blue">Intercambio con {order.exchangeRef}</Badge> Cada operación tiene su resultado.</p>}
       {back.length > 0 && <p className="rounded-xl bg-amber-50 p-2 text-sm">Lo rechazado en la entrega ya vuelve al almacén: no lo recojas otra vez aquí.</p>}
       {order.attempts.filter((a) => a.visitId !== visit.id).length > 0 && <p className="text-sm">Intentos anteriores: {order.attempts.filter((a) => a.visitId !== visit.id).length}. Último: {attemptTitle(order.attempts.filter((a) => a.visitId !== visit.id).at(-1)!).toLowerCase()}.</p>}
       {!attempt && <Conditions config={config} order={order} />}
+      <Merchandise pack={pack} name={order.code} plain />
       {active && (
         <div className="grid gap-2">
           <button type="button" data-tour="recoger" className={buttonClass("primary", "md", "w-full")} onClick={() => open("pick", order.task!.id)}>Recoger<span className="sr-only"> {order.code}</span></button>

@@ -3,12 +3,16 @@
 import { count } from "@/features/common/text";
 import { PackageCheck } from "lucide-react";
 import { Badge, Panel } from "@/components/demo/ui";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { deliveryPackage } from "@/features/goods/documents";
 import { buttonClass } from "@/components/ui/Button";
 import { rejectReasons } from "@/features/deliveries/config";
 import { isDisputed } from "@/features/deliveries/discrepancies";
 import { nowIso, quantities, stopStatus, time } from "@/features/deliveries/logic";
 import { receiveReturn } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
+import type { VisitPackage } from "@/features/goods/types";
+import { useState } from "react";
 
 export function WarehouseView() {
   const { server, config, office } = useDeliveries();
@@ -19,6 +23,7 @@ export function WarehouseView() {
   const received = server.returns.filter((r) => r.status === "recibido");
   const undelivered = server.stops.filter((s) => stopStatus(s, server.today, config.assignBy) === "no_realizada");
   const alerts = server.alerts.filter((a) => a.audience === "almacen");
+  const today = server.stops.filter((s) => s.date === server.today && s.docs.length > 0).sort((a, b) => a.order - b.order);
   const units = (list: typeof coming) => list.reduce((n, r) => n + r.qty, 0);
 
   return (
@@ -63,6 +68,12 @@ export function WarehouseView() {
           {!undelivered.length && <li className="text-ink-500">Nada.</li>}
         </ul>
       </Panel>
+      <Panel title="Mercancía de cada visita de hoy">
+        <p className="mb-2 text-sm text-ink-700">La misma que ven la oficina y quien reparte. Aquí solo se consulta.</p>
+        <ul data-tour="mercancia-almacen" className="space-y-2">
+          {today.map((s) => <li key={s.id}><VisitGoods pack={deliveryPackage(server, config, s, "oficina")} name={shop(s.id)} /></li>)}
+        </ul>
+      </Panel>
       <Panel title="Avisos">
         <ul className="space-y-1 text-sm">
           {alerts.map((a) => <li key={a.id}><span className="text-ink-500">{time(a.at)}</span> · {a.text}{a.closed && <b> {a.closed}.</b>}</li>)}
@@ -70,5 +81,16 @@ export function WarehouseView() {
         </ul>
       </Panel>
     </div>
+  );
+}
+
+/** Se monta al abrirla: con muchas visitas no hace falta preparar todos los documentos a la vez. */
+function VisitGoods({ pack, name }: { pack: VisitPackage; name: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="rounded-xl border border-line px-3" onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+      <summary className="flex min-h-12 cursor-pointer items-center gap-2 py-2"><span className="min-w-0 flex-1"><b>{name}</b> <span className="text-sm text-ink-700">· {count(pack.goods.docs.length, "factura")}, {count(pack.goods.amounts.total, "unidad", "unidades")}</span></span></summary>
+      {open && <div className="pb-3"><Merchandise pack={pack} name={name} plain /></div>}
+    </details>
   );
 }

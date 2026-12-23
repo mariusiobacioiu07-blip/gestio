@@ -123,6 +123,21 @@ export const fileKeys = [
   { id: "factura", label: "Factura" },
   { id: "operacion", label: "Tipo de operación" },
 ] as const satisfies readonly Option<string>[];
+/** Lo que la empresa puede enseñar o no a quien reparte. El producto, la cantidad y las instrucciones van aparte: ver `features/goods`. */
+export const workerRights = [
+  { id: "originales", label: "Documentos originales" },
+  { id: "productos", label: "Detalle de los productos" },
+  { id: "referencias", label: "Referencias y códigos de barras" },
+  { id: "modelos", label: "Marcas y modelos" },
+  { id: "series", label: "Números de serie" },
+  { id: "fotos", label: "Fotografías de referencia" },
+  { id: "observaciones", label: "Observaciones" },
+  { id: "precios", label: "Precios e importes" },
+  { id: "comerciales", label: "Datos comerciales" },
+  { id: "descarga", label: "Descargar documentos" },
+] as const satisfies readonly Option<string>[];
+export type WorkerRight = (typeof workerRights)[number]["id"];
+
 export type FileKey = (typeof fileKeys)[number]["id"];
 
 export const triggers = [
@@ -209,6 +224,8 @@ export type DeliveryConfig = {
   customFields: string[];
   /** Motivos de entrega no realizada propios de la empresa. */
   customOutcomes: string[];
+  /** Qué puede consultar quien reparte. Consultar nunca confirma ni cambia nada. */
+  see: WorkerRight[];
   destinations: DestinationId[];
   recipients: { channel: "correo" | "whatsapp"; department: string; value: string }[];
   review: boolean;
@@ -246,6 +263,7 @@ const essential: DeliveryConfig = {
   },
   customFields: ["Número de bultos"],
   customOutcomes: [],
+  see: workerRights.map((r) => r.id),
   destinations: ["panel", "whatsapp"],
   recipients: [{ channel: "whatsapp", department: "Oficina", value: "000 000 001 (ficticio)" }],
   review: false,
@@ -279,6 +297,7 @@ const professional: DeliveryConfig = {
   },
   customFields: ["Número de bultos"],
   customOutcomes: ["Sin sitio para descargar"],
+  see: workerRights.map((r) => r.id),
   destinations: ["panel", "correo", "drive"],
   recipients: [
     { channel: "correo", department: "Administración", value: "administracion@ejemplo.test" },

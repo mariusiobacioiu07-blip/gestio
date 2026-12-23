@@ -7,7 +7,9 @@ import { landing, place } from "../deliveries/assign";
 import type { IntroMethod } from "../deliveries/config";
 import { applyOperation, duplicateNotice } from "../deliveries/logic";
 import { deliverSends as deliverList, retrySend as retryList } from "../deliveries/service";
-import type { Send } from "../deliveries/types";
+import type { FileFormat, ProductInfo, Send } from "../deliveries/types";
+import { catalogLine } from "../deliveries/seed";
+import { productInfo } from "../deliveries/products";
 import { decideDispute, openCancellation, recordAttempt } from "./attempts";
 import type { PickupConfig } from "./config";
 import { allRecords, edit, orderById, personName, quantities, returningFromDelivery, shopById, visitById, visitGroup } from "./logic";
@@ -17,7 +19,7 @@ import { close } from "./warehouse";
 
 /* ---------- Órdenes ---------- */
 
-export type DraftLine = { product: string; model: string; qty: number; measure: Measure; serials: string[]; serial: boolean; weighed?: boolean };
+export type DraftLine = { product: string; model: string; qty: number; measure: Measure; serials: string[]; serial: boolean; weighed?: boolean; ref?: string; barcode?: string } & ProductInfo;
 export type OrderDraft = {
   shopId: string;
   externalRef: string;
@@ -31,6 +33,9 @@ export type OrderDraft = {
   returnCode?: string;
   instructions?: string;
   documents?: string[];
+  note?: string;
+  /** Formato en el que llegó la orden del cliente. */
+  original?: FileFormat;
   exchangeRef?: string;
   earliest?: string;
 };
@@ -53,13 +58,20 @@ export function draftProblem(data: PickupData, draft: OrderDraft): DraftProblem 
   }
 }
 
+/** Lo que se sabe del producto. El modelo de la orden manda: es el que hay que buscar en la tienda. */
+function known(l: DraftLine) {
+  const { ref, barcode, description, brand, model, note, photo } = { ...catalogLine(l.product), ...productInfo(l.product), ...Object.fromEntries(Object.entries(l).filter(([, v]) => v)) };
+  const other = l.model.trim() && model !== productInfo(l.product).model;
+  return { ref, barcode, description: other ? undefined : description, brand: other ? undefined : brand, note, photo };
+}
+
 export function buildOrder(id: string, code: string, draft: OrderDraft, origin: Order["origin"], at: string): Order {
-  const lines = draft.lines.map((l, i) => ({ id: `${id}-l${i}`, product: l.product.trim(), model: l.model.trim(), qty: l.qty, measure: l.measure, serial: l.serial, weighed: l.weighed }));
+  const lines = draft.lines.map((l, i) => ({ ...known(l), id: `${id}-l${i}`, product: l.product.trim(), model: l.model.trim(), qty: l.qty, measure: l.measure, serial: l.serial, weighed: l.weighed }));
   const units: GoodsUnit[] = lines.flatMap((line, i) => Array.from({ length: line.qty }, (_, n) => ({ id: `${line.id}-u${n + 1}`, lineId: line.id, state: "tienda" as const, serial: draft.lines[i].serials[n]?.trim() || undefined })));
   return {
     id, code, externalRef: draft.externalRef.trim(), shopId: draft.shopId, destination: draft.destination, contact: draft.contact.trim(), reason: draft.reason.trim(), lines, units,
     checks: draft.checks ?? {}, accessories: { required: draft.required ?? [], excluded: draft.excluded ?? [] }, returnCode: draft.returnCode?.trim() || undefined, instructions: draft.instructions?.trim() || undefined,
-    documents: draft.documents ?? [], origin, exchangeRef: draft.exchangeRef?.trim() || undefined, earliest: draft.earliest || undefined, createdAt: at, wait: { mode: "proxima" }, waived: [], attempts: [], cancellations: [],
+    note: draft.note?.trim() || undefined, original: draft.original, documents: draft.documents ?? [], origin, exchangeRef: draft.exchangeRef?.trim() || undefined, earliest: draft.earliest || undefined, createdAt: at, wait: { mode: "proxima" }, waived: [], attempts: [], cancellations: [],
     history: [{ at, text: { manual: "Alta en la oficina", importada: "Importada (simulado)", imprevista: "Recogida imprevista autorizada", periodica: "Generada por un servicio periódico" }[origin] }],
   };
 }
@@ -112,7 +124,8 @@ export function sampleImport(data: PickupData, method: IntroMethod): { file: str
     api: ["POST /v1/recogidas", [row("e12", "DEV-701", "Tubo portaplanos", 3, {}, { measure: "bulto" })]],
   };
   const [file, rows] = files[method] ?? ["", []];
-  return { file, rows };
+  const original = ({ pdf: "pdf", masiva: "pdf", correo: "pdf", foto: "foto" } as Partial<Record<IntroMethod, FileFormat>>)[method];
+  return { file, rows: original ? rows.map((r) => ({ ...r, draft: { ...r.draft, original } })) : rows };
 }
 
 /* ---------- Anulación ---------- */

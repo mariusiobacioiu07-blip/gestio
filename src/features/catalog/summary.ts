@@ -39,6 +39,10 @@ export function summary(config: PickupConfig): SummaryLine[] {
       config.shared.confirmAll ? "Con confirmación conjunta" : "",
     ],
     pruebas: () => [...required("pruebas", "prueba."), config.shared.customFields.length ? `Campos propios: ${listText(config.shared.customFields)}` : ""],
+    consulta: () => {
+      const hidden = optionsIn("consulta", active).filter((o) => !isOn(o, config));
+      return [`Quien reparte ve: ${names(on("consulta")) || "solo los totales y las instrucciones"}`, hidden.length ? `No ve: ${names(hidden)}` : ""];
+    },
     condiciones: () => {
       const must = [...on("condiciones").filter((o) => o.kind === "nivel" && o.read(config) === "obligatorio").map((o) => lower(o.name)), ...config.customChecks.filter((c) => config.checks[c] === "obligatorio").map(lower)];
       return [`Tipo de recogida: ${lower(one("condiciones", "¿Qué recoges?") ?? "")}`, must.length ? `Antes de cargar se exige: ${listText(must)}` : "Sin condiciones obligatorias", `Si algo no se cumple: ${lower(one("condiciones", "Si no se cumple algo obligatorio, ¿qué debe pasar?") ?? "")}`];
@@ -63,6 +67,7 @@ export function workerCan(config: PickupConfig): string[] {
   const s = config.shared;
   return [
     active.length === 2 ? "Ver sus entregas y recogidas en la misma lista" : `Ver sus ${active[0]} del día`,
+    s.see.includes("originales") ? "Consultar la mercancía y los documentos de cada visita sin confirmar nada" : "Consultar la mercancía de cada visita sin confirmar nada",
     active.includes("entregas") && (s.quickOnly ? "Fotografiar y enviar documentos" : "Confirmar, rechazar o marcar como no entregado"),
     active.includes("entregas") && !s.quickOnly && s.intro.includes("movil") && "Crear entregas nuevas",
     active.includes("recogidas") && "Registrar lo que recoge o por qué no se puede",
@@ -77,7 +82,7 @@ export function workerCan(config: PickupConfig): string[] {
 export function templateSheet(config: PickupConfig) {
   const sheet = summary(config);
   const get = (...ids: GroupId[]) => sheet.filter((s) => ids.includes(s.group.id)).flatMap((s) => s.lines);
-  return { functions: get("funciones", "entrada", "asignacion"), controls: get("control", "pruebas", "condiciones", "justificantes", "seguimiento"), automations: get("reglas", "reglas_recogidas"), workers: workerCan(config) };
+  return { functions: get("funciones", "entrada", "asignacion"), controls: get("control", "pruebas", "consulta", "condiciones", "justificantes", "seguimiento"), automations: get("reglas", "reglas_recogidas"), workers: workerCan(config) };
 }
 export const pieceText = (module: "entregas" | "recogidas", kind: "suceso" | "condicion" | "accion", id: string) => rulePieces.find((p) => p.module === module && p.kind === kind && p.id === id)?.text;
 export const searchable = (config: PickupConfig) => options.filter((o) => applies(o.modules, activeModules(config)));

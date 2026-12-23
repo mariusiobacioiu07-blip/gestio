@@ -157,7 +157,7 @@ const { ok, fin } = contador();
   const goto = async (n) => {
     for (let i = 0; i < 8; i++) {
       const t = await p
-        .getByText(/Paso \d de 7/)
+        .getByText(/Paso \d de 8/)
         .first()
         .innerText();
       const c = +t.match(/\d/)[0];
@@ -165,7 +165,7 @@ const { ok, fin } = contador();
       await btn(c < n ? "Siguiente" : "Anterior").click();
     }
   };
-  await goto(5);
+  await goto(6);
   for (const k of ["Por fecha", "Por cliente", "Por factura"]) await p.getByRole("checkbox", { name: k, exact: true }).uncheck();
   await p.getByRole("checkbox", { name: "Por trabajador", exact: true }).check();
   await p.getByRole("checkbox", { name: "Por tipo de operación", exact: true }).check();

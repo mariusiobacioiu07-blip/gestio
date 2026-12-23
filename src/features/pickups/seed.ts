@@ -28,25 +28,25 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
   };
 
   // Una tienda con entrega y tres recogidas distintas.
-  add(2001, 1, { shopId: "e1", reason: "Cambio de modelo", lines: [line("Lavadora 7 kg", 1, { model: "LAV-700", serials: ["LV-70013"] })], exchangeRef: invoice("s1"), instructions: "Se cambia por la lavadora que se entrega hoy." });
-  add(2002, 3, { shopId: "e1", reason: "Devolución del cliente", lines: [line("Frigorífico combi", 1, { model: "FRI-320", serials: ["FR-32077"] })], checks: { embalaje: "obligatorio" }, documents: ["autorizacion_devolucion.pdf"] });
-  add(2003, 2, { shopId: "e1", reason: "Pantalla rota en exposición", lines: [line("Televisor 50\"", 1, { model: "TV-50", serials: ["TV-50921"] })], instructions: "Sin condiciones de estado ni embalaje." });
+  add(2001, 1, { shopId: "e1", original: "pdf", reason: "Cambio de modelo", lines: [line("Lavadora 7 kg", 1, { model: "LAV-700", serials: ["LV-70013"] })], exchangeRef: invoice("s1"), instructions: "Se cambia por la lavadora que se entrega hoy." });
+  add(2002, 3, { shopId: "e1", original: "pdf", reason: "Devolución del cliente", lines: [line("Frigorífico combi", 1, { model: "FRI-320", serials: ["FR-32077"] })], checks: { embalaje: "obligatorio" }, documents: ["autorizacion_devolucion.pdf"], note: "El cliente final ya tiene su abono." });
+  add(2003, 2, { shopId: "e1", original: "foto", reason: "Pantalla rota en exposición", lines: [line("Televisor 50\"", 1, { model: "TV-50", serials: ["TV-50921"] })], instructions: "Sin condiciones de estado ni embalaje." });
   // La tienda tiene otra entrega mañana.
-  add(2004, 4, { shopId: "e3", reason: "Pedido equivocado", lines: [line("Mesa de comedor", 1, { model: "MES-160" })], required: ["Juego de patas"], excluded: ["Sillas"] });
+  add(2004, 4, { shopId: "e3", original: "pdf", reason: "Pedido equivocado", lines: [line("Mesa de comedor", 1, { model: "MES-160" })], required: ["Juego de patas"], excluded: ["Sillas"] });
   // Tres unidades con serie propia y el mismo modelo.
-  add(2005, 2, { shopId: "e6", reason: "Fin de alquiler", lines: [line("Terminal de pago", 3, { model: "TP-9", serials: ["TP-9001", "TP-9002", "TP-9003"] })], destination: { type: "taller", name: "Taller de revisión" } });
+  add(2005, 2, { shopId: "e6", original: "pdf", reason: "Fin de alquiler", lines: [line("Terminal de pago", 3, { model: "TP-9", serials: ["TP-9001", "TP-9002", "TP-9003"] })], destination: { type: "taller", name: "Taller de revisión" } });
   // Seis meses sin embalaje.
-  const old = add(2006, 182, { shopId: "e11", reason: "Avería en garantía", lines: [line("Lavavajillas 60 cm", 1, { model: "LVJ-60", serials: ["LJ-60110"] })], checks: { embalaje: "obligatorio" } });
+  const old = add(2006, 182, { shopId: "e11", original: "pdf", reason: "Avería en garantía", lines: [line("Lavavajillas 60 cm", 1, { model: "LVJ-60", serials: ["LJ-60110"] })], checks: { embalaje: "obligatorio" } });
   history(old, "s11", 26, 7, "embalaje", "La tienda sigue esperando la caja original.");
   add(2007, 5, { shopId: "e5", reason: "Retorno de envases", lines: [line("Palé vacío", 4, { measure: "palé", model: "EUR 80×120" })] });
-  const waiting = add(2008, 9, { shopId: "e13", reason: "Tapicería defectuosa", lines: [line("Sofá de 3 plazas", 1)], destination: { type: "tienda", name: "Muebles Rivera" } });
+  const waiting = add(2008, 9, { shopId: "e13", original: "pdf", reason: "Tapicería defectuosa", lines: [line("Sofá de 3 plazas", 1)], destination: { type: "tienda", name: "Muebles Rivera" } });
   history(waiting, "s13", 1, 3, "cerrado", "Persiana bajada.");
   waiting.wait = { mode: "oficina" };
 
   // En camino al almacén. Una lleva demasiado tiempo.
-  const moving = add(2009, 6, { shopId: "e7", reason: "Exceso de pedido", lines: [line("Colchón 150×190", 2, { model: "COL-150" })] });
+  const moving = add(2009, 6, { shopId: "e7", original: "pdf", reason: "Exceso de pedido", lines: [line("Colchón 150×190", 2, { model: "COL-150" })] });
   collect(moving, "s7", at(today, "09:42"));
-  const late = add(2010, 8, { shopId: "e14", reason: "Barriles vacíos", lines: [line("Barril vacío", 6, { model: "BAR-30" })] });
+  const late = add(2010, 8, { shopId: "e14", original: "pdf", reason: "Barriles vacíos", lines: [line("Barril vacío", 6, { model: "BAR-30" })] });
   collect(late, "s14", at(addDays(today, -4), "12:10"));
 
   // Servicio periódico: esta semana genera su propia orden.

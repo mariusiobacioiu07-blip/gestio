@@ -5,6 +5,8 @@ import { FileText, ScanLine, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Badge, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { orderPackage } from "@/features/goods/documents";
 import { buttonClass } from "@/components/ui/Button";
 import { amount, nowIso, openDifferences, orderById, quantities, shopById } from "@/features/pickups/logic";
 import { usePickups } from "@/features/pickups/store";
@@ -122,6 +124,7 @@ function Reception({ order, person }: { order: Order; person: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-lg font-extrabold">{order.code}</p><OrderBadge data={server} order={order} /></div>
       <p className="text-sm">{productText(order)} · {shopById(server, order.shopId).name}</p>
       <Balance order={order} />
+      <details className="rounded-xl border border-line p-3"><summary className="flex min-h-11 cursor-pointer items-center font-bold">Consultar la orden y sus documentos</summary><Merchandise pack={orderPackage(server, config, order, "oficina")} name={order.code} plain /></details>
       <p className="font-bold">2. Escanea el producto</p>
       {order.lines.length > 1 && <Field label="Producto"><select className={inputClass} value={lineId} onChange={(e) => { setLineId(e.target.value); setSerials([]); setQty(0); }}>{order.lines.map((l) => <option key={l.id} value={l.id}>{l.product}</option>)}</select></Field>}
       {bySerial ? (

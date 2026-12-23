@@ -44,6 +44,11 @@ export const groups: Group[] = [
     impact: { workers: "Puede cambiar cuándo les vuelve a aparecer una orden.", active: "Lo ya programado se mantiene.", future: "Los próximos intentos y recepciones usarán lo nuevo." },
   },
   {
+    id: "consulta", title: "Qué ve quien reparte", modules: both, tip: "comun.consulta", intro: "Decide qué información pueden mirar tus trabajadores desde el móvil.",
+    choosing: "Puedes combinar todas. El nombre del cliente, las cantidades totales y las instrucciones se ven siempre, porque hacen falta para trabajar. Lo que exijas comprobar también se verá, aunque aquí esté quitado.",
+    impact: { workers: "Cambia lo que ven al abrir una visita y sus documentos. Mirar nunca confirma ni modifica nada.", active: "Se aplica al momento a todas las visitas, también a las terminadas.", future: "Las próximas visitas usarán lo mismo." },
+  },
+  {
     id: "destino", title: "Documentación y envíos", modules: both, tip: "entregas.destino", intro: "Decide dónde llega la información y cómo se ordena.",
     choosing: "Puedes usar varios destinos y varias carpetas a la vez. Revisar antes de enviar o enviar directamente se excluyen entre sí.",
     impact: { workers: "Nada: siguen confirmando igual.", active: "Lo ya enviado no se reenvía.", future: "Los próximos expedientes irán a los nuevos destinos." },

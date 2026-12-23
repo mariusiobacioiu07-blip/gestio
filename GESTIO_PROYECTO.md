@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Gestio se especializa en transporte y logística. Fase 2.2 terminada; pendiente de que el propietario la apruebe
+Última actualización: 23-12-2026 · mercancía y documentos visibles antes de confirmar. Fase 2.2 abierta; pendiente de que el propietario la apruebe
 
 ## Normas de trabajo
 
@@ -55,7 +55,8 @@ Componentes previstos:
 - **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada como demostración, con
   publicación directa autorizada para esta fase. Correcciones del propietario aplicadas (23-12-2026):
   asignaciones, recomendaciones y textos. Añadido el cambio estratégico: web, asistente inicial y ayuda
-  especializados en transporte. **Sigue abierta: pendiente de aprobación para cerrarla.**
+  especializados en transporte. Corregido que quien reparte no veía la mercancía ni los documentos antes de confirmar
+  (ver «Mercancía y documentos de cada visita»). **Sigue abierta: pendiente de aprobación para cerrarla.**
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -121,6 +122,7 @@ src/components/assign/    Asignaciones de cada día
 src/features/common/      Dos móviles, colas y sincronización (común a los módulos)
 src/features/deliveries/  Entregas sin interfaz: tipos, opciones, datos de ejemplo y lógica
 src/features/pickups/     Recogidas sin interfaz
+src/features/goods/       Mercancía y documentos de cada visita: cantidades, permisos, páginas y PDF
 src/features/help/        Motor de la ayuda: buscador, conversación, progreso y recomendaciones
 src/content/help/es/      Contenidos de la ayuda en español, un archivo por módulo
 src/components/demo/      Piezas reutilizables para cualquier demostración
@@ -299,6 +301,40 @@ tiempo. Los usuarios se eligen de una lista: no hay identidades ni permisos real
 - [ ] Base de datos con saldos calculados en el servidor y claves que impidan duplicar operaciones.
 - [ ] Avisos reales a la oficina cuando se pide una autorización.
 - [ ] Contrastar condiciones y documentos con empresas de transporte de distinto tipo y con asesoría legal.
+
+## Mercancía y documentos de cada visita (corrección de la fase 2.2)
+
+Quien reparte tiene que saber qué descarga o recoge **antes** de confirmar nada. Un solo cálculo
+(`src/features/goods/`) y una sola pantalla (`src/components/goods/`) sirven a oficina, trabajador y
+almacén, en Entregas, Recogidas y el panel de primer acceso.
+
+### Decisiones
+
+- **Consultar no es confirmar.** Estas pantallas no registran, cuentan ni cambian nada. También se abren
+  a mitad de una confirmación, sin perder lo escrito.
+- **Cuatro vistas:** por factura, por pedido, por albarán y todo junto. La unidad se cuenta una vez en cada una.
+- **Mismo producto** es el que coincide en referencia, código, nombre, marca, modelo y medida. Si algo
+  cambia, son dos. Con precios distintos se suman las unidades y no se enseña un precio único.
+- **Tres orígenes, siempre indicados:** original importado, generado por Gestio y ficha digital (sin archivo).
+- **Permisos** en «Qué ve quien reparte» (`consulta.*` del catálogo). Si un original lleva algo restringido,
+  no se entrega: se crea otra versión con los datos ya filtrados, en pantalla y en la descarga.
+  De una foto no se sabe qué lleva escrito, así que con precios o datos comerciales restringidos tampoco se enseña.
+- **Siempre se ven** cliente, totales e instrucciones; en recogidas, también el producto. Lo que la empresa
+  obliga a comprobar se ve aunque no esté marcado.
+- **Por defecto se ve todo, también los precios.** Es provisional: el propietario puede preferir lo contrario.
+- Con dos registros distintos no hay comprobante hasta que la oficina decide.
+- **Excepción:** el justificante que se entrega a la tienda lleva modelo y serie aunque estén restringidos: identifica lo retirado.
+- **Sin cobertura:** cada visita se prepara como un paquete de texto (`VisitPackage`) que ya se puede guardar en
+  el móvil. En la demostración vive en memoria: guardarlo de verdad queda pendiente.
+
+### Límites y pendientes para la versión real
+
+- [ ] **Filtrar en el servidor.** En la demostración se filtra en el navegador: lo restringido no llega a la pantalla
+      ni a la descarga, pero los datos de ejemplo están en la página. No es una barrera de seguridad.
+- [ ] Guardar los archivos reales y mostrarlos. Los documentos actuales son ficticios y se dibujan a partir de los datos.
+- [ ] Los permisos son iguales para todos los trabajadores. Distinguir empleados y transportistas externos está sin hacer.
+- [ ] La oficina debe poder marcar qué adjuntos puede ver quien reparte: Gestio no sabe qué contiene un PDF ajeno.
+- [ ] Probar los gestos y la descarga en un iPhone real. Se han probado simulando los toques en Chromium.
 
 ## Configuración de la empresa (ampliación de la fase 2.2)
 

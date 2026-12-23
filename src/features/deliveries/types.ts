@@ -30,9 +30,23 @@ export type Preset = { id: string; name: string; unit: Unit; groups: Record<stri
 /** Situación en el momento de registrar. No cambia aunque después cambien el equipo o la configuración. */
 export type Stamp = { level: "general" | "establecimiento" | "pedido" | "factura" | "albaran"; group?: string; members: string[]; vehicleId?: string; shift?: Shift; warehouseId?: string; branchId?: string; /** Empresa subcontratada que hace la jornada. Sin ella, equipo propio. */ carrierId?: string };
 
-export type Line = { id: string; ref: string; name: string; qty: number; price: number; barcode: string; serial: boolean };
+/** Formato en el que llegó un documento de fuera. */
+export type FileFormat = "pdf" | "foto";
+/** Datos de un producto que no siempre se tienen. Lo que falta no se muestra ni se inventa. */
+export type ProductInfo = { description?: string; brand?: string; model?: string; /** Observación sobre el producto. */ note?: string; /** Hay foto de referencia. */ photo?: boolean };
+export type Line = { id: string; ref: string; name: string; qty: number; price: number; barcode: string; serial: boolean; /** Series que figuran en el documento. */ serials?: string[] } & ProductInfo;
+/** Condiciones acordadas con el cliente. No hacen falta para entregar. */
+export type Commercial = { payment: string; agent: string };
 /** Un pedido con su factura y su albarán. Una visita puede tener varios. */
-export type Doc = { id: string; orderRef: string; invoiceRef: string; noteRef: string; lines: Line[] };
+export type Doc = {
+  id: string; orderRef: string; invoiceRef: string; noteRef: string; lines: Line[];
+  /** Documentos que llegaron de fuera. El que no está aquí no tiene original: se consulta su ficha digital. */
+  files?: Partial<Record<"factura" | "pedido" | "albaran", FileFormat>>;
+  /** Lo que hay que hacer al descargar. Siempre lo ve quien reparte. */
+  instructions?: string;
+  note?: string;
+  commercial?: Commercial;
+};
 
 export type FailedOutcome = "ausente" | "cerrado" | "direccion" | "acceso" | "cancelado" | "aplazada" | "otro";
 export type Outcome = "completa" | "parcial" | "rechazada" | FailedOutcome;

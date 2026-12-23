@@ -5,7 +5,7 @@
  * - Intento: lo que pasó con una orden en una visita. Una orden acumula los que hagan falta.
  * - Movimiento físico: dónde está cada unidad. Solo cambia si alguien la mueve de verdad.
  */
-import type { Data as DeliveryData, Dim, HistoryEntry, Operation as DeliveryOperation, Send, Stamp, Unit as AssignUnit } from "../deliveries/types";
+import type { Data as DeliveryData, Dim, FileFormat, HistoryEntry, Operation as DeliveryOperation, ProductInfo, Send, Stamp, Unit as AssignUnit } from "../deliveries/types";
 
 /** Dónde está una unidad. Cada unidad está en un único sitio: así ninguna suma puede duplicarse. */
 export type UnitState =
@@ -44,7 +44,9 @@ export type OrderLine = {
   serial: boolean;
   /** El peso se confirma en destino. */
   weighed?: boolean;
-};
+  ref?: string;
+  barcode?: string;
+} & ProductInfo;
 
 export type CheckMode = "obligatorio" | "opcional" | "informativo" | "no";
 export type CheckId = "embalaje" | "estado" | "accesorios" | "modelo" | "serie" | "codigo" | "foto" | string;
@@ -141,6 +143,9 @@ export type Order = {
   accessories: { required: string[]; excluded: string[] };
   returnCode?: string;
   instructions?: string;
+  note?: string;
+  /** La orden del cliente, si llegó como archivo. Sin él se consulta la ficha digital. */
+  original?: FileFormat;
   documents: string[];
   origin: "manual" | "importada" | "imprevista" | "periodica";
   /** Entrega con la que forma un intercambio. Cada una conserva su resultado. */

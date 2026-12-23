@@ -13,6 +13,9 @@ import type { GroupId } from "@/features/catalog/types";
 import { details, jornadas, uses } from "@/features/deliveries/assign";
 import * as D from "@/features/deliveries/config";
 import { folderPath, uid, workerName } from "@/features/deliveries/logic";
+import { Merchandise } from "@/components/goods/Merchandise";
+import { deliveryPackage, orderPackage } from "@/features/goods/documents";
+import { createPickupSeed } from "@/features/pickups/seed";
 import { createSeed } from "@/features/deliveries/seed";
 import * as P from "@/features/pickups/config";
 import type { CheckMode } from "@/features/pickups/types";
@@ -42,10 +45,24 @@ export function GroupStep({ group, extra }: { group: GroupId; extra?: React.Reac
       {questions.map((q) => (q === "¿Quién la recibe?" ? null : <Question key={q} group={group} question={q}>{q === "¿Cómo se ordenan las carpetas?" && <FolderExample />}{q === "¿Dónde quieres recibir la información?" && <Recipients />}</Question>))}
       <LaterOptions group={group} />
       {group === "asignacion" && <DayExample />}
+      {group === "consulta" && <WorkerExample />}
       {group === "pruebas" && <OwnRequirements />}
       {group === "condiciones" && <OwnConditions />}
       {extra}
     </>
+  );
+}
+
+/** Lo que verá quien reparte con lo elegido, sobre una visita de ejemplo. */
+function WorkerExample() {
+  const { config } = useOptions();
+  const data = createPickupSeed("2027-01-15", { ...config, modules: { entregas: true, recogidas: true } });
+  const pack = config.modules.entregas ? deliveryPackage(data.deliveries, config.shared, data.deliveries.stops.find((s) => s.id === "s4")!, "trabajador") : orderPackage(data, config, data.orders[0], "trabajador");
+  return (
+    <Panel title="Así lo verá quien reparte">
+      <p className="mb-3 text-sm text-ink-500">Cambia una opción y mira el resultado. Es una visita de ejemplo.</p>
+      <Merchandise pack={pack} name="la visita de ejemplo" plain />
+    </Panel>
   );
 }
 

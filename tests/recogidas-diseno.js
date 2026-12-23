@@ -78,10 +78,10 @@ const sizes = repartir([
       await btn("Empezar la demostración").waitFor();
       await check("plantilla");
       await btn("Configuración avanzada").click();
-      for (let i = 1; i <= 8; i++) {
-        await p.getByText(`Paso ${i} de 8`).waitFor();
+      for (let i = 1; i <= 9; i++) {
+        await p.getByText(`Paso ${i} de 9`).waitFor();
         await check("paso" + i);
-        if (i < 8) await btn("Siguiente").click();
+        if (i < 9) await btn("Siguiente").click();
       }
       await tab("Trabajador");
       await check("jornada");

@@ -345,7 +345,7 @@ function FilesSection() {
   const order = config.fileBy.map((k) => fileKeys.find((x) => x.id === k)!.label).join(" / ") || "sin carpetas";
   return (
     <Panel title="Archivo documental">
-      <p className="mb-2 text-sm text-ink-500">{count(total, "archivo")}. Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 5.</p>
+      <p className="mb-2 text-sm text-ink-500">{count(total, "archivo")}. Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 6.</p>
       <div className="text-sm"><FolderView folder={root} depth={0} /></div>
     </Panel>
   );

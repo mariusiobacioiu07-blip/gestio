@@ -7,6 +7,7 @@ import { canBeSolo, crowdDims, dims, peopleDims, setAssign } from "../deliveries
 import * as D from "../deliveries/config";
 import type { Dim } from "../deliveries/types";
 import * as P from "../pickups/config";
+import { neededRights } from "../goods/goods";
 import type { CheckMode } from "../pickups/types";
 import type { GroupId, Kind, Module, Option, Planned, RulePiece, Text, Value } from "./types";
 
@@ -106,6 +107,20 @@ const evidence = [
   option("prueba.motivos", "pruebas", "¿Necesitas algo propio?", "Motivos propios de no entrega", deliveryText.requirementOwn.customOutcomes, "lista", ["entregas"], "Lista de resultados del móvil.", (c) => c.shared.customOutcomes.join(", "), (c) => c),
 ];
 
+/* ---------- Lo que ve quien reparte ---------- */
+
+const rightQuestion: Record<D.WorkerRight, string> = {
+  originales: "¿Qué documentos puede abrir?", descarga: "¿Qué documentos puede abrir?", productos: "¿Qué ve de cada producto?", referencias: "¿Qué ve de cada producto?", modelos: "¿Qué ve de cada producto?", series: "¿Qué ve de cada producto?", fotos: "¿Qué ve de cada producto?", observaciones: "¿Qué ve de cada producto?",
+  precios: "¿Qué información económica puede ver?", comerciales: "¿Qué información económica puede ver?",
+};
+const rightReason: Partial<Record<D.WorkerRight, string>> = {
+  productos: "Con vuestra forma de confirmar se revisan los productos: hay que verlos.", referencias: "Pedís verificar el código de barras: hay que verlo.", series: "Pedís controlar el número de serie: hay que verlo.", fotos: "Pedís una comprobación visual: hace falta la foto.",
+};
+const consulting = D.workerRights.map((r) => option(`consulta.${r.id}`, "consulta", rightQuestion[r.id], r.label, common.see[r.id], "varias", both, "Mercancía y documentos de cada visita, en el móvil.",
+  (c) => c.shared.see.includes(r.id), (c, v) => editShared(c, { see: toggled(c.shared.see, r.id, v, D.workerRights) }),
+  // Solo se impide quitar lo que hace falta. Añadirlo siempre se puede.
+  { article: "entregas.mercancia", simulated: r.id === "fotos" ? "La foto de referencia es un dibujo." : undefined, blocked: (c) => (c.modules.entregas && c.shared.see.includes(r.id) && neededRights(c.shared).includes(r.id) ? rightReason[r.id] : undefined) }));
+
 /* ---------- Condiciones, justificantes y seguimiento de Recogidas ---------- */
 
 const conditions = [
@@ -153,7 +168,7 @@ const sending = [
 
 /** Lo que usan pocas empresas. Se pliega dentro de su pregunta, sin esconder si está activado. */
 const advanced = new Set(["entrada.api", "entrada.qr", "entrada.barras", "prueba.varias_fotos", "prueba.pin", "prueba.escaneo_productos", "prueba.escaneo_documentos", "prueba.reconocimiento", "prueba.campos", "destino.servidor", "destino.api", "destino.webhooks", "destino.dropbox", "carpeta.trabajador", "carpeta.vehiculo", "carpeta.factura", "carpeta.operacion"]);
-export const options: Option[] = [...functions, ...entry, ...assignment, ...checking, ...evidence, ...conditions, ...receiptsList, ...tracking, ...sending].map((o) => (advanced.has(o.id) ? { ...o, advanced: true } : o));
+export const options: Option[] = [...functions, ...entry, ...assignment, ...checking, ...evidence, ...consulting, ...conditions, ...receiptsList, ...tracking, ...sending].map((o) => (advanced.has(o.id) ? { ...o, advanced: true } : o));
 export { groups };
 
 const pieces = (kind: RulePiece["kind"], module: Module, list: readonly { id: string; label: string }[], texts: Record<string, RulePiece["text"]>): RulePiece[] => list.map((x) => ({ id: x.id, kind, module, name: x.label, text: texts[x.id] }));

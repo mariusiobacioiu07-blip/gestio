@@ -59,15 +59,15 @@ const sizes = repartir([
       const btn = (n, x = true) => p.getByRole("button", { name: n, exact: x });
       const close = () => p.locator("dialog[open]").getByRole("button", { name: "Cerrar" }).click();
       await btn("Configuración avanzada").click();
-      for (let i = 1; i <= 7; i++) {
-        await p.getByText(`Paso ${i} de 7`).waitFor();
-        if (i === 6) {
-          await check("paso6");
+      for (let i = 1; i <= 8; i++) {
+        await p.getByText(`Paso ${i} de 8`).waitFor();
+        if (i === 7) {
+          await check("paso7");
           await p.getByRole("button", { name: "Añadir regla" }).click();
           await check("regla");
           await close();
         } else await check("paso" + i);
-        if (i < 7) await btn("Siguiente").click();
+        if (i < 8) await btn("Siguiente").click();
       }
       await tab("Empresa");
       await check("empresa");

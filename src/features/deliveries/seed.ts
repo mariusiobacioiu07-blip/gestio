@@ -2,6 +2,7 @@
 import { stampOf, uses } from "./assign";
 import type { DeliveryConfig } from "./config";
 import { createSends, docRef, filePath, shopOf, stopFiles, zones } from "./logic";
+import { productInfo } from "./products";
 import type { Data, Doc, Establishment, Evidence, Group, Line, Outcome, RejectReason, Sector, Stop, Unit } from "./types";
 
 const catalog: Record<Exclude<Sector, "otro">, [string, number, boolean?][]> = {
@@ -10,6 +11,14 @@ const catalog: Record<Exclude<Sector, "otro">, [string, number, boolean?][]> = {
   alimentacion: [["Caja de conservas", 28], ["Saco de arroz 10 kg", 17], ["Caja de aceite 12 u", 74], ["Palé de harina", 190], ["Caja de pasta 20 u", 22], ["Caja de galletas", 31]],
   bebidas: [["Agua 1,5 L (pack 6)", 3], ["Refresco cola (caja 24)", 16], ["Cerveza (barril 30 L)", 88], ["Zumo de naranja (caja 12)", 19], ["Vino tinto (caja 6)", 42], ["Café en grano 5 kg", 61]],
   paqueteria: [["Paquete pequeño", 12], ["Paquete mediano", 18], ["Paquete voluminoso", 35], ["Sobre certificado", 6], ["Caja frágil", 40], ["Tubo portaplanos", 9]],
+};
+
+/** Instrucciones y observaciones de algunas facturas de ejemplo, por orden. */
+const docTexts: Record<string, { instructions?: string; note?: string }[]> = {
+  s1: [{ instructions: "Comprobar que el embalaje no está golpeado antes de descargar." }, { note: "Se entrega con el resto del pedido." }],
+  s3: [{ instructions: "Descargar entre dos personas." }],
+  s4: [{ instructions: "Colocar las cajas en la estantería izquierda del almacén." }, { instructions: "Dejar los sacos sobre palé, no en el suelo.", note: "Segunda parte del mismo pedido." }, { instructions: "El palé de harina entra por el portón trasero." }],
+  s16: [{ instructions: "Descargar entre dos personas." }],
 };
 
 const shops: [string, string, string, Sector, string][] = [
@@ -30,6 +39,18 @@ const shops: [string, string, string, Sector, string][] = [
   ["Envíos Lince", "Calle Nogal, 55", "Sur", "paqueteria", ""],
 ];
 
+/** Lo que ya se sabe de un producto por su nombre: referencia, código y ficha. */
+export function catalogLine(name: string): Partial<Line> {
+  for (const [s, [sector, list]] of Object.entries(catalog).entries()) {
+    const position = list.findIndex(([n]) => n.toLowerCase() === name.trim().toLowerCase());
+    if (position >= 0) return { ref: refOf(sector, position), barcode: barcodeOf(s, position), ...productInfo(list[position][0]) };
+  }
+  return {};
+}
+const refOf = (sector: string, position: number) => `${sector.slice(0, 3).toUpperCase()}-${String(position + 1).padStart(3, "0")}`;
+/** El mismo producto lleva el mismo código en cualquier tienda y documento. */
+const barcodeOf = (sector: number, position: number) => `843000${String(sector * 100 + position + 1).padStart(7, "0")}`;
+
 export const emptyEvidence = (): Evidence => ({ photos: [], scannedLines: [], serials: {}, custom: {} });
 
 export function addDays(day: string, amount: number) {
@@ -48,18 +69,27 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
   const makeDoc = (stopId: string, sector: Sector, index: number, seed: number): Doc => {
     invoice += 1;
     const list = catalog[sector as keyof typeof catalog];
+    const number = invoice;
     const lines: Line[] = [0, 1, 2].map((n) => {
       const position = (seed + index * 2 + n) % list.length;
       const [name, price, serial] = list[position];
       return {
         id: `${stopId}-d${index}-l${n}`,
-        ref: `${sector.slice(0, 3).toUpperCase()}-${String(position + 1).padStart(3, "0")}`,
+        ref: refOf(sector, position),
         name, price, serial: Boolean(serial),
         qty: sector === "electro" || sector === "muebles" ? 1 + ((seed + n) % 2) : 2 + ((seed + index + n) % 5),
-        barcode: `843000${String(seed * 100 + position).padStart(7, "0")}`,
+        barcode: barcodeOf(Object.keys(catalog).indexOf(sector), position),
+        ...productInfo(name),
       };
     });
-    return { id: `${stopId}-d${index}`, orderRef: `P-${invoice + 4000}`, invoiceRef: `F-${invoice}`, noteRef: `A-${invoice + 2000}`, lines };
+    lines.forEach((l, n) => { if (l.serial) l.serials = Array.from({ length: l.qty }, (_, u) => `SN-${number}${n + 1}${u + 1}`); });
+    return {
+      id: `${stopId}-d${index}`, orderRef: `P-${invoice + 4000}`, invoiceRef: `F-${invoice}`, noteRef: `A-${invoice + 2000}`, lines,
+      // De la mayoría llegó el archivo. De algunos solo se tienen los datos: se consultan en su ficha digital.
+      files: { factura: index === 1 ? "foto" : "pdf", ...(seed % 4 === 3 ? {} : { pedido: "pdf" }), ...(seed % 5 === 0 ? {} : { albaran: "pdf" }) },
+      ...docTexts[stopId]?.[index],
+      commercial: { payment: index % 2 ? "Transferencia a 60 días" : "Recibo a 30 días", agent: "Comercial de zona (ficticio)" },
+    };
   };
 
 

@@ -16,6 +16,11 @@ export const tips: Tip[] = [
     examples: [s("Muebles", "ruta, camión, conductor y ayudante."), s("Paquetería", "por zona, con mucho volumen.")], when: "Marca lo que ya usáis hoy. Se puede cambiar más tarde.",
   },
   {
+    id: "comun.consulta", title: "Mercancía y documentos", what: "Qué hay que descargar o recoger, y los papeles de la visita. Se puede mirar en cualquier momento: no confirma ni cambia nada.",
+    effects: [e("Facturas, pedidos o albaranes", "La misma mercancía, agrupada por cada documento."), e("Todo", "Suma el producto que se repite y dice cuántas unidades vienen de cada factura."), e("Original importado", "El archivo que llegó de fuera."), e("Generado por Gestio", "Un comprobante, o una versión sin los datos que la empresa no enseña."), e("Ficha digital", "No hay archivo: se enseñan los datos.")],
+    examples: [s("Alimentación", "11 cajas de pasta repartidas en dos facturas."), s("Subcontratas", "la factura sin precios.")], when: "La empresa decide qué se ve en Configuración, apartado «Qué ve quien reparte».",
+  },
+  {
     id: "comun.asignaciones", title: "Asignaciones de cada día", what: "Quién trabaja en cada jornada y con qué. Respeta la forma de organizarse que elegiste en la configuración.",
     effects: [e("Cambiar a una persona o un vehículo", "Las operaciones y sus documentos siguen en la misma jornada."), e("Solo un día o siempre", "Un cambio de un día no toca los demás."), e("Pasar trabajo", "Se mueve todo lo pendiente o una sola operación, sin duplicarla."), e("Reorganizar lo ya asignado", "Ves cómo quedaría cada operación y decides. Sin confirmar, no cambia nada."), e("Asignación habitual", "Se guarda con un nombre en este navegador y se usa otro día.")],
     examples: [s("Muebles", "hoy el ayudante es otro: se cambia solo ese campo."), s("Bebidas", "se avería un camión y su trabajo pasa a otro.")], when: "Cada día, o el día anterior, si algo cambia respecto a lo habitual.",

@@ -7,8 +7,8 @@ import type { DeliveryConfig, IntroMethod } from "./config";
 import { isDisputed } from "./discrepancies";
 import { itemJornada, place, soloGroup } from "./assign";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
-import { createSeed, emptyEvidence } from "./seed";
-import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
+import { catalogLine, createSeed, emptyEvidence } from "./seed";
+import type { Data, Doc, Establishment, FileFormat, Line, Stop, Unit } from "./types";
 
 export const loadData = (today: string, config: DeliveryConfig): Data => createSeed(today, config);
 
@@ -19,6 +19,8 @@ export type Draft = {
   lines: { name: string; qty: number; price: number }[];
   date: string;
   groupId?: string;
+  /** Formato del documento importado. Sin él no hay original que enseñar. */
+  file?: FileFormat;
 };
 
 export const invoiceExists = (data: Data, invoiceRef: string) =>
@@ -28,14 +30,15 @@ const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 const newShop = (name: string, address: string): Establishment => ({ id: uid("e"), name: name.trim(), address: address.trim(), phone: "000 111 999", zone: "Centro", sector: "otro", notes: "" });
 
-function newDoc(stopId: string, invoiceRef: string, lines: Draft["lines"]): Doc {
+function newDoc(stopId: string, invoiceRef: string, lines: Draft["lines"], file?: FileFormat): Doc {
   const number = invoiceRef.trim().replace(/^F-/i, "");
   return {
     id: `${stopId}-d0`,
     orderRef: `P-${number}`,
     invoiceRef: invoiceRef.trim(),
     noteRef: `A-${number}`,
-    lines: lines.map((l, i): Line => ({ id: `${stopId}-l${i}`, ref: `NEW-${i + 1}`, name: l.name, qty: l.qty, price: l.price, barcode: `84399${String(i).padStart(8, "0")}`, serial: false })),
+    lines: lines.map((l, i): Line => ({ id: `${stopId}-l${i}`, ref: "", barcode: "", serial: false, ...catalogLine(l.name), name: l.name, qty: l.qty, price: l.price })),
+    ...(file && { files: { factura: file } }),
   };
 }
 
@@ -60,7 +63,7 @@ export function addDeliveries(source: Data, config: DeliveryConfig, drafts: Draf
       data.establishments.push(shop);
     }
     const stopId = uid("s");
-    const doc = newDoc(stopId, draft.invoiceRef, draft.lines);
+    const doc = newDoc(stopId, draft.invoiceRef, draft.lines, draft.file);
     const existing = openVisit(data, unit, shop.id, draft.date, draft.groupId);
     const groupId = draft.groupId ?? existing?.assigned[unit] ?? soloGroup(data, config) ?? (config.autoAssign ? ruleGroup(data, unit, shop.zone).id : undefined);
     const text = `${origin}: ${doc.invoiceRef}${groupId && !draft.groupId && !existing && !config.solo ? ` · asignada por regla de zona a ${groupById(data, unit, groupId)!.name}` : ""}`;
@@ -81,6 +84,11 @@ export type ImportRow = Omit<Draft, "date" | "groupId"> & { doubt?: string };
 
 /** Contenido ficticio de cada método de entrada. Ningún archivo se abre ni se sube. */
 export function sampleImport(data: Data, method: IntroMethod): { file: string; rows: ImportRow[] } {
+  const format = ({ pdf: "pdf", masiva: "pdf", correo: "pdf", foto: "foto" } as Partial<Record<IntroMethod, FileFormat>>)[method];
+  const { file, rows } = sampleRows(data, method);
+  return { file, rows: format ? rows.map((r) => ({ ...r, file: format })) : rows };
+}
+function sampleRows(data: Data, method: IntroMethod): { file: string; rows: ImportRow[] } {
   const row = (shopId: string, invoiceRef: string, name: string, qty: number, price: number): ImportRow => {
     const shop = data.establishments.find((e) => e.id === shopId)!;
     return { client: shop.name, address: shop.address, invoiceRef, lines: [{ name, qty, price }] };

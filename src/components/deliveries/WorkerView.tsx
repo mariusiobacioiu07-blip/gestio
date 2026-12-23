@@ -2,6 +2,9 @@
 
 import { count } from "@/features/common/text";
 import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, ChevronRight, Navigation, Phone as PhoneIcon, Plus, ScanLine, TriangleAlert } from "lucide-react";
+import { deliveryPackage } from "@/features/goods/documents";
+import { deliveryRights } from "@/features/goods/goods";
+import { Merchandise } from "@/components/goods/Merchandise";
 import { useState } from "react";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
@@ -138,25 +141,15 @@ function Phone({ title, member }: { title: string; member: string }) {
     const confirm = (docs: Doc[]) => go({ name: "confirm", id: stop.id, docIds: docs.filter((d) => !stop.resolutions[d.id]).map((d) => d.id) });
     // Documentos de un compañero en los que esta persona aún puede aportar su registro.
     const joinable = (docs: Doc[]) => docs.filter((d) => stop.resolutions[d.id] && !hasRecordBy(stop, d.id, member));
-    const docList = (docs: Doc[]) => docs.map((doc) => {
+    // Aquí solo va lo ya registrado: la mercancía y los documentos se consultan arriba.
+    const docList = (docs: Doc[]) => docs.filter((d) => stop.resolutions[d.id]).map((doc) => {
       const result = stop.resolutions[doc.id];
+      const rejected = result.lines.reduce((n, l) => n + l.rejected, 0);
       return (
         <div key={doc.id} className="border-t border-line py-2 first:border-0">
-          <p className="text-sm font-semibold">Factura {doc.invoiceRef} · Pedido {doc.orderRef} · Albarán {doc.noteRef}</p>
-          {config.confirmLevel === "general" ? (
-            <p className="text-sm text-ink-500">{count(doc.lines.reduce((n, l) => n + l.qty, 0), "unidad", "unidades")}</p>
-          ) : (
-            <ul className="my-1 space-y-1 text-sm">
-              {doc.lines.map((l) => {
-                const r = result?.lines.find((x) => x.lineId === l.id);
-                return <li key={l.id} className="flex justify-between gap-2"><span>{l.qty} × {l.name}</span>{r && r.rejected > 0 && <Badge tone="red">{count(r.rejected, "rechazada")}</Badge>}</li>;
-              })}
-            </ul>
-          )}
-          {result && (
-            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Check className="size-4 text-ok" aria-hidden="true" />{outcomes[result.outcome]}{result.reason ? `: ${result.reason}` : ""} · registrada por {workerName(data, result.by)}</p>
-          )}
-          {result?.extras && <p className="text-sm text-ink-500">También por {result.extras.map((x) => workerName(data, x.by)).join(", ")}</p>}
+          {!perDoc && <p className="text-sm font-semibold">Factura {doc.invoiceRef}</p>}
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Check className="size-4 text-ok" aria-hidden="true" />{outcomes[result.outcome]}{result.reason ? `: ${result.reason}` : ""} · registrada por {workerName(data, result.by)}{rejected > 0 && <Badge tone="red">{count(rejected, "rechazada")}</Badge>}</p>
+          {result.extras && <p className="text-sm text-ink-500">También por {result.extras.map((x) => workerName(data, x.by)).join(", ")}</p>}
           {openDiscrepancies(stop).some((x) => x.docId === doc.id) && <p className="text-sm font-semibold text-red-800">Hay registros distintos. Lo decidirá administración.</p>}
         </div>
       );
@@ -175,11 +168,14 @@ function Phone({ title, member }: { title: string; member: string }) {
           <button type="button" className={buttonClass("soft", "md")} onClick={() => setToast(`Navegación simulada hasta ${s.address}`)}><Navigation className="size-5" aria-hidden="true" /> Navegar</button>
         </div>
         {s.notes && <p className="rounded-xl bg-brand-50 p-3 text-sm"><b>Observaciones:</b> {s.notes}</p>}
+        <Merchandise pack={deliveryPackage(data, config, stop, "trabajador")} name={s.name} />
         {blocks.map((block) => {
+          if (!perDoc && !block.some((d) => stop.resolutions[d.id])) return null;
           const open = block.some((d) => !stop.resolutions[d.id]);
-          const name = perDoc ? `${refWord(config.confirmLevel)} ${docRef(block[0], config.confirmLevel)}` : `Documentos (${block.length})`;
+          const name = perDoc ? `${refWord(config.confirmLevel)} ${docRef(block[0], config.confirmLevel)}` : "Ya registrado";
           return (
             <Panel key={block[0].id} title={name}>
+              {perDoc && <p className="text-sm text-ink-500">{count(new Set(block.flatMap((d) => d.lines.map((l) => l.name))).size, "producto")} · {count(block.reduce((n, d) => n + d.lines.reduce((m, l) => m + l.qty, 0), 0), "unidad", "unidades")}</p>}
               {perDoc && block.length > 1 && <p className="text-sm text-ink-500">Agrupa {block.length} facturas: se confirman juntas.</p>}
               {docList(block)}
               {perDoc && open && (
@@ -259,7 +255,7 @@ function Phone({ title, member }: { title: string; member: string }) {
               {crews.some((crew) => crew.vehicleId) && (
                 <details className="mt-3 rounded-xl bg-mist p-3 text-sm">
                   <summary className="cursor-pointer font-bold">Carga pendiente del vehículo: {count([...load.values()].reduce((a, b) => a + b, 0), "unidad", "unidades")}</summary>
-                  <ul className="mt-2 space-y-1">{[...load].map(([name, qty]) => <li key={name}>{qty} × {name}</li>)}</ul>
+                  {deliveryRights(config, "trabajador").has("productos") && <ul className="mt-2 space-y-1">{[...load].map(([name, qty]) => <li key={name}>{qty} × {name}</li>)}</ul>}
                 </details>
               )}
             </>
