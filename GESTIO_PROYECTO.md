@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · mercancía y documentos visibles antes de confirmar. Fase 2.2 abierta; pendiente de que el propietario la apruebe
+Última actualización: 23-12-2026 · auditoría de simplificación terminada, sin cambios en la aplicación. Pendiente de que el propietario la apruebe. Fase 2.2 abierta
 
 ## Normas de trabajo
 
@@ -47,6 +47,23 @@ Componentes previstos:
 6. Base de datos centralizada y sincronización.
 7. Módulos configurables según la actividad, la mercancía y la organización.
 
+### Reducir el trabajo (prioridad general del propietario, 23-12-2026)
+
+La empresa debe hacer lo mismo con menos trabajo, menos pulsaciones y menos intervención manual. Afecta a todos los
+perfiles y a toda funcionalidad, existente o nueva:
+
+- **Por excepciones:** si casi todo está bien, solo se gestiona lo que falla. El resto se confirma junto, con una acción expresa.
+- **No pedir lo que Gestio ya sabe.** Se propone, y la persona lo confirma cuando importa.
+- **No trasladar trabajo.** Una mejora que ahorra a uno y carga a otro no es una mejora.
+- **Los asuntos pendientes van a la persona,** no al revés. Se separan información, avisos y decisiones.
+- **Nunca se automatiza** lo que exige autorización, comprobación física o consentimiento. El silencio no aprueba nada.
+- **Sin perder rastro:** lo confirmado en conjunto o hecho por una regla se guarda como tal, con quién y cuándo.
+- **Primero lo diario.** La configuración se hace una vez; la jornada, cada día y en cada ruta.
+- **Medir, no suponer.** Se cuentan pulsaciones antes y después. No se publican ahorros de tiempo sin comprobarlos.
+- A veces hay que **añadir** un paso, si evita un error o una llamada.
+
+Mediciones, fallos y propuestas: [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md).
+
 ## Estado actual
 
 - **Fase 1:** terminada y aprobada.
@@ -66,6 +83,8 @@ Componentes previstos:
 - **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
 - **Pendiente de decisión:** [`PROPUESTA_FUNCIONALIDADES.md`](PROPUESTA_FUNCIONALIDADES.md), con el inventario de las 18 y
   los cambios propuestos. No aplicar nada sin aprobación.
+- **Pendiente de decisión:** [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md). Incluye nueve fallos (F1–F9) sin corregir
+  y 18 mejoras (M1–M18). No implementar nada sin aprobación.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas y
   Recogidas son demostraciones.
@@ -111,6 +130,7 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 ```
 GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
+AUDITORIA_SIMPLIFICACION.md  Mediciones y propuestas para reducir el trabajo
 src/app/                  Inicio, contacto, aviso-legal, privacidad, cookies, terminos y 404
 src/app/funcionalidades/  Página comercial de cada módulo y su demostración (/demo, noindex)
 src/app/primer-acceso/    Primer acceso de una empresa y su panel de ejemplo (noindex)
@@ -572,6 +592,8 @@ se desactivan, y la web ya no entrega el archivo.
 
 ### Producto y diseño
 
+- [ ] **Fallos F1–F9 de la auditoría de simplificación.** Los cuatro primeros impiden terminar un trabajo real.
+- [ ] Observar a repartidores y personal de oficina reales: la auditoría cuenta pasos, no mide a personas.
 - [ ] **Documento de control digital (DeCA):** obligatorio en transporte público de mercancías y sin desarrollar. Confirmar
       excepciones con un profesional.
 - [ ] Validar la especialización con empresas de transporte reales: todavía no se ha hecho.
