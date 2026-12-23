@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 1 completada, pendiente de aprobación
+Última actualización: 23-12-2026 · Fase 1 publicada en producción
 
 ## Normas de trabajo
 
@@ -34,9 +34,11 @@ Componentes previstos:
 - **Fase 1:** completada y pendiente de revisión del propietario. Incluye inicio, contacto, aviso
   legal, privacidad y cookies con la misma identidad. El diseño de la portada ya está aprobado.
 - **Fase 2:** definida a grandes rasgos, **no autorizada**.
-- **Rama de trabajo:** `claude/focused-mayer-4fkokx`. **Este documento y la web nueva solo están
-  en esa rama**, no en `main`.
-- **Producción:** sin cambios. Sirve `main` (commit `f6c459a`, la web anterior).
+- **Rama de trabajo:** `claude/focused-mayer-4fkokx`.
+- **Producción:** el propietario autorizó el 23-12-2026 publicar la web nueva en `main`
+  (gestio.com.es), aun con tareas de la lista "Antes de publicar" sin resolver. La web anterior es
+  el commit `f6c459a`; se puede restaurar con "Instant Rollback" en Vercel. Cada publicación
+  posterior en `main` necesita una autorización nueva.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **No existe todavía:** base de datos de Gestio, autenticación, registro, paneles, PWA ni pagos
   de suscripción.
@@ -177,7 +179,7 @@ Antes de construirlo conviene contrastar esos módulos con varias empresas de re
 
 ## Tareas pendientes
 
-Antes de publicar:
+Pendiente desde antes de publicar (la web ya está publicada, así que es prioritario):
 
 - [ ] Foto definitiva: mínimo 1600 px de ancho y uso comercial confirmado. La actual es un recorte
       retocado de la imagen de referencia (795 × 490 px).
