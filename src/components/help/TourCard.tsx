@@ -17,7 +17,9 @@ export function TourCard({ tour, index }: { tour: Tour; index: number }) {
   const router = useRouter();
   const step = tour.steps[index];
   const last = index === tour.steps.length - 1;
-  const [state, setState] = useState<"buscando" | "visto" | "ausente">("buscando");
+  // Lo encontrado vale solo para su paso: al avanzar, el marco no señala ni un instante lo del anterior.
+  const [found, setFound] = useState<{ step: number; how: "visto" | "ausente" }>();
+  const state = found?.step === index ? found.how : "buscando";
   const title = useRef<HTMLHeadingElement>(null);
 
   const go = (next: number) => {
@@ -41,11 +43,11 @@ export function TourCard({ tour, index }: { tour: Tour; index: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    setState("buscando");
+    setFound(undefined);
     title.current?.focus({ preventScroll: true });
     reach({ ...step, href: tour.href }, { screen: () => screen.current, goToStep: () => goToStep.current, push: router.push, cancelled: () => cancelled }).then((el) => {
       if (cancelled) return;
-      setState(el ? "visto" : "ausente");
+      setFound({ step: index, how: el ? "visto" : "ausente" });
       if (el) bringIntoView(el);
     });
     return () => { cancelled = true; };
