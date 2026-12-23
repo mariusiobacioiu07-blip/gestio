@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { ArrowLeft, Check, Footprints, Info, MapPin, Pause, Play, RotateCcw, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Segmented } from "@/components/demo/ui";
@@ -97,7 +98,7 @@ function TourList() {
               return (
                 <li key={tour.id} className="rounded-2xl bg-white p-3 shadow-card">
                   <p className="flex flex-wrap items-center justify-between gap-2"><b>{tour.title}</b>{saved && <Badge tone={saved.state === "hecho" ? "green" : "neutral"}>{saved.state === "hecho" ? <><Check className="size-3.5" aria-hidden="true" /> Hecho</> : paused ? <><Pause className="size-3.5" aria-hidden="true" /> Paso {saved.step + 1} de {tour.steps.length}</> : "Saltado"}</Badge>}</p>
-                  <p className="mb-2 text-sm text-ink-500">{tour.summary} {tour.steps.length} pasos.</p>
+                  <p className="mb-2 text-sm text-ink-500">{tour.summary} {count(tour.steps.length, "paso")}.</p>
                   <div className="flex flex-wrap gap-2">
                     {paused && saved.step > 0 && <button type="button" className={buttonClass("primary", "sm")} onClick={() => start(saved.step)}><Play className="size-4" aria-hidden="true" /> Continuar<span className="sr-only"> {tour.title}</span></button>}
                     <button type="button" className={buttonClass("soft", "sm")} onClick={() => start(0)}>{saved ? <><RotateCcw className="size-4" aria-hidden="true" /> Repetir</> : <><Play className="size-4" aria-hidden="true" /> Empezar</>}<span className="sr-only"> {tour.title}</span></button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { RefreshCw, Send as SendIcon } from "lucide-react";
 import { Badge, type Tone } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -33,7 +34,7 @@ export function SendList({ sends, showTitle = true, onRetry, onApprove, nameOf =
           <li key={key} className="rounded-2xl border border-line bg-white p-3 text-sm">
             {showTitle && <p className="font-bold">{subject}</p>}
             <details className="mb-2">
-              <summary className="min-h-10 cursor-pointer py-2 font-semibold text-brand-600">{files.length} archivo(s)</summary>
+              <summary className="min-h-10 cursor-pointer py-2 font-semibold text-brand-600">{count(files.length, "archivo")}</summary>
               <ul className="space-y-1 rounded-xl bg-mist p-2 text-xs break-all">{files.map((f) => <li key={f}>{f}</li>)}</ul>
             </details>
             <ul className="divide-y divide-line">

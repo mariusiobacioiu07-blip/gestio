@@ -1,12 +1,13 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, ChevronRight, Navigation, Phone as PhoneIcon, Plus, ScanLine, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { dayOptions, details, isDue, isUnassigned, jornadas, memberJornadas, registeredBy, uses, worksOn } from "@/features/deliveries/assign";
+import { dayOptions, details, isDue, isUnassigned, jornadas, memberJornadas, phoneCrews, registeredBy, uses, workGroups, worksOn } from "@/features/deliveries/assign";
 import { outcomes, type ConfirmLevel } from "@/features/deliveries/config";
 import { hasRecordBy, openDiscrepancies } from "@/features/deliveries/discrepancies";
 import { addDays } from "@/features/deliveries/seed";
@@ -80,6 +81,7 @@ function Phone({ title, member }: { title: string; member: string }) {
   const place = new Map(crews.map((g, i) => [g.id, i]));
   const rank = (s: Stop) => place.get(s.assigned[unit] ?? "") ?? 99;
   const mine = own.filter(onDay).sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.order - b.order);
+  const shownCrews = phoneCrews(data, config, crews, mine);
   const history = data.stops.filter((s) => registeredBy(s, member)).sort((a, b) => b.date.localeCompare(a.date));
   const free = data.stops.filter((s) => isUnassigned(data, config, s) && onDay(s) && !resolved(s) && !mine.includes(s));
   const done = mine.filter(resolved).length;
@@ -142,12 +144,12 @@ function Phone({ title, member }: { title: string; member: string }) {
         <div key={doc.id} className="border-t border-line py-2 first:border-0">
           <p className="text-sm font-semibold">Factura {doc.invoiceRef} · Pedido {doc.orderRef} · Albarán {doc.noteRef}</p>
           {config.confirmLevel === "general" ? (
-            <p className="text-sm text-ink-500">{doc.lines.reduce((n, l) => n + l.qty, 0)} unidades</p>
+            <p className="text-sm text-ink-500">{count(doc.lines.reduce((n, l) => n + l.qty, 0), "unidad", "unidades")}</p>
           ) : (
             <ul className="my-1 space-y-1 text-sm">
               {doc.lines.map((l) => {
                 const r = result?.lines.find((x) => x.lineId === l.id);
-                return <li key={l.id} className="flex justify-between gap-2"><span>{l.qty} × {l.name}</span>{r && r.rejected > 0 && <Badge tone="red">{r.rejected} rechazada(s)</Badge>}</li>;
+                return <li key={l.id} className="flex justify-between gap-2"><span>{l.qty} × {l.name}</span>{r && r.rejected > 0 && <Badge tone="red">{count(r.rejected, "rechazada")}</Badge>}</li>;
               })}
             </ul>
           )}
@@ -214,7 +216,7 @@ function Phone({ title, member }: { title: string; member: string }) {
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight font-bold">{shopOf(data, s).name}</span>
                       <span className="block text-sm text-ink-500">
-                        {s.docs.length} factura(s) · {quantities(s).total} uds.{unit === "zona" ? ` · ${shopOf(data, s).address.split(",")[0]}` : ""}{!config.planByDate && s.date !== data.today ? ` · ${s.date.split("-").reverse().join("/")}` : ""}
+                        {count(s.docs.length, "factura")} · {count(quantities(s).total, "unidad", "unidades")}{unit === "zona" ? ` · ${shopOf(data, s).address.split(",")[0]}` : ""}{!config.planByDate && s.date !== data.today ? ` · ${s.date.split("-").reverse().join("/")}` : ""}
                       </span>
                       <StatusBadge status={stopStatus(s, data.today, unit)} />
                     </span>
@@ -245,18 +247,18 @@ function Phone({ title, member }: { title: string; member: string }) {
           <p className="font-bold">{workerName(data, member)}</p>
           {!config.quickOnly && (
             <>
-              {crews.map((crew) => <CrewInfo key={crew.id} data={data} group={crew} member={member} unit={unit} driver={uses(config, "conductor")} />)}
-              {!crews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
+              {shownCrews.map((c, i) => <CrewInfo key={i} data={data} member={member} {...c} />)}
+              {!shownCrews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
               <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
                 {[["Establecimientos", mine.length], ["Facturas", mine.reduce((n, s) => n + s.docs.length, 0)], ["Unidades", mine.reduce((n, s) => n + quantities(s).total, 0)]].map(([k, v]) => (
                   <div key={k} className="rounded-xl bg-mist p-2"><dd className="text-xl font-extrabold">{v}</dd><dt className="text-xs">{k}</dt></div>
                 ))}
               </dl>
-              <p className="mt-3 mb-1 text-sm font-semibold">{mine.length - done} pendientes · {done} completadas</p>
+              <p className="mt-3 mb-1 text-sm font-semibold">{count(mine.length - done, "pendiente")} · {count(done, "completada")}</p>
               <ProgressBar label="Progreso de la jornada" value={done} max={mine.length} />
               {crews.some((crew) => crew.vehicleId) && (
                 <details className="mt-3 rounded-xl bg-mist p-3 text-sm">
-                  <summary className="cursor-pointer font-bold">Carga pendiente del vehículo: {[...load.values()].reduce((a, b) => a + b, 0)} unidades</summary>
+                  <summary className="cursor-pointer font-bold">Carga pendiente del vehículo: {count([...load.values()].reduce((a, b) => a + b, 0), "unidad", "unidades")}</summary>
                   <ul className="mt-2 space-y-1">{[...load].map(([name, qty]) => <li key={name}>{qty} × {name}</li>)}</ul>
                 </details>
               )}
@@ -273,7 +275,7 @@ function Phone({ title, member }: { title: string; member: string }) {
         )}
         {config.quickOnly ? own.some((s) => !hasQuickDoc(s)) && (
           <details className="rounded-2xl bg-white p-3 shadow-card" data-tour="trabajo-asignado">
-            <summary className="flex min-h-11 cursor-pointer items-center font-bold">Trabajo asignado antes ({own.filter((s) => !resolved(s)).length} pendientes)</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center font-bold">Trabajo asignado antes ({count(own.filter((s) => !resolved(s)).length, "pendiente")})</summary>
             <div className="space-y-2 pt-2">{workList}</div>
           </details>
         ) : workList}
@@ -296,7 +298,7 @@ function Phone({ title, member }: { title: string; member: string }) {
         <History items={history.map((s) => ({ id: s.id, date: s.date, title: shopOf(data, s).name, detail: s.docs.filter((d) => s.resolutions[d.id]).map((d) => `${d.invoiceRef}: ${outcomes[s.resolutions[d.id].outcome].toLowerCase()}`).join(" · ") }))} onOpen={(id) => go({ name: "stop", id })} />
         <div className="grid grid-cols-2 gap-2">
           {types.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => setScanning(true)}><ScanLine className="size-5" aria-hidden="true" /> Escanear</button>}
-          {crews.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => { for (const g of memberJornadas(data, config, member)) enqueue({ type: "end_day", unit, groupId: g.id, by: member, label: "Fin de jornada" }); setToast("Jornada finalizada"); }}>Finalizar jornada</button>}
+          {(crews.length > 0 || mine.some((s) => s.org)) && <button type="button" className={buttonClass("soft", "md")} onClick={() => { for (const g of workGroups(config, memberJornadas(data, config, member), mine)) enqueue({ type: "end_day", ...g, by: member, label: "Fin de jornada" }); setToast("Jornada finalizada"); }}>Finalizar jornada</button>}
         </div>
       </>
     );

@@ -1,15 +1,16 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { FileText } from "lucide-react";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { crewOf, details, uses } from "@/features/deliveries/assign";
+import { crewOf, details, orgOf, uses } from "@/features/deliveries/assign";
 import { outcomes, rejectReasons, unitName } from "@/features/deliveries/config";
 import { isDisputed } from "@/features/deliveries/discrepancies";
 import { docAmount, docStatus, filePath, money, nowIso, quantities, shopOf, stopFiles, stopStatus, time, workerName, type FileItem } from "@/features/deliveries/logic";
-import { updateStop } from "@/features/deliveries/service";
+import { keepGroup, updateStop } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
 import { DiscrepancyCard } from "./Discrepancies";
@@ -18,11 +19,13 @@ import { DocBadge, StatusBadge } from "./StatusBadge";
 
 export function DeliveryDetail({ stop }: { stop: Stop }) {
   const { server, config, office } = useDeliveries();
-  const unit = config.assignBy;
+  // Una entrega repartida con la organización anterior se muestra con aquella.
+  const org = orgOf(config, stop);
+  const unit = org.assignBy;
   const shop = shopOf(server, stop);
   const name = (id?: string) => workerName(server, id);
   const crew = crewOf(server, config, stop);
-  const [form, setForm] = useState({ date: stop.date, groupId: stop.assigned[unit], phone: shop.phone, address: shop.address, notes: shop.notes });
+  const [form, setForm] = useState({ date: stop.date, groupId: stop.org ? keepGroup : stop.assigned[unit], phone: shop.phone, address: shop.address, notes: shop.notes });
   const [saved, setSaved] = useState(false);
   const sum = quantities(stop);
   const files = stopFiles(server, config, stop);
@@ -47,8 +50,8 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           {row("Dirección", shop.address)}
           {row("Teléfono", shop.phone)}
           {row(unitName[unit], crew.name ?? "Sin asignar")}
-          {uses(config, "conductor") && crew.members[0] && row("Conductor", name(crew.members[0]))}
-          {unit !== "trabajador" && (uses(config, "conductor") ? crew.members.length > 1 && row(uses(config, "ayudante") ? "Ayudante" : "Más personas", crew.members.slice(1).map(name).join(", ")) : row("Personas", crew.members.map(name).join(", ") || "—"))}
+          {uses(org, "conductor") && crew.members[0] && row("Conductor", name(crew.members[0]))}
+          {unit !== "trabajador" && (uses(org, "conductor") ? crew.members.length > 1 && row(uses(org, "ayudante") ? "Ayudante" : "Más personas", crew.members.slice(1).map(name).join(", ")) : row("Personas", crew.members.map(name).join(", ") || "—"))}
           {details(server, { id: "", name: "", ...crew }).map((d) => <Fragment key={d.dim}>{row(d.label, d.value)}</Fragment>)}
           {row("Fecha", stop.date.split("-").reverse().join("/"))}
           {row("Importe", money(stop.docs.reduce((n, d) => n + docAmount(d), 0)))}
@@ -56,7 +59,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
       </Panel>
 
       <Panel title="Pedidos, facturas, albaranes y productos">
-        {!stop.quick && <p className="mb-2 text-sm">{sum.total} unidades: <b>entregadas {sum.delivered}</b>, rechazadas {sum.rejected}, no entregadas {sum.undelivered}, pendientes {sum.pending}{sum.disputed > 0 && <b>, en discrepancia {sum.disputed}</b>}.</p>}
+        {!stop.quick && <p className="mb-2 text-sm">{count(sum.total, "unidad", "unidades")}: <b>entregadas {sum.delivered}</b>, rechazadas {sum.rejected}, no entregadas {sum.undelivered}, pendientes {sum.pending}{sum.disputed > 0 && <b>, en discrepancia {sum.disputed}</b>}.</p>}
         {stop.docs.map((doc) => {
           const result = stop.resolutions[doc.id];
           return (
@@ -133,10 +136,11 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
       <Panel title="Modificar o reasignar">
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); office((d) => updateStop(d, config, stop.id, form, nowIso(d.today))); setSaved(true); }}>
           <Field label="Fecha"><input type="date" required className={inputClass} value={form.date} onChange={(e) => set({ date: e.target.value })} /></Field>
-          <Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
+          <Field label={`Asignar a (${unitName[config.assignBy].toLowerCase()})`}>
             <select className={inputClass} value={form.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value || undefined })}>
               <option value="">Sin asignar</option>
-              {server.groups[unit].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              {stop.org && <option value={keepGroup}>{crew.name} (como estaba)</option>}
+              {server.groups[config.assignBy].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </Field>
           <Field label="Teléfono"><input className={inputClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>

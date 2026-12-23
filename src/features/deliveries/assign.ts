@@ -2,7 +2,8 @@
  * Asignación combinable. La empresa marca todo lo que usa (ruta, vehículo, conductor, ayudante…) y cada
  * jornada lo reúne. Una operación pertenece a una jornada; cambiar quién o con qué se hace no la toca.
  */
-import type { Crew, Data, Dim, Group, Shift, Stamp, Stop, Unit } from "./types";
+import type { Crew, Data, Dim, Group, Preset, Shift, Stamp, Stop, Unit } from "./types";
+import { count } from "../common/text";
 import type { DeliveryConfig } from "./config";
 
 export const dims: Dim[] = ["trabajador", "conductor", "ayudante", "equipo", "vehiculo", "ruta", "zona", "fecha", "turno", "almacen", "delegacion"];
@@ -136,7 +137,6 @@ function write(data: Data, config: DeliveryConfig, groupId: string, crew: Crew, 
   const text = `${reason}${group.name}${date && config.planByDate ? ` el ${date.split("-").reverse().join("/")}` : ""}. ${changes.join(". ")}`;
   // Las operaciones siguen en la misma jornada: solo se anota quién y con qué se harán ahora.
   for (const stop of openWork(data, config.assignBy, groupId, config.planByDate ? date : undefined)) {
-    stop.assigned = { [config.assignBy]: groupId };
     stop.history.push({ at, text: changes.join(". ") });
   }
   (group.history ??= []).unshift({ at, text: changes.join(". ") });
@@ -157,13 +157,14 @@ export function moveWork(source: Data, config: DeliveryConfig, from: string, to:
   const data = structuredClone(source);
   const unit = config.assignBy;
   const name = (id: string) => data.groups[unit].find((g) => g.id === id)?.name;
-  const list = openWork(data, unit, from, date).filter((s) => !only || s.id === only);
+  // Lo que sigue con la organización anterior solo se mueve al reorganizarlo.
+  const list = openWork(data, unit, from, date).filter((s) => !s.org && (!only || s.id === only));
   if (!list.length || !name(to)) return source;
   for (const stop of list) {
     place(stop, unit, to);
     stop.history.push({ at, text: `Pasada de ${name(from)} a ${name(to)}` });
   }
-  data.log.unshift({ id: `mov-${from}-${at}-${data.log.length}`, at, text: `Asignación. ${list.length} operación(es) de ${name(from)} pasan a ${name(to)}.` });
+  data.log.unshift({ id: `mov-${from}-${at}-${data.log.length}`, at, text: `Asignación. ${count(list.length, "operación", "operaciones")} de ${name(from)} ${list.length === 1 ? "pasa" : "pasan"} a ${name(to)}.` });
   return data;
 }
 
@@ -190,126 +191,112 @@ export function addGroup(source: Data, config: DeliveryConfig, name: string, cre
 
 /* ---------- Asignaciones habituales ---------- */
 
-export function savePreset(source: Data, config: DeliveryConfig, name: string, id: string, date?: string): Data {
-  if (!name.trim()) return source;
-  const data = structuredClone(source);
-  const groups = Object.fromEntries(data.groups[config.assignBy].map((g) => [g.id, storedCrew(config, g, date)]));
-  data.presets = [...data.presets.filter((p) => p.unit !== config.assignBy || p.name.toLowerCase() !== name.trim().toLowerCase()), { id, name: name.trim(), unit: config.assignBy, groups }];
-  return data;
+/** Retrato de un reparto para volver a usarlo. No forma parte de los datos: se guarda aparte. */
+export function makePreset(data: Data, config: DeliveryConfig, name: string, id: string, date?: string): Preset {
+  const groups = data.groups[config.assignBy];
+  return { id, name: name.trim(), unit: config.assignBy, groups: Object.fromEntries(groups.map((g) => [g.id, storedCrew(config, g, date)])), names: Object.fromEntries(groups.map((g) => [g.id, g.name])) };
 }
+/** Una habitual con el mismo nombre y la misma forma de organizarse sustituye a la anterior. */
+export const addPreset = (list: Preset[], preset: Preset) => (preset.name ? [...list.filter((p) => p.unit !== preset.unit || p.name.toLowerCase() !== preset.name.toLowerCase()), preset] : list);
 /** Recupera un reparto guardado. Se sustituye entero, así que no puede dejar a nadie en dos sitios. */
-export function applyPreset(source: Data, config: DeliveryConfig, presetId: string, at: string, date?: string): Data {
-  const preset = source.presets.find((p) => p.id === presetId);
-  if (!preset || preset.unit !== config.assignBy) return source;
+export function applyPreset(source: Data, config: DeliveryConfig, preset: Preset, at: string, date?: string): Data {
+  if (preset.unit !== config.assignBy) return source;
   const data = structuredClone(source);
+  const groups = data.groups[preset.unit];
   let changed = 0;
-  for (const [id, crew] of Object.entries(preset.groups)) if (data.groups[preset.unit].some((g) => g.id === id)) changed += write(data, config, id, crew, date, at, `«${preset.name}» · `).length;
+  for (const [id, saved] of Object.entries(preset.groups)) {
+    // Personas o vehículos que ya no existen no se recuperan.
+    const crew: Crew = { ...saved, members: saved.members.map((m) => (data.workers.some((w) => w.id === m) ? m : "")) };
+    if (crew.vehicleId && !data.vehicles.some((v) => v.id === crew.vehicleId)) delete crew.vehicleId;
+    if (!groups.some((g) => g.id === id)) {
+      const name = preset.names[id];
+      if (!name || !canAddGroup(preset.unit) || groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) continue;
+      groups.push({ id, name, members: [], history: [] });
+    }
+    changed += write(data, config, id, crew, date, at, `«${preset.name}» · `).length;
+  }
   return changed ? data : source;
 }
-export const removePreset = (source: Data, id: string): Data => ({ ...source, presets: source.presets.filter((p) => p.id !== id) });
 
 /* ---------- Constancia ---------- */
 
 /** Quién, con qué y desde dónde, tal como estaba al registrar. Los cambios posteriores no lo alteran. */
-export function stampOf(data: Data, config: DeliveryConfig, stop: Pick<Stop, "assigned" | "date">): Stamp {
-  const group = jornada(data, config, stop.assigned[config.assignBy], stop.date);
+export function stampOf(data: Data, config: DeliveryConfig, stop: Pick<Stop, "assigned" | "date" | "org">): Stamp {
+  const group = itemJornada(data, config, stop);
   return { level: config.confirmLevel, group: group?.name, members: group?.members ?? [], vehicleId: group?.vehicleId, shift: group?.shift, warehouseId: group?.warehouseId, branchId: group?.branchId };
 }
 
 /* ---------- Cambio de forma de organizarse ---------- */
 
-type Assignable = { assigned: Partial<Record<Unit, string>> };
-/**
- * Asigna a mano o por regla. Lo que hubiera en otras formas de organizarse deja de valer; si nadie toca
- * la asignación, se conserva y al volver a esa forma todo queda como estaba.
- */
+type Assignable = { assigned: Partial<Record<Unit, string>>; org?: Dim[]; date: string };
+/** Asigna a mano o por regla, con la organización de ahora. */
 export function place(item: Assignable, unit: Unit, groupId?: string) {
-  if (item.assigned[unit] !== groupId || !groupId) item.assigned = groupId ? { [unit]: groupId } : {};
+  item.assigned = groupId ? { [unit]: groupId } : {};
+  delete item.org;
+}
+/** Organización con la que se asignó algo: la suya si la empresa ha cambiado después; si no, la actual. */
+export const orgOf = (config: DeliveryConfig, item?: { org?: Dim[] }): DeliveryConfig => (item?.org ? setAssign(config, item.org) : config);
+/** Jornada de una operación, con las personas y el vehículo que tenía al asignarla. */
+export function itemJornada(data: Data, config: DeliveryConfig, item: Assignable, date = item.date): Group | undefined {
+  const org = orgOf(config, item);
+  return jornada(data, org, item.assigned[org.assignBy], date);
 }
 
-/** Lleva a otra jornada las personas y lo demás que la empresa usaba, sin inventar lo que no usaba. */
-function carry(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, target: Group, busy: Set<string>, date?: string): Crew {
-  const plan = planned(from, old, date);
-  const people = crewMembers(data, from, plan);
-  const next = storedCrew(to, target, undefined);
-  const seats = uses(from, "conductor") || uses(from, "ayudante");
-  if (seats ? next.members.join() !== plan.members.join() : !people.every((m) => next.members.includes(m))) next.members = seats ? [...plan.members] : people;
-  // Quien ya tiene su propio trabajo no puede figurar a la vez en la jornada de otro.
-  if (next.members.some((m) => busy.has(m) && !people.includes(m))) next.members = next.members.map((m) => (busy.has(m) && !people.includes(m) ? "" : m)).filter((m, i) => m || i < 2);
-  if (uses(from, "vehiculo") && to.assignBy !== "vehiculo") next.vehicleId = plan.vehicleId;
-  if (uses(from, "equipo") && to.assignBy !== "equipo") next.teamId = from.assignBy === "equipo" ? old.id : plan.teamId;
-  if (uses(from, "turno")) next.shift = plan.shift;
-  if (uses(from, "almacen")) next.warehouseId = plan.warehouseId;
-  if (uses(from, "delegacion")) next.branchId = plan.branchId;
-  return structuredClone(next);
-}
-
-/** Jornada que recibe el trabajo de otra, con su mismo equipo y vehículo. Sin personas ni vehículo libre, ninguna. */
-function matchGroup(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, taken: Set<string>, busy: Set<string>): Group | undefined {
-  const target = data.groups[to.assignBy];
-  const people = crewMembers(data, from, old);
-  const settle = (g?: Group) => { if (g && !taken.has(g.id)) Object.assign(g, carry(data, from, to, old, g, busy), { members: g.members }); return g; };
-  if (to.assignBy === "trabajador") return settle(target.find((g) => g.members[0] === people[0]));
-  if (to.assignBy === "equipo") {
-    const known = target.find((g) => g.id === old.teamId && uses(from, "equipo")) ?? target.find((g) => people.length > 0 && people.every((m) => g.members.includes(m)));
-    if (known) return settle(known);
-  }
-  const free = target.filter((g) => !taken.has(g.id));
-  let match = to.assignBy === "equipo" ? undefined : (uses(from, "vehiculo") && old.vehicleId && free.find((g) => g.vehicleId === old.vehicleId)) || free.find((g) => people[0] && g.members[0] === people[0]) || free[0];
-  if (!match && to.assignBy !== "vehiculo") target.push((match = { id: `${to.assignBy}-${old.id}`, name: old.name, members: [] }));
-  if (!match) return target.find((g) => people[0] && g.members.includes(people[0]));
-  return settleCrew(data, from, to, old, match, taken, busy);
-}
-/** Deja en la jornada nueva a quienes llevan ahora ese trabajo. */
-function settleCrew(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, match: Group, taken: Set<string>, busy: Set<string>): Group {
-  if (to.assignBy === "trabajador") return match;
-  const target = data.groups[to.assignBy];
-  const crew = carry(data, from, to, old, match, busy);
-  // Quien pasa a esta jornada sale de cualquier otra sin trabajo en la que figurase.
-  for (const other of target.filter((g) => g.id !== match.id && !taken.has(g.id) && g.members.some((m) => crew.members.includes(m)))) other.members = to.assignBy === "equipo" ? other.members.filter((m) => !crew.members.includes(m)) : other.members.map((m) => (crew.members.includes(m) ? "" : m));
-  Object.assign(match, crew);
-  match.byDate = from.planByDate && to.planByDate && old.byDate ? Object.fromEntries(Object.keys(old.byDate).map((d) => [d, carry(data, from, to, old, match, busy, d)])) : undefined;
-  return match;
-}
-
+const essentials = (g?: Group) => JSON.stringify(g && [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId]);
 /**
- * Al cambiar lo que da nombre a las jornadas, cada operación sigue con las mismas personas y vehículo.
- * Solo «zona» las reparte de nuevo, porque decide la dirección. `extra` son las visitas de Recogidas.
+ * Al cambiar la configuración, lo asignado sigue con su persona, vehículo y ruta: cada operación recuerda
+ * con qué organización se repartió. La nueva vale para lo nuevo. Solo la oficina puede reorganizar lo demás.
  */
-export function regroupIn(data: Data, from: DeliveryConfig, to: DeliveryConfig, extra: (Assignable & { shopId: string })[] = []) {
-  if (from.assignBy === to.assignBy) return;
-  const target = data.groups[to.assignBy];
-  const known = (id?: string) => target.find((g) => g.id === id);
-  const items = [...data.stops.map((s) => ({ item: s as Assignable, shopId: s.establishmentId })), ...extra.map((v) => ({ item: v as Assignable, shopId: v.shopId }))];
-  // Lo que ya estuvo organizado así y nadie ha tocado vuelve a su sitio.
-  const found = new Map<string, string | undefined>();
-  for (const { item } of items) if (item.assigned[from.assignBy] && known(item.assigned[to.assignBy])) found.set(item.assigned[from.assignBy]!, item.assigned[to.assignBy]!);
-  const settled = new Set<string>();
-  const working = new Set(items.filter(({ item }) => ("docs" in item ? isOpen(item as Stop) : (item as { status?: string }).status === "prevista")).map(({ item }) => item.assigned[from.assignBy]));
-  const busy = new Set(data.groups[from.assignBy].filter((g) => working.has(g.id)).flatMap((g) => crewMembers(data, from, g)));
-  const taken = new Set([...found.values()].filter((id): id is string => Boolean(id)));
-  for (const { item, shopId } of items) {
-    if (known(item.assigned[to.assignBy])) continue;
-    const old = data.groups[from.assignBy].find((g) => g.id === item.assigned[from.assignBy]);
-    if (!old) { item.assigned = {}; continue; }
-    if (to.assignBy === "zona") {
-      const zone = data.establishments.find((e) => e.id === shopId)?.zone ?? "";
-      item.assigned.zona = (target.find((g) => g.zones?.includes(zone)) ?? target[0]).id;
-      continue;
-    }
-    if (!found.has(old.id)) {
-      const match = matchGroup(data, from, to, old, taken, busy)?.id;
-      found.set(old.id, match);
-      if (match) taken.add(match);
-    } else if (!settled.has(old.id) && known(found.get(old.id))) settleCrew(data, from, to, old, known(found.get(old.id))!, taken, busy);
-    settled.add(old.id);
-    item.assigned[to.assignBy] = found.get(old.id);
+export function keepAssignments(data: Data, from: DeliveryConfig, to: DeliveryConfig, items: Assignable[]) {
+  for (const item of items) {
+    if (!Object.keys(item.assigned).length) continue;
+    const before = orgOf(from, item);
+    const same = before.assignBy === to.assignBy && essentials(itemJornada(data, before, { ...item, org: undefined })) === essentials(itemJornada(data, to, { ...item, org: undefined }));
+    if (same) delete item.org;
+    else item.org = [...before.assign];
   }
 }
-export function regroup(source: Data, from: DeliveryConfig, to: DeliveryConfig): Data {
-  if (from.assignBy === to.assignBy) return source;
+export function reconfigure(source: Data, from: DeliveryConfig, to: DeliveryConfig): Data {
+  if (from.assign.join() === to.assign.join()) return source;
   const data = structuredClone(source);
-  regroupIn(data, from, to);
+  keepAssignments(data, from, to, data.stops);
+  return data;
+}
+
+/** Con qué criterio se propone reorganizar lo que ya está asignado. */
+export type ReorderBy = "personas" | "zona";
+/** Jornada actual que se propone para algo ya asignado. Sin una clara, ninguna: se queda como está. */
+export function suggestGroup(data: Data, config: DeliveryConfig, item: Assignable, zone: string, by: ReorderBy): string | undefined {
+  const now = itemJornada(data, config, item);
+  if (!now) return undefined;
+  const list = jornadas(data, config, item.date);
+  const alike = (g: Group) => (now.vehicleId && g.vehicleId === now.vehicleId ? 4 : 0) + (now.members[0] && g.members[0] === now.members[0] ? 3 : 0) + g.members.filter((m) => now.members.includes(m)).length;
+  const best = (groups: Group[]) => [...groups].sort((a, b) => alike(b) - alike(a))[0];
+  if (by === "zona") return best(list.filter((g) => g.members.length && g.zones?.includes(zone)))?.id;
+  if (!item.org) return undefined;
+  if (orgOf(config, item).assignBy === config.assignBy && list.some((g) => g.id === now.id)) return now.id;
+  const match = best(list.filter((g) => alike(g) > 0));
+  return match?.id;
+}
+/** Hay algo que cambiar: otra jornada, o la misma con la organización de ahora. */
+export const wouldMove = (config: DeliveryConfig, item: Assignable, groupId?: string) => Boolean(groupId) && (Boolean(item.org) || item.assigned[config.assignBy] !== groupId);
+
+export type Reassign = { id: string; groupId: string };
+/** Reorganiza solo lo elegido, después de verlo y confirmarlo. Lo terminado no se toca. */
+export function reorganize(source: Data, config: DeliveryConfig, moves: Reassign[], at: string): Data {
+  const data = structuredClone(source);
+  let changed = 0;
+  for (const { id, groupId } of moves) {
+    const stop = data.stops.find((s) => s.id === id);
+    const target = data.groups[config.assignBy].find((g) => g.id === groupId);
+    if (!stop || !target || !isOpen(stop) || !wouldMove(config, stop, groupId)) continue;
+    const before = itemJornada(data, config, stop)?.name ?? "sin asignar";
+    place(stop, config.assignBy, groupId);
+    stop.history.push({ at, text: `Reorganizada por la oficina: ${before} → ${target.name}` });
+    changed += 1;
+  }
+  if (!changed) return source;
+  data.log.unshift({ id: `reorg-${at}-${data.log.length}`, at, text: `Asignación. La oficina reorganiza ${count(changed, "operación", "operaciones")}.` });
   return data;
 }
 
@@ -323,7 +310,7 @@ export function landing(data: Data, config: DeliveryConfig, unit: Unit, groupId?
 /** Quién y con qué consta: lo registrado si ya está hecho; si no, lo previsto ahora. */
 export function crewOf(data: Data, config: DeliveryConfig, stop: Stop): Pick<Group, "members" | "vehicleId" | "shift" | "warehouseId" | "branchId"> & { name?: string } {
   const stamp = !isOpen(stop) && stop.docs.length ? stop.resolutions[stop.docs[0].id]?.stamp : undefined;
-  return stamp ? { ...stamp, name: stamp.group } : (jornada(data, config, stop.assigned[config.assignBy], stop.date < data.today ? data.today : stop.date) ?? { members: [] });
+  return stamp ? { ...stamp, name: stamp.group } : (itemJornada(data, config, stop, stop.date < data.today ? data.today : stop.date) ?? { members: [] });
 }
 
 /* ---------- El trabajo de una persona ---------- */
@@ -336,7 +323,22 @@ export const registeredBy = (stop: Stop, member: string) => Object.values(stop.r
 export const worksOn = (data: Data, config: DeliveryConfig, stop: Stop, member: string) => crewOf(data, config, stop).members.includes(member) || registeredBy(stop, member);
 export const memberJornadas = (data: Data, config: DeliveryConfig, member: string, date?: string) => jornadas(data, config, date).filter((g) => g.members.includes(member));
 /** Sin jornada que la cubra: la oficina tiene que verla siempre. */
-export const isUnassigned = (data: Data, config: DeliveryConfig, stop: Stop) => !data.groups[config.assignBy].some((g) => g.id === stop.assigned[config.assignBy]);
+export const isUnassigned = (data: Data, config: DeliveryConfig, stop: Stop) => {
+  const unit = orgOf(config, stop).assignBy;
+  return !data.groups[unit].some((g) => g.id === stop.assigned[unit]);
+};
+/** Jornadas de las que forma parte el trabajo de una persona, también las que siguen como antes de cambiar la configuración. */
+export function workGroups(config: DeliveryConfig, crews: Group[], items: Assignable[]): { unit: Unit; groupId: string }[] {
+  const list = [...crews.map((g) => ({ unit: config.assignBy, groupId: g.id })), ...items.filter((i) => i.org).map((i) => { const unit = orgOf(config, i).assignBy; return { unit, groupId: i.assigned[unit]! }; })];
+  return list.filter((x, i) => list.findIndex((y) => y.unit === x.unit && y.groupId === x.groupId) === i);
+}
+/** Con quién y con qué trabaja hoy una persona: las jornadas de lo que ya tenía y las de la organización actual. */
+export function phoneCrews(data: Data, config: DeliveryConfig, crews: Group[], items: Assignable[]): { group: Group; unit: Unit; driver: boolean }[] {
+  const before = new Map(items.filter((i) => i.org).flatMap((i) => { const org = orgOf(config, i); const group = itemJornada(data, config, i); return group ? [[`${org.assignBy}-${group.id}`, { group, unit: org.assignBy, driver: uses(org, "conductor") }] as const] : []; }));
+  // Con trabajo repartido antes, una jornada nueva todavía vacía solo confundiría.
+  const now = crews.filter((g) => !before.size || items.some((i) => !i.org && i.assigned[config.assignBy] === g.id));
+  return [...before.values(), ...now.map((group) => ({ group, unit: config.assignBy, driver: uses(config, "conductor") }))];
+}
 /** Lo atrasado sigue a la vista el día de hoy: planificar por fechas no puede esconderlo. */
 export const isDue = (today: string, day: string, date: string, open: boolean) => date === day || (day === today && open && date < today);
 /** Días con trabajo a partir de hoy; hoy y mañana aparecen siempre. */

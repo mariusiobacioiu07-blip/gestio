@@ -5,7 +5,7 @@
  * - Intento: lo que pasó con una orden en una visita. Una orden acumula los que hagan falta.
  * - Movimiento físico: dónde está cada unidad. Solo cambia si alguien la mueve de verdad.
  */
-import type { Data as DeliveryData, HistoryEntry, Operation as DeliveryOperation, Send, Stamp, Unit as AssignUnit } from "../deliveries/types";
+import type { Data as DeliveryData, Dim, HistoryEntry, Operation as DeliveryOperation, Send, Stamp, Unit as AssignUnit } from "../deliveries/types";
 
 /** Dónde está una unidad. Cada unidad está en un único sitio: así ninguna suma puede duplicarse. */
 export type UnitState =
@@ -166,6 +166,8 @@ export type Visit = {
   shopId: string;
   date: string;
   assigned: Partial<Record<AssignUnit, string>>;
+  /** Igual que en las entregas: con qué organización se asignó, si ha cambiado después. */
+  org?: Dim[];
   order: number;
   /** Entrega con la que comparte la visita. */
   stopId?: string;

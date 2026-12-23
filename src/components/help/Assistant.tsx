@@ -1,5 +1,6 @@
 "use client";
 
+import { count, word } from "@/features/common/text";
 import { ArrowLeft, ArrowRight, Check, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { Badge, Choice, inputClass, Panel, ProgressBar } from "@/components/demo/ui";
@@ -67,7 +68,7 @@ export function AssistantDialog() {
     return (
       <HelpDialog wide title="Configuración aplicada" onClose={close}>
         <div className="space-y-4 p-4" role="status">
-          <p className="text-lg">{applied} ajuste(s) cambiado(s). El resto sigue como estaba. Puedes cambiar cualquiera en Configurar.</p>
+          <p className="text-lg">{count(applied, "ajuste cambiado", "ajustes cambiados")}. El resto sigue como estaba. Puedes cambiar cualquiera en Configurar.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={buttonClass("primary", "md")} onClick={() => { current.goTo("trabajador"); close(); }}>Probarla</button>
             <button type="button" className={buttonClass("soft", "md")} onClick={close}>Cerrar</button>
@@ -95,10 +96,10 @@ export function AssistantDialog() {
             );
           })}
         </ul>
-        {custom && changes.length > 0 && <Choice checked={agreed} onChange={setAgreed} label={`Entiendo que se cambian ${changes.length} ajuste(s) de mi configuración`} hint="Ya la habías modificado." />}
+        {custom && changes.length > 0 && <Choice checked={agreed} onChange={setAgreed} label={`Entiendo que se ${word(changes.length, "cambia", "cambian")} ${count(changes.length, "ajuste")} de mi configuración`} hint="Ya la habías modificado." />}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={!changes.length || (custom && !agreed)} className={buttonClass("primary", "md", "disabled:opacity-40")}
-            onClick={() => { current.applyConfig!(applyChoices(rules, config, values)); setApplied(changes.length); }}><Check className="size-5" aria-hidden="true" /> {changes.length ? `Aplicar ${changes.length} cambio(s)` : "No hay nada que cambiar"}</button>
+            onClick={() => { current.applyConfig!(applyChoices(rules, config, values)); setApplied(changes.length); }}><Check className="size-5" aria-hidden="true" /> {changes.length ? `Aplicar ${count(changes.length, "cambio")}` : "No hay nada que cambiar"}</button>
           <button type="button" className={buttonClass("outline", "md")} onClick={close}>Dejarlo como está</button>
         </div>
         <button type="button" onClick={() => setIndex(questions.length - 1)} className="min-h-11 text-sm font-semibold text-brand-600 underline">Cambiar mis respuestas</button>

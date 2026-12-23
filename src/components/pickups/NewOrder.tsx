@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { methodNames } from "@/components/deliveries/ImportSimulator";
@@ -119,7 +120,7 @@ export function ImportOrders({ methods, onDone }: { methods: IntroMethod[]; onDo
               const result = addOrders(server, config, valid.map((r) => r.draft), nowIso(server.today), "importada");
               dispatch({ type: "office", change: () => result.data });
               onDone(`Creadas: ${result.created.join(", ")}. Descartadas: ${rows.length - valid.length}.`);
-            }}>Crear {valid.length} orden(es)</button>
+            }}>Crear {count(valid.length, "orden", "órdenes")}</button>
           ) : <p className="mt-3 text-sm text-ink-500">Es una prueba: aquí no se crea nada. Hazlo de verdad en Empresa, «Importar».</p>}
         </Panel>
       )}

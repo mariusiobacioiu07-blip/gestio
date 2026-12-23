@@ -401,7 +401,7 @@ const TAMANOS = [
         await abrirAsistente();
         await responder(0);
         await aplicar.click();
-        ok(/ajuste\(s\) cambiado\(s\)/.test(await panel(p).innerText()), "aplica");
+        ok(/ajustes? cambiados?/.test(await panel(p).innerText()), "aplica");
         await panel(p).getByRole("button", { name: "Cerrar", exact: true }).click();
         ok((await p.getByText("· modificada").count()) === 1, "queda como modificada");
         // Con una configuración propia, pide confirmación.

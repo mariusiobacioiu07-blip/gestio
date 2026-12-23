@@ -13,6 +13,7 @@ import { build, relevant } from "@/features/catalog/recommend";
 import { configKey, parse, serialize, type Access } from "@/features/catalog/storage";
 import type { GroupId } from "@/features/catalog/types";
 import type { Phase, Place } from "@/features/help/types";
+import { savePresets } from "@/features/deliveries/presets";
 import type { PickupConfig } from "@/features/pickups/config";
 import { PickupsProvider } from "@/features/pickups/store";
 import { CompanyPanel } from "./CompanyPanel";
@@ -46,7 +47,7 @@ function Demo({ today }: { today: string }) {
   const setConfig = (config: PickupConfig) => save({ ...access, config });
   const propose = () => { const config = build(access.answers); setProposed(config); save({ ...access, config }); };
   const toProposal = () => { if (Object.keys(relevant(access.answers)).length && (!proposed ? !access.config.modified : same(proposed, access.config))) propose(); go("propuesta"); };
-  const forget = () => { try { localStorage.removeItem(configKey); } catch { /* sin almacenamiento */ } setAccess(fresh()); setFound(undefined); setProposed(undefined); setConfirming(false); setPhase("entrada"); };
+  const forget = () => { savePresets([]); try { localStorage.removeItem(configKey); } catch { /* sin almacenamiento */ } setAccess(fresh()); setFound(undefined); setProposed(undefined); setConfirming(false); setPhase("entrada"); };
 
   const visit = (place: Partial<Place>) => {
     if (phase === "panel" || !place.href?.startsWith("/primer-acceso")) return false;
@@ -84,7 +85,7 @@ function Demo({ today }: { today: string }) {
               {found && !found.done && <button type="button" className={buttonClass("primary", "lg")} onClick={() => { save(found); go("preguntas"); }}><LogIn className="size-5" aria-hidden="true" /> Seguir donde lo dejé</button>}
               <button type="button" className={buttonClass(found ? "outline" : "primary", "lg")} onClick={() => { if (found) forget(); go("bienvenida"); }}><LogIn className="size-5" aria-hidden="true" /> {found ? "Entrar como otra empresa nueva" : "Entrar por primera vez"}</button>
             </div>
-            {found && <p className="mt-3 text-sm text-ink-500">Entrar como otra empresa borra la configuración guardada en este navegador.</p>}
+            {found && <p className="mt-3 text-sm text-ink-500">Entrar como otra empresa borra la configuración y las asignaciones habituales guardadas en este navegador.</p>}
             {found && <button type="button" onClick={forget} className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-600 underline"><Trash2 className="size-4" aria-hidden="true" /> Borrar lo guardado</button>}
           </Panel>
         )}
@@ -109,13 +110,13 @@ function Demo({ today }: { today: string }) {
         {phase === "preguntas" && <Questions answers={access.answers} onChange={(answers) => save({ ...access, answers })} onBack={() => go("bienvenida")} onDone={toProposal} />}
         {phase === "propuesta" && (
           <Proposal access={access} stale={Object.keys(relevant(access.answers)).length > 0 && !same(build(access.answers), access.config)} onPropose={propose} onChoose={(config) => { setConfig(config); go("resumen"); }}
-            onAdjust={(config) => { if (config) setConfig(config); setGroup("funciones"); go("ajustes"); }} onAccept={() => go("resumen")} onBack={() => go(Object.keys(access.answers).length ? "preguntas" : "bienvenida")} />
+            onAdjust={(config) => { if (config) setConfig(config); setGroup("funciones"); go("ajustes"); }} onAccept={() => go("resumen")} onQuestions={() => go("preguntas")} onBack={() => go(Object.keys(access.answers).length ? "preguntas" : "bienvenida")} />
         )}
         {phase === "ajustes" && <Adjust access={access} group={group} setGroup={(id) => { setGroup(id); go("ajustes"); }} change={setConfig} onBack={() => go("propuesta")} onDone={() => go("resumen")} />}
         {phase === "resumen" && <Review access={access} today={today} onEdit={(id) => { setGroup(id); go("ajustes"); }} onBack={() => go("ajustes")} onDone={() => { save({ ...access, done: true }); go("panel"); }} />}
       </div>
       <Sheet open={confirming} onClose={() => setConfirming(false)} title="¿Empezar de nuevo?">
-        <p className="mb-4 text-ink-700">Se borran las respuestas y la configuración guardadas en este navegador.</p>
+        <p className="mb-4 text-ink-700">Se borran las respuestas, la configuración y las asignaciones habituales guardadas en este navegador.</p>
         <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass("primary", "md")} onClick={forget}>Sí, empezar de nuevo</button><button type="button" className={buttonClass("soft", "md")} onClick={() => setConfirming(false)}>Cancelar</button></div>
       </Sheet>
     </DemoShell>

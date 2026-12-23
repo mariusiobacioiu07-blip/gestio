@@ -2,6 +2,7 @@
  * Acciones de la oficina y entrada de operaciones del móvil. Para pasar a servicios reales
  * se sustituye este archivo (y la sincronización común) por llamadas a la API.
  */
+import { count } from "../common/text";
 import { landing, place } from "../deliveries/assign";
 import type { IntroMethod } from "../deliveries/config";
 import { applyOperation, duplicateNotice } from "../deliveries/logic";
@@ -10,7 +11,7 @@ import type { Send } from "../deliveries/types";
 import { decideDispute, openCancellation, recordAttempt } from "./attempts";
 import type { PickupConfig } from "./config";
 import { allRecords, edit, orderById, personName, quantities, returningFromDelivery, shopById, visitById, visitGroup } from "./logic";
-import { addVisit, finishVisit, linkWaiting } from "./planning";
+import { addVisitFor, finishVisit, linkWaiting } from "./planning";
 import type { CheckId, CheckMode, Destination, GoodsUnit, Measure, Order, PickupData, PickupOperation, PickupRequest } from "./types";
 import { close } from "./warehouse";
 
@@ -84,7 +85,7 @@ export function addOrders(source: PickupData, config: PickupConfig, drafts: Orde
     }
     if (!created.length) return false;
     linkWaiting(next, at);
-    next.log.unshift({ at, text: `${created.length} orden(es) de recogida creada(s).` });
+    next.log.unshift({ at, text: `${count(created.length, "orden de recogida creada", "órdenes de recogida creadas")}.` });
   });
   return { data, created, skipped };
 }
@@ -140,7 +141,7 @@ export const decideCancellation = (source: PickupData, config: PickupConfig, inp
     if (input.accept) {
       for (const unit of units) unit.state = "anulado";
       order.task = undefined;
-      order.history.push({ at, text: `${input.by} valida la anulación de ${units.length} unidad(es) pendientes. ${input.decision.trim()}` });
+      order.history.push({ at, text: `${input.by} valida la anulación de ${count(units.length, "unidad pendiente", "unidades pendientes")}. ${input.decision.trim()}` });
       if (order.units.every((u) => u.state === "anulado")) close(order, input.by, at);
     } else {
       order.wait = config.reprogram === "automatica" ? { mode: "proxima" } : { mode: "oficina" };
@@ -256,7 +257,7 @@ export function applyPickup(source: PickupData, config: PickupConfig, op: Pickup
         // La entrega puede haberse unido a otra visita o estar repetida: manda lo que ha quedado.
         const doc = op.op.stop.docs[0].id;
         const stop = data.deliveries.stops.find((s) => s.docs.some((d) => d.id === doc));
-        if (stop) addVisit(data, config, { shopId: stop.establishmentId, date: stop.date, groupId: stop.assigned[config.shared.assignBy], stopId: stop.id }, at);
+        if (stop) addVisitFor(data, config, stop, at);
       }
       if (server) linkWaiting(data, at);
     });
@@ -285,7 +286,7 @@ export function applyPickup(source: PickupData, config: PickupConfig, op: Pickup
         place(visit, unit, groupId);
         visit.history.push({ at, text: `${personName(data, op.by)} se la asigna` });
         const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
-        if (stop && !stop.assigned[unit]) place(stop, unit, groupId);
+        if (stop && !stop.org && !stop.assigned[unit]) place(stop, unit, groupId);
       }
     }
     if (op.type === "reorder") op.visitIds.forEach((id, i) => { const visit = visitById(data, id); if (visit) visit.order = i; });

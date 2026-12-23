@@ -4,9 +4,10 @@ import type { ActionId, BreachMode, ConditionId, ProfileId, ReceiptChannel, Trig
 import type { ProofId } from "../../../features/pickups/types";
 import { t } from "./comunes";
 
-const same = "Al elegirla cambian solo las condiciones de recogida. Después se puede retocar cada una.";
+const same = "Al elegirla cambian solo las condiciones de recogida. Lo que comprueba el almacén se decide aparte. Después se puede retocar cada una.";
 export const profiles: Record<ProfileId, Text> = {
-  reparto: t("Permite recoger productos sueltos con su serie y una foto antes de cargar.", same, "Cada aparato queda identificado desde la tienda.", "Reparto, electrodomésticos y electrónica.", "Comprueban la serie y hacen una foto.", "Un televisor devuelto por una tienda."),
+  reparto: t("Permite recoger productos sueltos con su serie y una foto antes de cargar.", same, "Cada aparato queda identificado desde la tienda.", "Empresas de reparto que identifican cada producto.", "Comprueban la serie y hacen una foto.", "Un televisor devuelto por una tienda."),
+  electro: t("Permite comprobar cada aparato a simple vista y dejar una foto antes de cargarlo.", same, "Se detectan golpes y equivocaciones sin escribir números.", "Electrodomésticos, imagen, sonido y electrónica.", "Miran que sea el modelo correcto y hacen una foto. No se les pide la serie si no la activas.", "Una lavadora que vuelve de una tienda."),
   paqueteria: t("Permite aceptar solo los paquetes que presentan su código de devolución.", same, "No se carga nada que no esté autorizado.", "Paquetería y comercio en línea.", "Piden el código a la tienda.", "Una devolución con código RET-4410."),
   muebles: t("Permite asegurar que los muebles están listos para retirar.", same, "Se evitan viajes en los que no se puede cargar.", "Muebles y colchones.", "Comprueban que está preparado y hacen una foto.", "Un sofá desmontado y embalado."),
   reparacion: t("Permite registrar los accesorios y el estado con que se recoge un equipo.", same, "El taller sabe qué ha llegado y cómo.", "Servicios técnicos y maquinaria.", "Revisan accesorios y serie, y hacen una foto.", "Una máquina de café sin su depósito."),

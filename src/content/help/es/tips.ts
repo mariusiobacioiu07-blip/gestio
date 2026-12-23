@@ -12,23 +12,23 @@ export const tips: Tip[] = [
   },
   {
     id: "comun.asignacion", title: "Organización del trabajo", what: "Dice con qué trabaja tu empresa: personas, vehículos, rutas, zonas, turnos o sedes. Puedes combinar varias. Es permanente: no se configura cada día.",
-    effects: [e("Conductores y ayudantes", "Comparten la jornada y cada uno tiene su móvil."), e("Rutas o vehículos", "Aparece su campo en Asignaciones y en los filtros del panel."), e("Zonas geográficas", "El trabajo se reparte según la dirección de la tienda."), e("Quitar una opción", "El trabajo pendiente y el historial se conservan.")],
+    effects: [e("Conductores y ayudantes", "Comparten la jornada y cada uno tiene su móvil."), e("Rutas o vehículos", "Aparece su campo en Asignaciones y en los filtros del panel."), e("Zonas geográficas", "Indican qué cubre cada jornada. No cambian de manos ninguna operación."), e("Asignación automática por zona", "Es otra opción: asigna solo lo nuevo a quien cubre la zona."), e("Cambiar la organización", "Lo ya asignado sigue con su persona, su vehículo y su ruta.")],
     examples: [s("Muebles", "ruta, camión, conductor y ayudante."), s("Paquetería", "por zona, con mucho volumen.")], when: "Marca lo que ya usáis hoy. Se puede cambiar más tarde.",
   },
   {
     id: "comun.asignaciones", title: "Asignaciones de cada día", what: "Quién trabaja en cada jornada y con qué. Respeta la forma de organizarse que elegiste en la configuración.",
-    effects: [e("Cambiar a una persona o un vehículo", "Las operaciones y sus documentos siguen en la misma jornada."), e("Solo un día o siempre", "Un cambio de un día no toca los demás."), e("Pasar trabajo", "Se mueve todo lo pendiente o una sola operación, sin duplicarla."), e("Asignación habitual", "Se guarda con un nombre y se usa otro día.")],
+    effects: [e("Cambiar a una persona o un vehículo", "Las operaciones y sus documentos siguen en la misma jornada."), e("Solo un día o siempre", "Un cambio de un día no toca los demás."), e("Pasar trabajo", "Se mueve todo lo pendiente o una sola operación, sin duplicarla."), e("Reorganizar lo ya asignado", "Ves cómo quedaría cada operación y decides. Sin confirmar, no cambia nada."), e("Asignación habitual", "Se guarda con un nombre en este navegador y se usa otro día.")],
     examples: [s("Muebles", "hoy el ayudante es otro: se cambia solo ese campo."), s("Bebidas", "se avería un camión y su trabajo pasa a otro.")], when: "Cada día, o el día anterior, si algo cambia respecto a lo habitual.",
   },
   {
     id: "configuracion.permanente", title: "Configuración permanente", what: "Cómo trabaja tu empresa. Se mantiene todos los días hasta que alguien de la oficina la cambie.",
-    effects: [e("Cambiar una opción", "Queda como borrador hasta que la revisas y la aplicas."), e("Aplicar", "Lo pendiente, los documentos y el historial se conservan."), e("Guardar con un nombre", "Puedes volver a esa configuración cuando quieras.")],
+    effects: [e("Cambiar una opción", "Queda como borrador hasta que la revisas y la aplicas."), e("Aplicar", "Lo pendiente sigue con quien lo tenía. Los documentos y el historial se conservan."), e("Guardar con un nombre", "Puedes volver a esa configuración cuando quieras.")],
     examples: [s("Paquetería", "una configuración para Navidad y otra para el resto del año.")], when: "Cuando cambie tu forma de trabajar, no cuando cambie quién trabaja hoy.",
   },
   {
     id: "entregas.control", title: "Control de mercancía", what: "Marca el detalle que debe revisar el trabajador antes de confirmar.",
     effects: [e("Confirmación general", "Un botón por visita. Rápido, pero no dice qué producto tuvo problemas."), e("Por factura, pedido o albarán", "Se confirma cada documento por separado."), e("Contar, escanear o leer series", "Más seguridad y más tiempo en cada parada.")],
-    examples: [s("Paquetería", "confirmación general."), s("Electrodomésticos", "por factura y con número de serie.")], when: "Pide más detalle si equivocarse de producto sale caro.",
+    examples: [s("Paquetería", "confirmación general."), s("Electrodomésticos", "comprobación visual y foto. La serie, solo si la necesitas.")], when: "Pide más detalle si equivocarse de producto sale caro.",
   },
   {
     id: "entregas.requisitos", title: "Pruebas de la entrega", what: "Qué debe aportar el trabajador según el resultado.",
@@ -47,8 +47,8 @@ export const tips: Tip[] = [
   },
   {
     id: "recogidas.perfil", title: "Tu actividad", what: "Prepara las condiciones habituales de cada tipo de recogida.",
-    effects: [e("Elegir una actividad", "Cambia solo las condiciones de este paso. Puedes retocarlas una a una."), e("Residuos", "No está incluido: necesita documentación propia.")],
-    examples: [s("Reparación", "accesorios y estado del equipo."), s("Lavandería", "sacos, con el peso confirmado en destino.")], when: "Al empezar, antes de tocar las condiciones.",
+    effects: [e("Elegir una actividad", "Cambia solo las condiciones de este paso, no lo que comprueba el almacén. Puedes retocarlas una a una."), e("Residuos", "No está incluido: necesita documentación propia.")],
+    examples: [s("Electrodomésticos", "revisión visual y foto."), s("Reparación", "accesorios y estado del equipo."), s("Lavandería", "sacos, con el peso confirmado en destino.")], when: "Al empezar, antes de tocar las condiciones.",
   },
   {
     id: "recogidas.condiciones", title: "Condiciones de recogida", what: "Lo que el trabajador comprueba antes de cargar. Se aplica a toda la empresa, salvo que un producto o una orden digan otra cosa.",
@@ -87,7 +87,7 @@ export const tips: Tip[] = [
   },
   {
     id: "recogidas.recepcion", title: "Recepción y control", what: "Recoger no es recibir. La mercancía está en tránsito hasta que llega y alguien la comprueba.",
-    effects: [e("Control simple", "Quien recibe también verifica."), e("Doble control", "Verifica otra persona."), e("Exigir la serie", "Hay que leerla en cada producto que la tenga."), e("Diferencias", "Lo que falta, sobra o no coincide lo resuelve la oficina con un motivo.")],
+    effects: [e("Control simple", "Quien recibe también verifica."), e("Doble control", "Verifica otra persona."), e("Exigir la serie", "La lee el almacén en cada producto que la tenga. No depende de lo que se pida al repartidor."), e("Diferencias", "Lo que falta, sobra o no coincide lo resuelve la oficina con un motivo.")],
     examples: [s("Informática", "doble control y serie."), s("Palés", "control simple, por cantidad.")], when: "Usa el doble control solo si hay dos personas: con una, las órdenes no se podrían cerrar.",
   },
   {

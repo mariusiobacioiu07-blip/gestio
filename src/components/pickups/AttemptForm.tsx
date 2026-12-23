@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Camera, ScanLine } from "lucide-react";
 import { useId, useState } from "react";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
@@ -190,7 +191,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
             <ul className="space-y-2" data-tour="cantidades">
               {order.lines.map((l) => <LineFields key={l.id} order={order} line={l} state={lines[l.id]} needSerial={conditions.some((c) => c.id === "serie" && c.mode === "obligatorio")} set={(change) => setLines({ ...lines, [l.id]: { ...lines[l.id], ...change } })} />)}
             </ul>
-            {total > 0 && total < pending && <p className="mt-2 text-sm font-semibold">Recogida parcial: {pending - total} seguirá(n) pendiente(s) en la tienda.</p>}
+            {total > 0 && total < pending && <p className="mt-2 text-sm font-semibold">Recogida parcial: {count(pending - total, "seguirá pendiente", "seguirán pendientes")} en la tienda.</p>}
           </Panel>
           <EvidenceFields config={config} group="retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
           <Problems list={problems} />

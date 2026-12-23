@@ -16,7 +16,7 @@ export const groups: Group[] = [
   {
     id: "asignacion", title: "Organización y asignación", modules: both, tip: "comun.asignacion", intro: "Decide quién hace cada trabajo, con qué, cuándo y desde dónde.",
     choosing: "Esto es permanente: no hay que configurarlo cada día. Quién trabaja en cada jornada se decide después, en Asignaciones. Todo se puede combinar: una ruta puede llevar vehículo, conductor, ayudante, turno y almacén a la vez. Solo «Ayudantes» necesita que haya «Conductores».",
-    impact: { workers: "Cambia lo que ven en «Mi jornada» y con quién la comparten.", active: "Cada operación pendiente sigue con las mismas personas y el mismo vehículo si la nueva organización los usa. Si pasas a repartir por zonas, las llevará quien cubra cada zona. Ninguna se pierde ni se duplica, y lo ya hecho sigue en el móvil de quien lo hizo.", future: "Lo nuevo se asignará con la nueva organización." },
+    impact: { workers: "Cambia lo que ven en «Mi jornada» y con quién la comparten.", active: "Lo que ya tiene persona, vehículo o ruta los conserva. No se reasigna nada, tampoco al activar zonas. Si quieres reorganizarlo, en Asignaciones ves antes cómo quedaría y lo confirmas.", future: "Lo nuevo se asignará con la nueva organización." },
   },
   {
     id: "control", title: "Comprobación de la mercancía", modules: ["entregas"], tip: "entregas.control", intro: "Decide con qué detalle se comprueba lo que se entrega.",

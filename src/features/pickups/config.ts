@@ -7,6 +7,7 @@ type Option<K extends string> = { id: K; label: string; hint?: string };
 export const profiles = [
   { id: "reparto", label: "Reparto y logística", hint: "Una orden por producto, con serie si la tiene." },
   { id: "paqueteria", label: "Paquetería", hint: "Exige el código de devolución." },
+  { id: "electro", label: "Electrodomésticos y electrónica", hint: "Revisión a la vista y foto. La serie, solo si la pides." },
   { id: "muebles", label: "Muebles", hint: "Pide que estén preparados para retirar." },
   { id: "reparacion", label: "Reparación y maquinaria", hint: "Accesorios y estado, con destino a taller." },
   { id: "pales", label: "Distribución por palés", hint: "Por cantidad, sin series." },
@@ -215,18 +216,20 @@ export const templates: { id: TemplateId; name: string; summary: string; config:
 export const defaultConfig = professional;
 
 /** Lo que cambia al elegir una actividad. No toca el resto de ajustes. */
-export const profileChanges: Record<ProfileId, { checks: Record<string, CheckMode>; onBreach: BreachMode; verifySerial: boolean; custom: string[]; measure: Measure }> = {
-  reparto: { checks: professional.checks, onBreach: "bloquear", verifySerial: true, custom: [], measure: "ud" },
-  paqueteria: { checks: { ...noChecks, codigo: "obligatorio", foto: "opcional" }, onBreach: "bloquear", verifySerial: false, custom: [], measure: "bulto" },
-  muebles: { checks: { ...noChecks, foto: "obligatorio", "Preparado para retirar": "obligatorio" }, onBreach: "bloquear", verifySerial: false, custom: ["Preparado para retirar"], measure: "ud" },
-  reparacion: { checks: { ...noChecks, accesorios: "obligatorio", estado: "opcional", serie: "obligatorio", foto: "obligatorio" }, onBreach: "incidencia", verifySerial: true, custom: [], measure: "ud" },
-  pales: { checks: { ...noChecks, foto: "opcional" }, onBreach: "autorizar", verifySerial: false, custom: [], measure: "palé" },
-  lavanderia: { checks: { ...noChecks }, onBreach: "autorizar", verifySerial: false, custom: [], measure: "saco" },
+export const profileChanges: Record<ProfileId, { checks: Record<string, CheckMode>; onBreach: BreachMode; custom: string[]; measure: Measure }> = {
+  reparto: { checks: professional.checks, onBreach: "bloquear", custom: [], measure: "ud" },
+  electro: { checks: { ...noChecks, modelo: "obligatorio", estado: "opcional", foto: "obligatorio" }, onBreach: "bloquear", custom: [], measure: "ud" },
+  paqueteria: { checks: { ...noChecks, codigo: "obligatorio", foto: "opcional" }, onBreach: "bloquear", custom: [], measure: "bulto" },
+  muebles: { checks: { ...noChecks, foto: "obligatorio", "Preparado para retirar": "obligatorio" }, onBreach: "bloquear", custom: ["Preparado para retirar"], measure: "ud" },
+  reparacion: { checks: { ...noChecks, accesorios: "obligatorio", estado: "opcional", serie: "obligatorio", foto: "obligatorio" }, onBreach: "incidencia", custom: [], measure: "ud" },
+  pales: { checks: { ...noChecks, foto: "opcional" }, onBreach: "autorizar", custom: [], measure: "palé" },
+  lavanderia: { checks: { ...noChecks }, onBreach: "autorizar", custom: [], measure: "saco" },
 };
 
+/** Cambia lo que se comprueba en la calle. Lo que verifica el almacén se decide aparte y no se toca. */
 export function applyProfile(config: PickupConfig, profile: ProfileId): PickupConfig {
   const change = profileChanges[profile];
-  return { ...config, profile, modified: true, checks: { ...change.checks }, onBreach: change.onBreach, verifySerial: change.verifySerial, customChecks: [...change.custom] };
+  return { ...config, profile, modified: true, checks: { ...change.checks }, onBreach: change.onBreach, customChecks: [...change.custom] };
 }
 
 export const checkLabel = (id: string) => baseChecks.find((c) => c.id === id)?.label ?? id;

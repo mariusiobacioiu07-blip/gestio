@@ -1,4 +1,5 @@
 /** Registro de intentos en la empresa: qué unidades se mueven, registros dobles y consecuencias. */
+import { count } from "../common/text";
 import { stampOf } from "../deliveries/assign";
 import { createSends, newSend } from "../deliveries/logic";
 import type { Send } from "../deliveries/types";
@@ -149,7 +150,7 @@ function recordAgain(data: PickupData, config: PickupConfig, order: Order, curre
         if (send.status === "enviado" && send.destination !== "panel") send.history.push({ at, text: `Pruebas de ${author} guardadas en el expediente; no se reenvía` });
         else {
           send.files.push(...fresh);
-          send.history.push({ at, text: `Se añaden ${fresh.length} archivo(s) de ${author}` });
+          send.history.push({ at, text: `Se añaden ${count(fresh.length, "archivo")} de ${author}` });
         }
       }
     }

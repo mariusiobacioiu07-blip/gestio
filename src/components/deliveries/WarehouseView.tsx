@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { PackageCheck } from "lucide-react";
 import { Badge, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -58,7 +59,7 @@ export function WarehouseView() {
       </Panel>
       <Panel title="No entregado: vuelve en el vehículo">
         <ul data-tour="no-entregado" className="space-y-1 text-sm">
-          {undelivered.map((s) => <li key={s.id}><b>{shop(s.id)}</b> · {quantities(s).undelivered} unidades</li>)}
+          {undelivered.map((s) => <li key={s.id}><b>{shop(s.id)}</b> · {count(quantities(s).undelivered, "unidad", "unidades")}</li>)}
           {!undelivered.length && <li className="text-ink-500">Nada.</li>}
         </ul>
       </Panel>

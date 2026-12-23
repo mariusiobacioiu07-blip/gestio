@@ -28,7 +28,7 @@ const sizes = repartir([
       doAxe = [428, 1440].includes(w);
     const check = async (name) => {
       const r = await medirPantalla(p);
-      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
+      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length || r.textos.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
       if (doAxe) {
         await p.addScriptTag({ path: AXE });
         const v = await p.evaluate(async () =>
@@ -89,7 +89,10 @@ const sizes = repartir([
       await close();
       const sec = (n) => p.getByRole("group", { name: "Sección del panel" }).getByRole("button", { name: n }).click();
       await sec("Envíos");
-      await p.locator("summary", { hasText: "archivo(s)" }).first().click();
+      await p
+        .locator("summary", { hasText: /\d archivos?/ })
+        .first()
+        .click();
       await p.locator("summary", { hasText: "Historial" }).first().click();
       await check("envios");
       await sec("Archivos");

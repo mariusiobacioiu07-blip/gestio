@@ -177,7 +177,8 @@ const URL_ACCESO = BASE + "/primer-acceso";
       ok(JSON.stringify((await p.guardado()).config) === JSON.stringify(antes.config), "la configuración no cambia al volver");
       const claves = await p.evaluate(() => Object.keys(localStorage));
       ok(
-        claves.every((k) => ["gestio-configuracion", "gestio-ayuda"].includes(k)) && !(await p.context().cookies()).length,
+        claves.every((k) => ["gestio-configuracion", "gestio-ayuda", "gestio-asignaciones"].includes(k)) &&
+          !(await p.context().cookies()).length,
         "solo se guarda lo declarado: " + claves,
       );
       limpio(p, "primer acceso");
@@ -247,11 +248,14 @@ const URL_ACCESO = BASE + "/primer-acceso";
         for (const x of ["Para tus trabajadores", "Lo que está en marcha", "A partir de ahora", "Lo que no cambia"])
           ok(t.includes(x), `${id}: explica «${x}»`);
         await p.ventana.getByRole("button", { name: /^Aplicar/ }).click();
-        await p.getByRole("status").filter({ hasText: "aplicado(s)" }).waitFor();
+        await p
+          .getByRole("status")
+          .filter({ hasText: /aplicados?\./ })
+          .waitFor();
         ok(
           await p
             .getByRole("status")
-            .filter({ hasText: "aplicado(s)" })
+            .filter({ hasText: /aplicados?\./ })
             .evaluate((e) => {
               const r = e.getBoundingClientRect();
               return r.top >= 0 && r.bottom <= innerHeight;
@@ -293,9 +297,9 @@ const URL_ACCESO = BASE + "/primer-acceso";
       await p.opcion("funcion.recogidas").locator("input").uncheck();
       await p.tab("Panel");
       await p.tab("Configuración");
-      ok((await p.getByText("1 cambio(s) sin aplicar").count()) === 1, "el borrador sigue ahí");
+      ok((await p.getByText("1 cambio sin aplicar").count()) === 1, "el borrador sigue ahí");
       await p.btn("Descartar").click();
-      ok((await p.getByText(/cambio\(s\) sin aplicar/).count()) === 0, "descartar lo quita");
+      ok((await p.getByText(/cambios? sin aplicar/).count()) === 0, "descartar lo quita");
       // Buscador.
       await p.getByLabel("Buscar una opción").fill("ubicacion");
       const hallada = p.getByRole("list", { name: "Opciones encontradas" }).getByRole("button", { name: /Ubicación autorizada/ });
@@ -447,6 +451,126 @@ const URL_ACCESO = BASE + "/primer-acceso";
         "conductor y ayudante ven la misma jornada: " + JSON.stringify(trabajo).slice(0, 600),
       );
       limpio(p, "combinación");
+    }
+    if (parte === 4) {
+      /* ---------- Cambiar la configuración no reasigna: reorganizar es una acción aparte ---------- */
+      const p = await abrir();
+      await alPanel(p);
+      /** Trabajo pendiente que ve cada persona en su móvil. */
+      const moviles = async () => {
+        await p.tab("Trabajador");
+        const sel = p.getByLabel("¿De quién es el móvil?");
+        const lista = {};
+        for (const id of await sel.locator("option").evaluateAll((l) => l.map((o) => o.value))) {
+          await sel.selectOption(id);
+          await p.waitForTimeout(60);
+          lista[id] = (await p.locator('[data-device="a"] ol li').allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+        }
+        return lista;
+      };
+      const igual = (a, c) => JSON.stringify(a) === JSON.stringify(c);
+      const antes = await moviles();
+      ok(Object.values(antes).flat().length > 5, "hay trabajo repartido");
+      await p.tab("Configuración");
+      const cat = (n) => p.getByRole("navigation", { name: "Apartados de la configuración" }).getByRole("button", { name: n }).click();
+      await cat("Organización y asignación");
+      const zona = p.opcion("asignacion.zona"),
+        auto = p.opcion("asignacion.automatica");
+      ok(
+        (await zona.innerText()) !== (await auto.innerText()) && (await auto.count()) === 1,
+        "zonas y asignación automática son dos opciones",
+      );
+      await zona.locator("input").check();
+      ok(!(await auto.locator("input").isChecked()), "activar zonas no activa la asignación automática");
+      await auto.locator("input").check();
+      await p.btn("Revisar cambios").click();
+      ok((await p.ventana.innerText()).includes("Nada cambia de manos."), "se avisa antes de aplicar");
+      await p.ventana.getByRole("button", { name: /^Aplicar/ }).click();
+      ok(igual(antes, await moviles()), "activar zonas y su asignación automática no mueve nada");
+      // Un cambio mayor: se deja de trabajar por rutas.
+      await p.tab("Configuración");
+      await cat("Organización y asignación");
+      await p.opcion("asignacion.ruta").locator("input").uncheck();
+      await p.btn("Revisar cambios").click();
+      ok(/\d+ visitas? ya asignadas? siguen? con las mismas/.test(await p.ventana.innerText()), "dice cuántas seguirán igual");
+      await p.ventana.getByRole("button", { name: /^Aplicar/ }).click();
+      const siguen = p.locator("[data-siguen]").filter({ visible: true });
+      ok((await siguen.count()) === 1, "dice cuántas siguen como estaban");
+      const despues = await moviles();
+      ok(igual(antes, despues), "cada persona conserva exactamente su trabajo " + JSON.stringify([antes, despues]).slice(0, 700));
+
+      await p.tab("Configuración");
+      await p.btn("Verlas en Asignaciones").click();
+      const abrirVista = () => p.btn("Reorganizar lo ya asignado").click();
+      await abrirVista();
+      const filas = p.ventana.getByRole("list", { name: "Vista previa de los cambios" }).locator("> li");
+      const total = await filas.count();
+      ok(total > 1, "vista previa de cada operación");
+      ok(/Ahora:[\s\S]*Después:/.test(await filas.first().innerText()), "con el antes y el después");
+      await p.ventana.getByRole("button", { name: "Dejarlo todo como está" }).click();
+      ok(igual(antes, await moviles()), "cerrar la vista previa no cambia nada");
+      // Solo cambia lo que se confirma.
+      await p.tab("Panel");
+      await p.sec(/^Asignaciones/);
+      await abrirVista();
+      for (let i = 0; i < total; i++) await filas.nth(i).locator("select").selectOption("");
+      ok(await p.ventana.getByRole("button", { name: "Nada que reorganizar" }).isDisabled(), "sin elegir nada no se puede confirmar");
+      await filas.first().locator("select").selectOption({ index: 2 });
+      await p.ventana.getByRole("button", { name: "Confirmar: reorganizar 1 visita" }).click();
+      ok((await p.getByRole("status").filter({ hasText: "1 visita reorganizada." }).count()) === 1, "confirma lo hecho");
+      await abrirVista();
+      ok((await filas.count()) >= total - 1, "el resto sigue pendiente de decidir");
+      await p.keyboard.press("Escape");
+
+      /* ---------- Las habituales sobreviven a la recarga y se pueden eliminar ---------- */
+      for (const n of ["Sábados", "Verano"]) {
+        await p.getByLabel("Nombre de la asignación habitual").fill(n);
+        await p.btn("Guardar", true).click();
+      }
+      const aAsignaciones = async () => {
+        await p.reload();
+        await p.btn("Entrar en mi panel").click();
+        await p.sec(/^Asignaciones/);
+      };
+      await aAsignaciones();
+      ok((await p.btn("Usar Sábados").count()) === 1 && (await p.btn("Usar Verano").count()) === 1, "siguen tras recargar");
+      await p.btn("Usar Sábados").click();
+      ok((await p.getByRole("status").filter({ hasText: "Sábados" }).count()) === 1, "y se pueden usar");
+      await p.btn("Eliminar Sábados").click();
+      await aAsignaciones();
+      ok((await p.btn("Usar Sábados").count()) === 0 && (await p.btn("Usar Verano").count()) === 1, "la eliminada no vuelve");
+      const clave = () => p.evaluate(() => localStorage.getItem("gestio-asignaciones"));
+      ok(Boolean(await clave()), "se guardan en su propia clave");
+      await p.btn("Reiniciar").click();
+      await p.ventana.getByRole("button", { name: "Los datos de ejemplo" }).click();
+      ok(Boolean(await clave()), "reiniciar los ejemplos las conserva");
+      await p.btn("Reiniciar").click();
+      await p.ventana.getByRole("button", { name: /^Todo/ }).click();
+      ok((await clave()) === null, "borrarlo todo las elimina");
+
+      /* ---------- Electrodomésticos y preguntas sin contestar ---------- */
+      await p.btn("Entrar por primera vez").click();
+      await p.btn("Empezar", true).click();
+      await contestar(p, "¿A qué se dedica tu empresa?", "Electrodomésticos y electrónica");
+      await contestar(p, "¿Qué necesitas gestionar?", "Entregas de mercancía", "Recogidas y devoluciones");
+      await p.btn("Terminar aquí y ver la propuesta").click();
+      await p.h1("Esta es la propuesta para tu empresa");
+      const parte1 = (t) => p.locator("details").filter({ has: p.locator("summary", { hasText: t }) });
+      const recomendado = await parte1("Recomendado para tu empresa").innerText();
+      const general = await parte1("Sugerencia general").innerText();
+      ok(/Comprobación visual/.test(recomendado) && /Foto de la mercancía/.test(recomendado), "electrodomésticos: a la vista y con foto");
+      ok(!/Número de serie|Exigir la serie/.test(recomendado + general), "sin exigir la serie");
+      ok(
+        /Depende de: ¿/.test(general) && !/Has dicho|Quieres|Trabajas|Tienes/.test(general),
+        "lo no contestado es una sugerencia y dice de qué depende",
+      );
+      const faltan = Number(await p.locator("[data-falta]").getAttribute("data-falta"));
+      ok(faltan > 3, "avisa de las preguntas que faltan");
+      await p.btn("Contestar lo que falta").click();
+      await contestar(p, "¿Cuántas personas trabajan en la calle?", "De 2 a 5");
+      await p.btn("Terminar aquí y ver la propuesta").click();
+      ok(Number(await p.locator("[data-falta]").getAttribute("data-falta")) >= faltan - 1, "y se actualiza");
+      limpio(p, "reorganizar");
     }
     await b.close();
     fin();

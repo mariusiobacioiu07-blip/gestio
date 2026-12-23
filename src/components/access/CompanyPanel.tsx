@@ -1,6 +1,7 @@
 "use client";
 
 /** Panel de una empresa ya configurada. Lo que se ve depende de su configuración permanente y del trabajo que tiene. */
+import { count } from "@/features/common/text";
 import { Building2, CalendarClock, Compass, Settings2, Smartphone, TriangleAlert, Warehouse } from "lucide-react";
 import { useState } from "react";
 import { DemoShell } from "@/components/demo/DemoShell";
@@ -79,8 +80,8 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
   const tourDone = progress?.tours["configuracion.panel"];
   return (
     <DemoShell name="Tu empresa" backHref="/" tabs={[...tabs]} tab={tab} onTab={show} onReset={() => setConfirming(true)} welcome={false}
-      note="Datos ficticios. Este navegador recuerda tu configuración; las operaciones de ejemplo se pierden al recargar. No se envía nada.">
-      {pending > 0 && (tab === "empresa" || tab === "almacen") && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Los móviles tienen {pending} operación(es) sin sincronizar: todavía no aparecen aquí.</p>}
+      note="Datos ficticios. Este navegador recuerda tu configuración y tus asignaciones habituales; las operaciones de ejemplo se pierden al recargar. No se envía nada.">
+      {pending > 0 && (tab === "empresa" || tab === "almacen") && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Los móviles tienen {count(pending, "operación", "operaciones")} sin sincronizar: todavía no aparecen aquí.</p>}
       <div key={round} className="space-y-4">
         {tab === "empresa" && (
           <>
@@ -114,9 +115,9 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
       <Sheet open={confirming} onClose={() => setConfirming(false)} title="¿Qué quieres reiniciar?">
         <div className="space-y-3">
           <button type="button" className={buttonClass("primary", "md", "w-full")} onClick={() => { reset(); setRound(round + 1); setSection("inicio"); show("empresa"); setConfirming(false); }}>Los datos de ejemplo</button>
-          <p className="text-sm text-ink-500">Tu configuración se queda como está.</p>
+          <p className="text-sm text-ink-500">Tu configuración y tus asignaciones habituales se quedan como están.</p>
           <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={onRestart}>Todo: volver al primer acceso</button>
-          <p className="text-sm text-ink-500">Borra también la configuración guardada en este navegador.</p>
+          <p className="text-sm text-ink-500">Borra también la configuración y las asignaciones habituales guardadas en este navegador.</p>
         </div>
       </Sheet>
     </DemoShell>

@@ -1,11 +1,12 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { FolderOpen, Mail, Plug, Plus, Search, Server, Trash2, Upload, Workflow } from "lucide-react";
 import { useState } from "react";
 import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { Assignments } from "@/components/assign/Assignments";
-import { crewOf, isDue, isUnassigned, moveWork, placeWork, shifts, uses } from "@/features/deliveries/assign";
+import { crewOf, isDue, isUnassigned, moveWork, placeWork, reorganize, shifts, uses } from "@/features/deliveries/assign";
 import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
 import { actionLabel, docStatus, filePath, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
 import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
@@ -72,7 +73,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
     .filter((s) => !text || [shop(s).name, shop(s).address, ...s.docs.flatMap((d) => [d.invoiceRef, d.orderRef, d.noteRef])].join(" ").toLowerCase().includes(text))
     .filter((s) => !filters.worker || group(s)?.members.includes(filters.worker))
     .filter((s) => !filters.vehicle || group(s)?.vehicleId === filters.vehicle)
-    .filter((s) => !filters.group || (isUnassigned(server, config, s) ? "ninguno" : s.assigned[unit]) === filters.group)
+    .filter((s) => !filters.group || (isUnassigned(server, config, s) ? "ninguno" : s.org ? "anterior" : s.assigned[unit]) === filters.group)
     .filter((s) => !filters.date || s.date === filters.date)
     .filter((s) => !filters.shift || group(s)?.shift === filters.shift)
     .filter((s) => !filters.warehouse || group(s)?.warehouseId === filters.warehouse)
@@ -92,7 +93,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
   function create(drafts: Draft[], origin = "Creada en la oficina") {
     const result = addDeliveries(server, config, drafts, nowIso(server.today), origin);
     office(() => result.data);
-    setMessage(`${result.created} factura(s) añadida(s)${result.duplicated ? `, ${result.duplicated} duplicada(s) descartada(s)` : ""}.`);
+    setMessage(`${count(result.created, "factura añadida", "facturas añadidas")}${result.duplicated ? `, ${count(result.duplicated, "duplicada descartada", "duplicadas descartadas")}` : ""}.`);
     setSheet(undefined);
   }
 
@@ -117,12 +118,12 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
             <button type="button" className={buttonClass("soft", "sm")} onClick={() => {
               const result = autoAssign(server, unit, nowIso(server.today));
               office(() => result.data);
-              setMessage(result.assigned ? `${result.assigned} entrega(s) asignada(s) por zona.` : "No hay entregas sin asignar.");
+              setMessage(result.assigned ? `${count(result.assigned, "entrega asignada", "entregas asignadas")} por zona.` : "No hay entregas sin asignar.");
             }}><Workflow className="size-4" aria-hidden="true" /> Asignar pendientes por zona</button>
           )}
         </div>
       </div>
-      {section !== "discrepancias" && <DiscrepancyBanner count={disputes} onOpen={() => setSection("discrepancias")} />}
+      {section !== "discrepancias" && <DiscrepancyBanner total={disputes} onOpen={() => setSection("discrepancias")} />}
       {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
       {config.quickOnly && <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold">Modalidad de envío rápido: las entregas nacen en el móvil al fotografiar el documento. No se preparan ni asignan desde la oficina.</p>}
       {!config.quickOnly && !canCreate && !canImport && !automatic.length && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Ningún método de entrada desde la oficina está activado. Actívalo en Configurar.</p>}
@@ -161,8 +162,10 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
       ]} /></div>
 
       {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega"
-        work={(id, date) => server.stops.filter((s) => (id ? s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date }))}
-        onMove={(from, to, date, only) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => placeWork(d, config, id, to, nowIso(d.today)))} />}
+        work={(id, date) => server.stops.filter((s) => (id ? !s.org && s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date }))}
+        onMove={(from, to, date, only) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => placeWork(d, config, id, to, nowIso(d.today)))}
+        assigned={server.stops.filter((s) => !isUnassigned(server, config, s) && s.docs.some((d) => !s.resolutions[d.id])).map((s) => ({ id: s.id, name: shop(s).name, date: s.date, zone: shop(s).zone, assigned: s.assigned, org: s.org }))}
+        onReorganize={(moves) => office((d) => reorganize(d, config, moves, nowIso(d.today)))} />}
       {section === "entregas" && (
         <>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-tour="cifras">
@@ -186,7 +189,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
               </label>
               {select("Trabajador", "worker", server.workers)}
               {hasVehicles && select("Vehículo", "vehicle", server.vehicles)}
-              {unit !== "trabajador" && unit !== "vehiculo" && select(unitName[unit], "group", [...groups, { id: "ninguno", name: "Sin asignar" }])}
+              {unit !== "trabajador" && unit !== "vehiculo" && select(unitName[unit], "group", [...groups, { id: "ninguno", name: "Sin asignar" }, ...(server.stops.some((s) => s.org) ? [{ id: "anterior", name: "Organización anterior" }] : [])])}
               {uses(config, "zona") && unit !== "zona" && select("Zona", "zone", zones.map((z) => ({ id: z, name: z })))}
               {uses(config, "turno") && select("Turno", "shift", shifts)}
               {uses(config, "almacen") && select("Almacén", "warehouse", server.warehouses)}
@@ -201,7 +204,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
               <select className={`${inputClass} w-auto!`} aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 {sorts.map(([id, name]) => <option key={id} value={id}>Orden: {name}</option>)}
               </select>
-              <span role="status" className="font-semibold">{rows.length} resultado(s)</span>
+              <span role="status" className="font-semibold">{count(rows.length, "resultado")}</span>
               {filtered && <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={() => { setQuick("todas"); setFilters(noFilters); }}>Quitar filtros</button>}
             </div>
 
@@ -230,7 +233,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
                 <li key={s.id}>
                   <button type="button" onClick={() => setOpen(s.id)} className="w-full rounded-xl border border-line p-3 text-left">
                     <span className="flex items-start justify-between gap-2"><b>{shop(s).name}</b><StatusBadge status={status(s)} /></span>
-                    <span className="block text-sm text-ink-500">{groupName(s)} · {s.docs.length} factura(s) · {quantities(s).total} uds.</span>
+                    <span className="block text-sm text-ink-500">{groupName(s)} · {count(s.docs.length, "factura")} · {count(quantities(s).total, "unidad", "unidades")}</span>
                   </button>
                 </li>
               ))}
@@ -293,7 +296,7 @@ function SendsSection() {
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" className="size-5 accent-brand-600" checked={failSend} onChange={(e) => setFailSend(e.target.checked)} /> Simular un fallo en el próximo envío
         </label>
-        <span role="status" className="font-semibold">{sends.length} envío(s)</span>
+        <span role="status" className="font-semibold">{count(sends.length, "envío")}</span>
       </div>
       <SendGroups sends={shown} />
       {!sends.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay envíos.</p>}
@@ -340,7 +343,7 @@ function FilesSection() {
   const order = config.fileBy.map((k) => fileKeys.find((x) => x.id === k)!.label).join(" / ") || "sin carpetas";
   return (
     <Panel title="Archivo documental">
-      <p className="mb-2 text-sm text-ink-500">{total} archivo(s). Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 5.</p>
+      <p className="mb-2 text-sm text-ink-500">{count(total, "archivo")}. Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 5.</p>
       <div className="text-sm"><FolderView folder={root} depth={0} /></div>
     </Panel>
   );
@@ -357,7 +360,7 @@ function RulesSection() {
             return (
               <li key={rule.id} className="rounded-xl border border-line p-3">
                 <p className="font-bold">{triggerLabel(rule)} → {actionLabel(rule)}</p>
-                <p><Badge tone={runs.length ? "green" : "neutral"}>{runs.length} ejecución(es)</Badge></p>
+                <p><Badge tone={runs.length ? "green" : "neutral"}>{count(runs.length, "ejecución", "ejecuciones")}</Badge></p>
                 {runs[0] && <p className="text-ink-700">Última ({time(runs[0].at)}): {runs[0].text.split(": ").slice(1).join(": ")}</p>}
               </li>
             );

@@ -42,9 +42,9 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 | `recogidas-logica.js` | Lógica: órdenes, intentos, saldos, reprogramación, anulación, imprevistas, almacén, dos móviles, envíos, plantillas, sectores y cada opción |
 | `recogidas-recorrido.js` | **Escenarios A a F** en el navegador, alta, importación, visitas, configuración y reinicio |
 | `recogidas-diseno.js` | **Responsive** en 14 tamaños, zonas táctiles y accesibilidad con axe |
-| `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, recomendaciones, resumen y guardado |
-| `asignacion-logica.js` | **Asignación combinable:** todas las combinaciones, cambios de persona, vehículo o ruta sin perder ni duplicar trabajo, habituales e historial |
-| `acceso-recorrido.js` | **Primer acceso** completo, Configuración, asignaciones de cada día y diferencias entre configuración y móvil del trabajador |
+| `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, resumen y guardado. **Recomendaciones:** ningún motivo afirma algo sin contestar, y la serie solo se exige si se pide |
+| `asignacion-logica.js` | **Asignación combinable:** todas las combinaciones. **Cambiar la configuración no modifica ninguna operación existente**; reorganizar solo toca lo elegido. Habituales e historial |
+| `acceso-recorrido.js` | **Primer acceso** completo, Configuración, asignaciones de cada día, reorganización con vista previa, habituales tras recargar y diferencias entre configuración y móvil del trabajador |
 | `acceso-diseno.js` | **Responsive** del primer acceso y del panel en 14 tamaños, zonas táctiles y accesibilidad con axe |
 | `ayuda-logica.js` | Buscador (sinónimos, faltas, desconocidas), árbol, contexto, progreso, recomendaciones y que todos los enlaces, anclas y contenidos existan |
 | `ayuda-recorrido.js` | Cada recorrido guiado de principio a fin en 4 tamaños, práctica, pausa y repetición; chat; «Llévame allí»; explicaciones; configuración recomendada; que el botón no tape nada |
@@ -61,13 +61,14 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
    cambiado ese comportamiento, y se explica en el commit.
 3. Cada funcionalidad añade sus archivos (`recogidas-logica.js`, etc.) y se registra en `PRUEBAS`,
    dentro de `ejecutar.js`. Las páginas nuevas se añaden a `PAGES` en `sitio.js`.
-4. Cada error corregido añade una comprobación que lo habría detectado.
+4. Los textos con cantidades llevan singular y plural. Las pruebas de diseño fallan ante «1 cambio(s)» o «1 entregas».
+5. Cada error corregido añade una comprobación que lo habría detectado.
 
-5. **Cada funcionalidad nueva trae su ayuda** y se comprueba aquí. `ayuda-logica.js` y
+6. **Cada funcionalidad nueva trae su ayuda** y se comprueba aquí. `ayuda-logica.js` y
    `ayuda-recorrido.js` recorren todo lo que haya en `src/content/help/`: los contenidos nuevos se
    prueban solos. Hay que añadir a mano sus preguntas reales con sinónimos y faltas.
 
-6. **Cada opción nueva va en el catálogo central.** `catalogo-logica.js` las recorre todas: falla si falta
+7. **Cada opción nueva va en el catálogo central.** `catalogo-logica.js` las recorre todas: falla si falta
    la explicación o si marcarla no cambia nada.
 
 ## Límites

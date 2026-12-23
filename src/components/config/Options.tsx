@@ -30,8 +30,8 @@ export function useOptions() {
   return value;
 }
 
-const adviceText = { recomendado: "Recomendado para tu empresa", opcional: "Opcional", despues: "Configurable más adelante" } as const;
-export const AdviceBadge = ({ status }: { status: Advice["status"] }) => <span className={`inline-block rounded-xl px-2.5 py-1 text-xs font-bold ${status === "recomendado" ? "bg-green-100 text-green-900" : status === "opcional" ? "bg-brand-50 text-brand-700" : "bg-mist text-ink-700"}`}>{adviceText[status]}</span>;
+const adviceText = { recomendado: "Recomendado para tu empresa", general: "Sugerencia general", opcional: "Opcional", despues: "Configurable más adelante" } as const;
+export const AdviceBadge = ({ status }: { status: Advice["status"] }) => <span className={`inline-block rounded-xl px-2.5 py-1 text-xs font-bold ${status === "recomendado" ? "bg-green-100 text-green-900" : status === "general" ? "bg-amber-50 text-amber-900" : status === "opcional" ? "bg-brand-50 text-brand-700" : "bg-mist text-ink-700"}`}>{adviceText[status]}</span>;
 
 /** Abre la explicación ampliada. */
 export function MoreInfo({ id, name }: { id: string; name: string }) {

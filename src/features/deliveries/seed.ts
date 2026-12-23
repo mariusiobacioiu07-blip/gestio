@@ -119,7 +119,6 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
       { id: "v3", name: "Furgón 3", plate: "DEMO-003" },
     ],
     groups,
-    presets: [],
     warehouses: [{ id: "al1", name: "Almacén Central" }, { id: "al2", name: "Almacén Norte" }],
     branches: [{ id: "dg1", name: "Delegación Centro" }, { id: "dg2", name: "Delegación Norte" }],
     stops, incidents: [], returns: [], alerts: [], log: [], sends: [], reports: [], runs: [],

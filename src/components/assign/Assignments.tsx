@@ -6,11 +6,15 @@ import { useState } from "react";
 import { InfoTip } from "@/components/help/InfoTip";
 import { Badge, Choice, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { addGroup, applyPreset, canAddGroup, crewConflicts, dayOptions, details, jornada, removePreset, savePreset, shifts, storedCrew, updateCrew, uses } from "@/features/deliveries/assign";
+import { addGroup, applyPreset, canAddGroup, crewConflicts, dayOptions, details, jornada, makePreset, addPreset, shifts, storedCrew, updateCrew, uses, type Reassign } from "@/features/deliveries/assign";
 import { unitName, type DeliveryConfig } from "@/features/deliveries/config";
 import { nowIso, time, uid, workerName, zones } from "@/features/deliveries/logic";
+import { savePresets, usePresets } from "@/features/deliveries/presets";
+import { count } from "@/features/common/text";
 import { addDays } from "@/features/deliveries/seed";
 import type { Crew, Data, Shift } from "@/features/deliveries/types";
+
+import { Reorganize, type AssignedItem } from "./Reorganize";
 
 type Props = {
   data: Data;
@@ -23,12 +27,15 @@ type Props = {
   onMove: (from: string, to: string, date?: string, only?: string) => void;
   /** Da jornada a una operación que no la tiene. */
   onPlace: (id: string, groupId: string) => void;
+  /** Todo lo pendiente que ya tiene quien lo haga. */
+  assigned: AssignedItem[];
+  onReorganize: (moves: Reassign[]) => void;
 };
 export type WorkItem = { id: string; name: string; date: string };
 type Scope = "dia" | "siempre";
 const dayText = (day: string) => day.split("-").reverse().join("/");
 
-export function Assignments({ data, config, office, word, work, onMove, onPlace }: Props) {
+export function Assignments({ data, config, office, word, work, onMove, onPlace, assigned, onReorganize }: Props) {
   const unit = config.assignBy;
   const dated = config.planByDate;
   const [day, setDay] = useState(data.today);
@@ -38,8 +45,9 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace 
   const [name, setName] = useState("");
   const date = dated ? day : undefined;
   const groups = data.groups[unit];
-  const presets = data.presets.filter((p) => p.unit === unit);
-  const kept = data.presets.filter((p) => p.unit !== unit);
+  const all = usePresets();
+  const presets = all.filter((p) => p.unit === unit);
+  const kept = all.filter((p) => p.unit !== unit);
   const loose = work(undefined, date);
   const days = dayOptions(data.today, addDays(data.today, 1), data.stops.map((s) => s.date));
   const editing = groups.find((g) => g.id === open);
@@ -66,6 +74,7 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace 
             </ul>
           </div>
         )}
+        <Reorganize data={data} config={config} noun={word} items={assigned} onReorganize={onReorganize} onDone={say} />
         <ul className="mt-3 grid gap-3 lg:grid-cols-2" data-tour="jornadas">
           {groups.map((g) => {
             const plan = jornada(data, config, g.id, day)!;
@@ -90,9 +99,9 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace 
       </Panel>
 
       <Panel title="Asignaciones habituales">
-        <p className="mb-3 text-sm text-ink-500">Guarda el reparto que ves arriba y recupéralo cuando se repita: verano, sábados, campaña…</p>
-        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; office((d) => savePreset(d, config, name, uid("hab"), date)); setName(""); setMessage(`Guardada: ${name.trim()}.`); }}>
-          <input className={`${inputClass} min-w-0 flex-1`} aria-label="Nombre de la asignación habitual" placeholder="Ej.: Sábados" value={name} onChange={(e) => setName(e.target.value)} />
+        <p className="mb-3 text-sm text-ink-500">Guarda el reparto que ves arriba y recupéralo cuando se repita: verano, sábados, campaña… Se conservan en este navegador aunque recargues la página. Usa nombres ficticios.</p>
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; savePresets(addPreset(all, makePreset(data, config, name, uid("hab"), date))); setName(""); setMessage(`Guardada: ${name.trim()}.`); }}>
+          <input className={`${inputClass} min-w-0 flex-1`} maxLength={60} aria-label="Nombre de la asignación habitual" placeholder="Ej.: Sábados" value={name} onChange={(e) => setName(e.target.value)} />
           <button type="submit" className={buttonClass("soft", "md")}><Save className="size-4" aria-hidden="true" /> Guardar</button>
         </form>
         <ul className="mt-3 space-y-2">
@@ -100,21 +109,27 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace 
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-mist p-2 pl-3">
               <b className="min-w-0 break-words">{p.name}</b>
               <span className="flex gap-1">
-                <button type="button" className={buttonClass("primary", "sm")} onClick={() => { office((d) => applyPreset(d, config, p.id, nowIso(d.today), date)); setMessage(`Aplicada: ${p.name}${date ? ` el ${date.split("-").reverse().join("/")}` : ""}.`); }}><CalendarClock className="size-4" aria-hidden="true" /> Usar<span className="sr-only"> {p.name}</span></button>
-                <button type="button" aria-label={`Eliminar ${p.name}`} className="grid size-11 place-items-center" onClick={() => office((d) => removePreset(d, p.id))}><Trash2 className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={buttonClass("primary", "sm")} onClick={() => { office((d) => applyPreset(d, config, p, nowIso(d.today), date)); setMessage(`Aplicada: ${p.name}${date ? ` el ${date.split("-").reverse().join("/")}` : ""}.`); }}><CalendarClock className="size-4" aria-hidden="true" /> Usar<span className="sr-only"> {p.name}</span></button>
+                <button type="button" aria-label={`Eliminar ${p.name}`} className="grid size-11 place-items-center" onClick={() => { savePresets(all.filter((x) => x.id !== p.id)); setMessage(`Eliminada: ${p.name}.`); }}><Trash2 className="size-4" aria-hidden="true" /></button>
               </span>
             </li>
           ))}
         </ul>
         {!presets.length && <p className="mt-2 text-sm text-ink-500">Todavía no hay ninguna.</p>}
-        {kept.length > 0 && <p className="mt-2 text-sm text-ink-500">Se conservan {kept.map((p) => `«${p.name}» (por ${unitName[p.unit].toLowerCase()})`).join(", ")}. Se podrán usar si vuelves a organizarte así.</p>}
+        {kept.length > 0 && (
+          <div className="mt-3 text-sm text-ink-500">
+            <p>Guardadas con otra organización. Se podrán usar si vuelves a organizarte así.</p>
+            <ul>{kept.map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span className="min-w-0 break-words"><b>{p.name}</b>, por {unitName[p.unit].toLowerCase()}</span><button type="button" aria-label={`Eliminar ${p.name}`} className="grid size-11 shrink-0 place-items-center" onClick={() => { savePresets(all.filter((x) => x.id !== p.id)); setMessage(`Eliminada: ${p.name}.`); }}><Trash2 className="size-4" aria-hidden="true" /></button></li>)}</ul>
+          </div>
+        )}
+        {all.length > 1 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-brand-600 underline" onClick={() => { savePresets([]); setMessage("Asignaciones habituales eliminadas."); }}>Eliminar todas las habituales</button>}
       </Panel>
 
       <Sheet open={Boolean(editing)} onClose={() => setOpen(undefined)} title={editing ? `Cambiar ${editing.name}` : ""}>
         {editing && (
           <div className="space-y-5">
             <CrewForm key={`${editing.id}-${day}`} data={data} config={config} groupId={editing.id} day={day} dated={dated}
-              onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); say(`${editing.name}: cambios guardados. ${work(editing.id, date).length} ${word}(s) conservan sus documentos.`); }} />
+              onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); { const n = work(editing.id, date).length; say(`${editing.name}: cambios guardados.${n ? ` ${count(n, word)} ${n === 1 ? "conserva" : "conservan"} sus documentos.` : ""}`); }; }} />
             {work(editing.id, date).length > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} items={work(editing.id, date)} word={word} onMove={(to, only) => { onMove(editing.id, to, date, only); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
             {editing.history?.length ? <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">Historial de cambios</summary><ol className="space-y-1 text-sm">{editing.history.map((h, i) => <li key={i}><span className="text-ink-500">{time(h.at)}</span> · {h.text}</li>)}</ol></details> : null}
           </div>
@@ -198,7 +213,7 @@ function Move({ data, config, from, items, word, onMove }: { data: Data; config:
     <div className="rounded-2xl border border-line bg-white p-3">
       <h3 className="font-extrabold">Pasar su trabajo a otra jornada</h3>
       <p className="mb-2 text-sm text-ink-500">Para una avería, una baja o para repartir mejor. Solo se mueve lo que falta por hacer.</p>
-      <select className={`${inputClass} mb-2`} aria-label="Qué trabajo se pasa" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Todo: {items.length} {word}(s)</option>{items.map((w) => <option key={w.id} value={w.id}>Solo {w.name}</option>)}</select>
+      <select className={`${inputClass} mb-2`} aria-label="Qué trabajo se pasa" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Todo: {count(items.length, word)}</option>{items.map((w) => <option key={w.id} value={w.id}>Solo {w.name}</option>)}</select>
       <div className="flex flex-wrap gap-2">
         <select className={`${inputClass} min-w-0 flex-1`} aria-label="Jornada que recibe el trabajo" value={to} onChange={(e) => setTo(e.target.value)}>{others.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
         <button type="button" className={buttonClass("soft", "md")} onClick={() => onMove(to, only || undefined)}>Pasar trabajo</button>

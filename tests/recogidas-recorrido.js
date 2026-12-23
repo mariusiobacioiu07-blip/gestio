@@ -335,7 +335,7 @@ const { ok, fin } = contador();
       ok((await A.getByText("Pendiente de sincronización").count()) > 0, "F indica qué queda local");
       ok(/Programada/.test(await ficha("R-2001")), "F la oficina aún no lo ve");
       await cerrar();
-      ok((await p.getByText(/operación\(es\) sin sincronizar/).count()) === 1, "F avisa de lo que falta por llegar");
+      ok((await p.getByText(/operaci(ón|ones) sin sincronizar/).count()) === 1, "F avisa de lo que falta por llegar");
       await tab("Trabajador");
       await cobertura(A, true);
       await sincronizado(A);

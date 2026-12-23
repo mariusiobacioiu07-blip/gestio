@@ -1,6 +1,7 @@
 "use client";
 
 /** Configuración permanente de la empresa. Se cambia sobre un borrador y nada se aplica sin revisarlo. */
+import { count, word } from "@/features/common/text";
 import { Check, ListChecks, Save, Search, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MoreInfo, OptionsProvider } from "@/components/config/Options";
@@ -18,7 +19,7 @@ import type { Access, Saved } from "@/features/catalog/storage";
 import type { GroupId } from "@/features/catalog/types";
 import { normalize } from "@/features/help/search";
 import type { PickupConfig } from "@/features/pickups/config";
-import { hasWork } from "@/features/pickups/planning";
+import { assignedVisits, hasWork, reconfigure } from "@/features/pickups/planning";
 import { usePickups } from "@/features/pickups/store";
 import { uid } from "@/features/deliveries/logic";
 import { Questions } from "./Questions";
@@ -57,8 +58,14 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
     onApply(draft, [{ id: beforeId, name: "Configuración anterior", at, config: structuredClone(current) }, ...access.saved.filter((s) => s.id !== beforeId)]);
     setReviewing(false);
     top();
-    setMessage(`${list.length} cambio(s) aplicado(s). La anterior queda en «Guardadas» por si quieres volver.`);
+    setMessage(`${count(list.length, "cambio aplicado", "cambios aplicados")}. La anterior queda en «Guardadas» por si quieres volver.`);
   };
+  const assigned = assignedVisits(server, current);
+  /** Visitas que siguen con la organización anterior: solo se reorganizan si la oficina lo pide. */
+  const held = assigned.filter((v) => v.org).length;
+  const reorganized = current.shared.assign.join() !== draft.shared.assign.join();
+  // Se calcula igual que al aplicar, para decir la verdad antes de confirmar.
+  const willHold = reviewing && reorganized ? assignedVisits(reconfigure(server, current, draft), draft).filter((v) => v.org).length : 0;
   const pending = server.visits.filter((v) => hasWork(server, v)).length;
 
   return (
@@ -70,6 +77,12 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
           <button type="button" data-tour="asistente" className={buttonClass("soft", "sm", "mt-1 max-sm:px-3 max-sm:whitespace-normal")} onClick={() => setView("preguntas")}><ListChecks className="size-4 shrink-0" aria-hidden="true" /> No sé qué elegir: repasar las preguntas</button>
         </div>
         {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
+        {held > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 p-3 text-sm" data-siguen={held}>
+            <p className="min-w-0 flex-1 max-sm:basis-full">{count(held, "visita ya asignada sigue", "visitas ya asignadas siguen")} con {word(held, "su persona, su vehículo y su ruta", "las personas, los vehículos y las rutas de antes")}. No se {word(held, "ha", "han")} tocado.</p>
+            <button type="button" className={buttonClass("soft", "sm")} onClick={onToday}>Verlas en Asignaciones</button>
+          </div>
+        )}
         <Panel>
           <label className="block font-bold" data-tour="buscador"><span className="mb-1 flex items-center gap-2"><Search className="size-5 text-brand-600" aria-hidden="true" /> Buscar una opción</span>
             <input type="search" className={inputClass} placeholder="Ej.: firma, ruta, WhatsApp…" value={text} onChange={(e) => setText(e.target.value)} /></label>
@@ -95,7 +108,7 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
               <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {groups.map((g) => {
                   const n = list.filter((c) => c.group === g.id).length;
-                  return <li key={g.id} className="flex"><button type="button" aria-current={g.id === now ? "true" : undefined} onClick={() => open(g.id)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 border-line bg-white px-3 text-left font-semibold aria-[current=true]:border-brand-600 aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-700">{g.title}{n > 0 ? <Badge tone="amber">{n} cambio(s)</Badge> : <span className="text-sm font-normal text-ink-500">{g.id.startsWith("reglas") ? "" : optionsIn(g.id, activeModules(draft)).filter((o) => isOn(o, draft)).length || ""}</span>}</button></li>;
+                  return <li key={g.id} className="flex"><button type="button" aria-current={g.id === now ? "true" : undefined} onClick={() => open(g.id)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 border-line bg-white px-3 text-left font-semibold aria-[current=true]:border-brand-600 aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-700">{g.title}{n > 0 ? <Badge tone="amber">{count(n, "cambio")}</Badge> : <span className="text-sm font-normal text-ink-500">{g.id.startsWith("reglas") ? "" : optionsIn(g.id, activeModules(draft)).filter((o) => isOn(o, draft)).length || ""}</span>}</button></li>;
                 })}
               </ul>
             </nav>
@@ -129,7 +142,7 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
       </div>
       {list.length > 0 && (
         <div data-tour="borrador" className="sticky bottom-3 z-20 mx-auto flex max-w-4xl flex-wrap items-center gap-2 rounded-2xl bg-ink-900 p-3 pr-18 text-white shadow-float sm:pr-3">
-          <p className="mr-auto text-sm font-semibold" role="status">{list.length} cambio(s) sin aplicar</p>
+          <p className="mr-auto text-sm font-semibold" role="status">{count(list.length, "cambio")} sin aplicar</p>
           <button type="button" className={buttonClass("primary", "sm")} onClick={() => setReviewing(true)}>Revisar cambios</button>
           <button type="button" className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold underline" onClick={() => { setDraft(current); setMessage("Cambios descartados. Todo sigue como estaba."); }}><Undo2 className="size-4" aria-hidden="true" /> Descartar</button>
         </div>
@@ -139,7 +152,8 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
           <div className="space-y-4">
             {impact(list).map((g) => <Impact key={g.id} group={g} list={list.filter((c) => c.group === g.id)} />)}
             <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900"><b>Lo que no cambia:</b> {pending === 1 ? "la visita pendiente sigue" : `las ${pending} visitas pendientes siguen`} ahí, igual que los documentos, las firmas y el historial. Cada persona conserva en su móvil lo que ya registró.</p>
-            <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass("primary", "md")} onClick={apply}><Check className="size-5" aria-hidden="true" /> Aplicar {list.length} cambio(s)</button><button type="button" className={buttonClass("outline", "md")} onClick={() => setReviewing(false)}>Seguir editando</button></div>
+            {reorganized && <p className="rounded-xl bg-brand-50 p-3 text-sm" data-tour="sin-reasignar"><b>Nada cambia de manos.</b> {willHold > 0 ? `${count(willHold, "visita ya asignada sigue", "visitas ya asignadas siguen")} con las mismas personas, vehículos y rutas que ahora.` : "Lo ya asignado sigue con las mismas personas, vehículos y rutas."} La organización nueva vale para lo que se cree después. Si quieres reorganizar lo demás, en Asignaciones podrás ver antes cómo quedaría y confirmarlo.</p>}
+            <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass("primary", "md")} onClick={apply}><Check className="size-5" aria-hidden="true" /> Aplicar {count(list.length, "cambio")}</button><button type="button" className={buttonClass("outline", "md")} onClick={() => setReviewing(false)}>Seguir editando</button></div>
           </div>
         )}
       </Sheet>

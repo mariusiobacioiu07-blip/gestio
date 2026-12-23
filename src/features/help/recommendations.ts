@@ -15,7 +15,7 @@ const sector: Question = {
 const size: Question = { id: "tamano", text: "¿Cuántas personas salen a la calle?", options: [{ id: "1", label: "1 o 2" }, { id: "2", label: "De 3 a 10" }, { id: "3", label: "Más de 10" }] };
 const crew: Question = { id: "equipo", text: "¿Cómo se organiza la jornada?", options: [{ id: "solo", label: "Cada persona por su cuenta" }, { id: "pareja", label: "Conductor y ayudante" }, { id: "ruta", label: "Por rutas" }, { id: "vehiculo", label: "Por vehículos" }] };
 const papers: Question = { id: "papeles", text: "¿Alguien de la oficina revisa los documentos antes de enviarlos?", options: yesNo };
-const value: Question = { id: "valor", text: "¿Manejas productos caros o con número de serie?", options: yesNo };
+const value: Question = { id: "valor", text: "¿Necesitas identificar cada unidad por su número de serie?", options: yesNo };
 
 export const deliveryQuestions: Question[] = [
   sector, size, crew, value, papers,
@@ -78,7 +78,7 @@ export const deliveryRules: Rule<DeliveryConfig>[] = [
     id: "detalle", title: "Qué confirma el trabajador",
     options: [{ id: "general", label: "La entrega completa" }, { id: "factura", label: "Cada factura" }, { id: "pedido", label: "Cada pedido" }, { id: "albaran", label: "Cada albarán" }, { id: "establecimiento", label: "El establecimiento, revisando sus facturas" }],
     recommend: (a) =>
-      has(a, "valor", "si") ? { value: "factura", reason: "Con productos caros conviene saber qué factura exacta tiene un problema." }
+      has(a, "valor", "si") ? { value: "factura", reason: "Si identificas cada unidad, conviene saber qué factura exacta tiene un problema." }
       : has(a, "sector", "paqueteria") ? { value: "general", reason: "En paquetería prima la rapidez: una sola confirmación por parada." }
       : { value: "establecimiento", reason: "Se confirma una vez por tienda, pero viendo todas sus facturas." },
     read: (c) => c.confirmLevel,
@@ -86,18 +86,35 @@ export const deliveryRules: Rule<DeliveryConfig>[] = [
   },
   {
     id: "serie", title: "Comprobar el número de serie", options: yesNo,
-    recommend: (a) => (has(a, "valor", "si") ? { value: "si", reason: "El número de serie demuestra qué unidad concreta se entregó." } : { value: "no", reason: "Sin productos con serie solo añadiría pasos." }),
+    recommend: (a) => (has(a, "valor", "si") ? { value: "si", reason: "El número de serie demuestra qué unidad concreta se entregó." } : { value: "no", reason: "No lo necesitas: solo añadiría pasos." }),
     read: (c) => (c.control.includes("serie") ? "si" : "no"),
     write: (c, v) => ({ ...c, modified: true, control: v === "si" ? [...c.control, "serie"] : c.control.filter((x) => x !== "serie") }),
+  },
+  {
+    id: "visual", title: "Comprobación visual", options: yesNo,
+    recommend: (a) => (has(a, "sector", "electro") ? { value: "si", reason: "En electrodomésticos suele bastar con mirar que el producto es el correcto, sin leer números." } : { value: "no", reason: "Con lo que has contado no hace falta. Puedes activarla cuando quieras." }),
+    read: (c) => (c.control.includes("visual") ? "si" : "no"),
+    write: (c, v) => ({ ...c, modified: true, control: v === "si" ? [...c.control, "visual"] : c.control.filter((x) => x !== "visual") }),
+  },
+  {
+    id: "foto_mercancia", title: "Foto de la mercancía", options: modes,
+    recommend: (a) => (has(a, "sector", "electro") ? { value: "obligatorio", reason: "Demuestra cómo se entregó el aparato." } : { value: "opcional", reason: "Queda disponible por si hay que demostrar el estado." }),
+    read: (c) => c.requirements.completa.foto_mercancia,
+    // En una entrega parcial, si ya era obligatoria lo sigue siendo.
+    write: (c, v) => {
+      const kept = c.requirements.parcial.foto_mercancia;
+      const next = requirement(c, "foto_mercancia", v as RequirementMode);
+      return v === "opcional" && kept === "obligatorio" ? { ...next, requirements: { ...next.requirements, parcial: { ...next.requirements.parcial, foto_mercancia: kept } } } : next;
+    },
   },
   proof("firma", "Firma del receptor", "firma", "la firma"), proof("foto_albaran", "Foto del albarán", "foto", "la foto del albarán"), reviewRule(plain, replace),
 ];
 
 /* ---------- Recogidas ---------- */
 
-const profileOf: Record<string, ProfileId> = { reparto: "reparto", electro: "reparto", paqueteria: "paqueteria", muebles: "muebles", alimentacion: "pales", reparacion: "reparacion", lavanderia: "lavanderia" };
+const profileOf: Record<string, ProfileId> = { reparto: "reparto", electro: "electro", paqueteria: "paqueteria", muebles: "muebles", alimentacion: "pales", reparacion: "reparacion", lavanderia: "lavanderia" };
 const profileReason: Record<ProfileId, string> = {
-  reparto: "Una orden por producto, con serie si la tiene y foto antes de cargar.", paqueteria: "Lo que identifica una devolución es su código.", muebles: "Hace falta que la tienda los tenga preparados para retirar.",
+  reparto: "Una orden por producto y foto antes de cargar.", electro: "Se mira el modelo y el estado, y se hace una foto. Sin exigir la serie.", paqueteria: "Lo que identifica una devolución es su código.", muebles: "Hace falta que la tienda los tenga preparados para retirar.",
   reparacion: "Importan los accesorios y el estado en que se recoge.", pales: "Se cuentan por cantidad, sin series.", lavanderia: "Se cuentan sacos y el peso se confirma en destino.",
 };
 const shared = (c: PickupConfig) => c.shared;
@@ -108,6 +125,12 @@ export const pickupRules: Rule<PickupConfig>[] = [
     recommend: (a) => { const id = profileOf[a.sector?.[0]] ?? "reparto"; return { value: id, reason: profileReason[id] }; },
     read: (c) => c.profile,
     write: (c, v) => applyProfile(c, v as ProfileId),
+  },
+  {
+    id: "serie", title: "Número de serie en la tienda", options: [{ id: "obligatorio", label: "Obligatorio" }, { id: "opcional", label: "Opcional" }, { id: "informativo", label: "Solo informar" }, { id: "no", label: "No se pide" }],
+    recommend: (a) => (has(a, "valor", "si") ? { value: "obligatorio", reason: "Necesitas identificar cada unidad al recogerla." } : { value: "no", reason: "No lo necesitas: el trabajador no tendrá que leer números." }),
+    read: (c) => c.checks.serie ?? "no",
+    write: (c, v) => ({ ...c, modified: true, checks: { ...c.checks, serie: v as "obligatorio" } }),
   },
   assignment(shared, setShared), autoZone(shared, setShared),
   {
@@ -135,7 +158,7 @@ export const pickupRules: Rule<PickupConfig>[] = [
   },
   {
     id: "control", title: "Comprobación en el almacén", options: [{ id: "simple", label: "Una persona" }, { id: "doble", label: "Dos personas distintas" }],
-    recommend: (a) => (has(a, "almacen", "si") && has(a, "valor", "si") ? { value: "doble", reason: "Con producto caro y más de una persona, una segunda comprobación detecta errores." } : { value: "simple", reason: has(a, "almacen", "no") ? "Con una sola persona, el doble control dejaría órdenes sin poder cerrar." : "Sin productos caros, una comprobación suele bastar." }),
+    recommend: (a) => (has(a, "almacen", "si") && has(a, "valor", "si") ? { value: "doble", reason: "Si identificas cada unidad y hay más de una persona, una segunda comprobación detecta errores." } : { value: "simple", reason: has(a, "almacen", "no") ? "Con una sola persona, el doble control dejaría órdenes sin poder cerrar." : "Una comprobación suele bastar." }),
     read: (c) => c.control,
     write: (c, v) => ({ ...c, modified: true, control: v as PickupConfig["control"] }),
   },

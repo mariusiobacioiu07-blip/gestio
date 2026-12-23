@@ -1,8 +1,10 @@
 /** Planificación: a qué visita va cada orden. Una orden tiene como mucho una tarea pendiente. */
-import { moveWork, place, regroupIn } from "../deliveries/assign";
+import { keepAssignments, itemJornada, moveWork, place, wouldMove, type Reassign } from "../deliveries/assign";
 import { addDays } from "../deliveries/seed";
 import { addDeliveries } from "../deliveries/service";
 import { ruleGroup } from "../deliveries/logic";
+import { count } from "../common/text";
+import type { Stop } from "../deliveries/types";
 import type { PickupConfig } from "./config";
 import { canPlan, dayText, edit, orderById, personName, quantities, shopById, uid, visitById, visitGroup } from "./logic";
 import type { Order, PickupData, Visit } from "./types";
@@ -59,19 +61,30 @@ export const plan = (source: PickupData, orderId: string, choice: PlanChoice, at
 
 /* ---------- Visitas ---------- */
 
+/** La visita va con quien lleva su entrega. */
+export function followStop(visit: Visit, stop: Pick<Visit, "assigned" | "org">) {
+  visit.assigned = { ...stop.assigned };
+  if (stop.org) visit.org = [...stop.org];
+  else delete visit.org;
+}
 /** Visita solo para recoger. La crea la oficina: el sistema no genera viajes por su cuenta. */
 export function addVisit(data: PickupData, config: PickupConfig, input: { shopId: string; date: string; groupId?: string; stopId?: string }, at: string): Visit {
   const unit = config.shared.assignBy;
   const groupId = input.groupId ?? (config.shared.autoAssign ? ruleGroup(data.deliveries, unit, shopById(data, input.shopId).zone).id : undefined);
-  const existing = data.visits.find((v) => v.shopId === input.shopId && v.date === input.date && v.status === "prevista" && (!input.stopId || !v.stopId || v.stopId === input.stopId) && (!groupId || !v.assigned[unit] || v.assigned[unit] === groupId));
+  const existing = data.visits.find((v) => v.shopId === input.shopId && v.date === input.date && v.status === "prevista" && (!input.stopId || !v.stopId || v.stopId === input.stopId) && (!groupId || (!v.org && (!v.assigned[unit] || v.assigned[unit] === groupId))));
   if (existing) {
-    existing.assigned[unit] ??= groupId;
+    if (!existing.org) existing.assigned[unit] ??= groupId;
     existing.stopId ??= input.stopId;
     return existing;
   }
   const visit: Visit = { id: uid("v"), shopId: input.shopId, date: input.date, assigned: groupId ? { [unit]: groupId } : {}, order: data.visits.length, stopId: input.stopId, status: "prevista", history: [{ at, text: "Visita creada" }] };
   data.visits.push(visit);
   return visit;
+}
+/** Visita de una entrega: una nueva o la que ya había, siempre con la misma asignación que la entrega. */
+export function addVisitFor(data: PickupData, config: PickupConfig, stop: Stop, at: string) {
+  const visit = addVisit(data, config, { shopId: stop.establishmentId, date: stop.date, groupId: stop.org ? undefined : stop.assigned[config.shared.assignBy], stopId: stop.id }, at);
+  if (visit.stopId === stop.id && stop.org) followStop(visit, stop);
 }
 export const createVisit = (source: PickupData, config: PickupConfig, input: { shopId: string; date: string; groupId?: string }, at: string) =>
   edit(source, (data) => {
@@ -85,7 +98,7 @@ export const reassignVisit = (source: PickupData, config: PickupConfig, visitId:
   edit(source, (data) => {
     const visit = visitById(data, visitId)!;
     const unit = config.shared.assignBy;
-    if (visit.assigned[unit] === groupId) return false;
+    if (!visit.org && visit.assigned[unit] === groupId) return false;
     place(visit, unit, groupId);
     const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
     if (stop) place(stop, unit, groupId);
@@ -184,12 +197,10 @@ export const pendingUnits = (order: Order) => quantities(order).shop;
 
 /* ---------- Asignaciones ---------- */
 
-/** Cambia quién y con qué se trabaja. Las visitas dejan de recordar repartos anteriores, igual que sus entregas. */
-export function changeCrews(source: PickupData, config: PickupConfig, change: (data: PickupData["deliveries"]) => PickupData["deliveries"]): PickupData {
+/** Cambia quién y con qué se trabaja. Las visitas siguen en su jornada. */
+export function changeCrews(source: PickupData, change: (data: PickupData["deliveries"]) => PickupData["deliveries"]): PickupData {
   const deliveries = change(source.deliveries);
-  if (deliveries === source.deliveries) return source;
-  const unit = config.shared.assignBy;
-  return { ...source, deliveries, visits: source.visits.map((v) => (v.status === "prevista" && v.assigned[unit] ? { ...v, assigned: { [unit]: v.assigned[unit] } } : v)) };
+  return deliveries === source.deliveries ? source : { ...source, deliveries };
 }
 /** Queda algo por hacer. Una visita con todo registrado sigue «prevista» hasta que se cierra, pero ya no es trabajo pendiente. */
 export function hasWork(data: PickupData, visit: Visit) {
@@ -202,7 +213,7 @@ export function hasWork(data: PickupData, visit: Visit) {
 export function moveVisits(source: PickupData, config: PickupConfig, from: string, to: string, at: string, date?: string, only?: string): PickupData {
   const unit = config.shared.assignBy;
   return edit({ ...source, deliveries: moveWork(source.deliveries, config.shared, from, to, at, date, only ? (visitById(source, only)?.stopId ?? "-") : undefined) }, (data) => {
-    const list = data.visits.filter((v) => (!only || v.id === only) && v.assigned[unit] === from && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
+    const list = data.visits.filter((v) => (!only || v.id === only) && !v.org && v.assigned[unit] === from && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
     for (const visit of list) {
       place(visit, unit, to);
       const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
@@ -213,24 +224,46 @@ export function moveVisits(source: PickupData, config: PickupConfig, from: strin
 }
 /** Visitas por hacer de una jornada, o las que no tienen ninguna. */
 export const openVisits = (data: PickupData, config: PickupConfig, groupId?: string, date?: string) =>
-  data.visits.filter((v) => visitGroup(data, config, v)?.id === groupId && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
+  data.visits.filter((v) => (groupId ? !v.org && v.assigned[config.shared.assignBy] === groupId : !visitGroup(data, config, v)) && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
 
 /** Las visitas siguen a sus entregas cuando la oficina crea, mueve o reasigna una. */
 export const withDeliveries = (source: PickupData, config: PickupConfig, deliveries: PickupData["deliveries"], at: string) =>
   edit({ ...source, deliveries }, (data) => {
-    const unit = config.shared.assignBy;
     for (const stop of data.deliveries.stops) {
       const visit = data.visits.find((v) => v.stopId === stop.id && v.status === "prevista");
       if (visit) {
         visit.date = stop.date;
-        visit.assigned = { ...stop.assigned };
-      } else if (!data.visits.some((v) => v.stopId === stop.id) || (stop.date >= data.today && stop.docs.some((d) => !stop.resolutions[d.id]) && !data.visits.some((v) => v.stopId === stop.id && v.date === stop.date))) addVisit(data, config, { shopId: stop.establishmentId, date: stop.date, groupId: stop.assigned[unit], stopId: stop.id }, at);
+        followStop(visit, stop);
+      } else if (!data.visits.some((v) => v.stopId === stop.id) || (stop.date >= data.today && stop.docs.some((d) => !stop.resolutions[d.id]) && !data.visits.some((v) => v.stopId === stop.id && v.date === stop.date))) addVisitFor(data, config, stop, at);
     }
     linkWaiting(data, at);
   });
 
-/** Cambio de forma de organizarse con la jornada empezada: nada se pierde ni se duplica. */
+/** Todo lo pendiente que ya tiene quien lo haga, de hoy en adelante. */
+export const assignedVisits = (data: PickupData, config: PickupConfig) => data.visits.filter((v) => v.date >= data.today && hasWork(data, v) && visitGroup(data, config, v));
+
+/** Cambiar la configuración no reasigna nada: las visitas y sus entregas conservan persona, vehículo y ruta. */
 export function reconfigure(source: PickupData, from: PickupConfig, to: PickupConfig): PickupData {
-  if (from.shared.assignBy === to.shared.assignBy) return source;
-  return edit(source, (data) => regroupIn(data.deliveries, from.shared, to.shared, data.visits));
+  if (from.shared.assign.join() === to.shared.assign.join()) return source;
+  return edit(source, (data) => { keepAssignments(data.deliveries, from.shared, to.shared, [...data.deliveries.stops, ...data.visits]); });
 }
+
+/** Reorganiza solo las visitas elegidas, después de verlo y confirmarlo. */
+export const reorganizeVisits = (source: PickupData, config: PickupConfig, moves: Reassign[], at: string) =>
+  edit(source, (data) => {
+    const unit = config.shared.assignBy;
+    let changed = 0;
+    for (const { id, groupId } of moves) {
+      const visit = visitById(data, id);
+      const target = data.deliveries.groups[unit].find((g) => g.id === groupId);
+      if (!visit || !target || !hasWork(data, visit) || !wouldMove(config.shared, visit, groupId)) continue;
+      const text = `Reorganizada por la oficina: ${itemJornada(data.deliveries, config.shared, visit)?.name ?? "sin asignar"} → ${target.name}`;
+      place(visit, unit, groupId);
+      visit.history.push({ at, text });
+      const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
+      if (stop) { place(stop, unit, groupId); stop.history.push({ at, text }); }
+      changed += 1;
+    }
+    if (!changed) return false;
+    data.log.unshift({ at, text: `Asignación. La oficina reorganiza ${count(changed, "visita")}.` });
+  });

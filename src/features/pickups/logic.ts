@@ -1,5 +1,6 @@
 /** Cálculos de Recogidas: cantidades, estados, condiciones, pruebas y avisos. No modifican nada. */
-import { jornada, registeredBy } from "../deliveries/assign";
+import { count } from "../common/text";
+import { itemJornada, registeredBy } from "../deliveries/assign";
 import { baseChecks, checkLabel, failReasons, proofLabel, proofs, type PickupConfig, type ProofGroup } from "./config";
 import type { Attempt, AttemptEvidence, AttemptLine, CheckId, CheckMode, Order, PickupData, ProofId, UnitState, Visit } from "./types";
 
@@ -19,7 +20,7 @@ export const orderById = (data: PickupData, id: string) => data.orders.find((o) 
 export const visitById = (data: PickupData, id?: string) => data.visits.find((v) => v.id === id);
 export const personName = (data: PickupData, id?: string) => data.deliveries.workers.find((w) => w.id === id)?.name ?? id ?? "—";
 export const visitGroup = (data: PickupData, config: PickupConfig, visit?: Visit) =>
-  jornada(data.deliveries, config.shared, visit?.assigned[config.shared.assignBy], visit?.date);
+  visit && itemJornada(data.deliveries, config.shared, visit);
 
 /** Quién hizo la visita, si ya consta; si no, quién la tiene ahora. */
 export function visitMembers(data: PickupData, config: PickupConfig, visit: Visit): string[] {
@@ -164,17 +165,17 @@ export function warnings(data: PickupData, config: PickupConfig, order: Order): 
       list.push({
         kind: "motivo",
         text: last.reason === "embalaje"
-          ? `${same} intentos seguidos sin el embalaje. Confirma con la tienda que ya lo tiene antes de volver.`
-          : `${same} intentos seguidos por el mismo motivo: ${failReasons[last.reason!].toLowerCase()}. Habla con la tienda antes de volver.`,
+          ? `${count(same, "intento seguido", "intentos seguidos")} sin el embalaje. Confirma con la tienda que ya lo tiene antes de volver.`
+          : `${count(same, "intento seguido", "intentos seguidos")} por el mismo motivo: ${failReasons[last.reason!].toLowerCase()}. Habla con la tienda antes de volver.`,
       });
-    if (config.warnAttempts && failed.length >= config.warnAttempts) list.push({ kind: "intentos", text: `${failed.length} intentos sin recoger.` });
+    if (config.warnAttempts && failed.length >= config.warnAttempts) list.push({ kind: "intentos", text: `${count(failed.length, "intento")} sin recoger.` });
     const age = daysBetween(order.createdAt, data.today);
-    if (config.warnDays && age >= config.warnDays) list.push({ kind: "antiguedad", text: `Abierta desde hace ${age} días.` });
+    if (config.warnDays && age >= config.warnDays) list.push({ kind: "antiguedad", text: `Abierta desde hace ${count(age, "día")}.` });
     if (order.wait.mode === "confirmacion" && !order.task && order.wait.review <= data.today) list.push({ kind: "revision", text: "Hoy toca revisar si la tienda ha confirmado." });
   }
   const oldest = order.units.filter((u) => u.state === "transito" && u.pickedAt).map((u) => u.pickedAt!).sort()[0];
   if (oldest && config.transitDays && daysBetween(oldest, data.today) >= config.transitDays)
-    list.push({ kind: "transito", text: `Lleva ${daysBetween(oldest, data.today)} días en tránsito sin llegar a destino.` });
+    list.push({ kind: "transito", text: `Lleva ${count(daysBetween(oldest, data.today), "día")} en tránsito sin llegar a destino.` });
   return list;
 }
 

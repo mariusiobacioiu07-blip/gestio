@@ -1,10 +1,11 @@
 // Asignaciones: configuración permanente, reparto de cada día y móvil de la persona, por separado.
 const { contador, cargarLogica } = require("./apoyo");
-const cargar = cargarLogica("pickups");
+const cargar = cargarLogica("pickups", ["features/deliveries/presets.ts"]);
 const A = cargar("deliveries/assign"),
   D = cargar("deliveries/config"),
   S = cargar("deliveries/service"),
-  L = cargar("deliveries/logic");
+  L = cargar("deliveries/logic"),
+  H = cargar("deliveries/presets");
 const P = cargar("pickups/config"),
   PS = cargar("pickups/seed"),
   PP = cargar("pickups/planning"),
@@ -23,6 +24,12 @@ const con = (dims, base = D.defaultConfig) => A.setAssign(clone(base), dims);
 const RUTA = ["ruta", "vehiculo", "conductor", "ayudante"];
 const cargarDatos = (c) => S.loadData(HOY, c);
 const pendientes = (d) => d.stops.filter((s) => s.docs.some((x) => !s.resolutions[x.id]));
+/** Todo lo que no puede cambiar solo: jornada, personas en su orden, vehículo, turno y punto de salida. */
+const como = (d, c, x) => {
+  const g = A.itemJornada(d, c, x);
+  return g ? [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId] : "sin asignar";
+};
+const reparto = (d, c) => json(d.stops.map((s) => [s.id, s.date, s.order, como(d, c, s)]));
 const deQuien = (d, c) => Object.fromEntries(pendientes(d).map((s) => [s.id, [...A.crewOf(d, c, s).members].sort().join()]));
 const resolver = (d, c, stop, by) =>
   L.applyOperation(
@@ -75,22 +82,51 @@ const resolver = (d, c, stop, by) =>
   ok(A.crewConflicts(d, c, g.id, { ...base, members: [otra.members[0], ""] }, HOY).length > 0, "una persona no puede estar en dos rutas");
   ok(A.updateCrew(d, c, g.id, { ...base, vehicleId: otra.vehicleId }, at, HOY) === d, "un vehículo no puede estar en dos rutas");
   ok(A.crewConflicts(d, c, g.id, { ...base, members: [] }, HOY).length > 0, "hace falta alguien");
-  // Habituales
-  const guardada = A.savePreset(d, c, "Sábados", "h1", HOY);
-  const cambiada = A.updateCrew(guardada, c, g.id, nuevo, at, HOY);
-  const vuelta = A.applyPreset(cambiada, c, "h1", at, HOY);
+  // Habituales: se guardan aparte de los datos.
+  const guardada = A.makePreset(d, c, " Sábados ", "h1", HOY);
+  const cambiada = A.updateCrew(d, c, g.id, nuevo, at, HOY);
+  const vuelta = A.applyPreset(cambiada, c, guardada, at, HOY);
   ok(
     json(A.jornada(vuelta, c, g.id, HOY).members) === json(A.jornada(d, c, g.id, HOY).members),
     "la asignación habitual recupera el reparto",
   );
-  ok(json(vuelta.stops.map((s) => s.docs)) === json(d.stops.map((s) => s.docs)), "aplicarla no toca documentos");
+  const sinNotas = (x) => json(x.stops.map(({ history: _, ...o }) => o));
+  ok(sinNotas(vuelta) === sinNotas(d), "aplicarla no toca operaciones ni documentos");
   const v = con(["vehiculo", "conductor"]);
-  const otraForma = A.regroup(vuelta, c, v);
+  ok(A.applyPreset(vuelta, v, guardada, at) === vuelta, "la habitual no se aplica en otra forma de organizarse");
+  const lista = A.addPreset([], guardada);
+  ok(lista.length === 1 && A.addPreset(lista, A.makePreset(d, c, "sábados", "h2")).length === 1, "el mismo nombre sustituye a la anterior");
+  ok(A.addPreset(lista, A.makePreset(d, v, "Sábados", "h3")).length === 2, "salvo que sea de otra forma de organizarse");
+  ok(A.addPreset(lista, A.makePreset(d, c, "  ", "h4")) === lista, "sin nombre no se guarda");
+  // Sobreviven a la recarga: se escriben, se leen y sirven sobre datos recién creados.
+  const leida = H.parsePresets(H.serializePresets(lista));
+  ok(require("node:util").isDeepStrictEqual(leida, lista), "guardar y leer devuelve lo mismo");
   ok(
-    otraForma.presets.length === 1 && A.applyPreset(otraForma, v, "h1", at) === otraForma,
-    "la habitual se conserva y no se aplica en otra forma",
+    json(A.jornada(A.applyPreset(A.updateCrew(cargarDatos(c), c, g.id, nuevo, at, HOY), c, leida[0], at, HOY), c, g.id, HOY).members) ===
+      json(base.members),
+    "una habitual leída se puede usar tras recargar",
   );
-  ok(A.applyPreset(A.regroup(otraForma, v, c), c, "h1", at, HOY).presets.length === 1, "y sigue al volver");
+  const mala = clone(guardada);
+  mala.groups[g.id] = { ...mala.groups[g.id], members: ["borrado", ayudante], vehicleId: "no-existe" };
+  const usada = A.applyPreset(d, c, mala, at, HOY);
+  ok(!json(A.jornada(usada, c, g.id, HOY)).match(/borrado|no-existe/), "no recupera personas ni vehículos que ya no existen");
+  for (const raro of [
+    null,
+    "",
+    "{",
+    "[]",
+    "null",
+    '{"version":2,"list":[]}',
+    '{"version":1,"list":[null,3,{"id":"a"},{"id":"a","name":"b","unit":"otra"}]}',
+  ])
+    ok(json(H.parsePresets(raro)) === "[]", `dato guardado estropeado: ${raro}`);
+  ok(
+    json(
+      H.parsePresets('{"version":1,"list":[{"id":"a","name":"b","unit":"ruta","groups":{"rt1":{"members":"x","shift":"noche"}}}]}')[0]
+        .groups.rt1,
+    ) === '{"members":[]}',
+    "lo que no se reconoce de una jornada se ignora",
+  );
   // Pasar trabajo
   const n = A.openWork(d, "ruta", g.id).length;
   const m = A.moveWork(d, c, g.id, otra.id, at);
@@ -138,17 +174,18 @@ ok(combinaciones.length === 1920, `combinaciones con personas: ${combinaciones.l
     .map((s) => s.id)
     .sort()
     .join();
+  const antes = reparto(d, c);
   for (const dims of combinaciones) {
     const n = con(dims);
-    const x = A.regroup(d, c, n);
+    const x = A.reconfigure(d, c, n);
     const hecha = x.stops.find((s) => s.id === stop.id);
     const falla = (m) => `[${dims}] ${m}`;
-    ok(A.worksOn(x, n, hecha, autor) && A.worksOn(x, n, hecha, companero), falla("quien la hizo la sigue viendo"));
+    ok(reparto(x, n) === antes, falla("cada operación conserva persona, vehículo, ruta, día y orden"));
     ok(
-      x.stops.length === d.stops.length &&
-        json(x.stops.map((s) => [s.id, s.docs, s.resolutions])) === json(d.stops.map((s) => [s.id, s.docs, s.resolutions])),
-      falla("ni se pierden ni se duplican"),
+      json(x.stops.map(({ org: _, ...s }) => s)) === json(d.stops) && json(x.groups) === json(d.groups) && json(x.sends) === json(d.sends),
+      falla("no se toca nada más: ni documentos, ni historial, ni jornadas"),
     );
+    ok(A.worksOn(x, n, hecha, autor) && A.worksOn(x, n, hecha, companero), falla("quien la hizo la sigue viendo"));
     ok(
       pendientes(x)
         .map((s) => s.id)
@@ -159,30 +196,205 @@ ok(combinaciones.length === 1920, `combinaciones con personas: ${combinaciones.l
     // Cada operación pendiente la ve alguien en su móvil, o la oficina la ve sin asignar.
     const ocultas = pendientes(x).filter((s) => !A.isUnassigned(x, n, s) && !x.workers.some((w) => A.worksOn(x, n, s, w.id)));
     ok(!ocultas.length, falla(`operaciones que nadie ve: ${ocultas.map((s) => s.id)}`));
-    const sin = pendientes(x).filter((s) => A.isUnassigned(x, n, s)).length;
-    ok(sin === pendientes(d).filter((s) => A.isUnassigned(d, c, s)).length, falla(`${sin} sin asignar`));
-    const vuelta = A.regroup(x, n, c);
-    ok(json(deQuien(vuelta, c)) === json(deQuien(d, c)), falla("al volver, las mismas personas"));
+    const vuelta = A.reconfigure(x, n, c);
+    ok(json(vuelta) === json(d), falla("al volver, todo exactamente igual"));
+    // Lo nuevo sigue la organización nueva.
+    const grupo = x.groups[n.assignBy][0];
+    const alta = S.addDeliveries(
+      x,
+      n,
+      [
+        {
+          client: x.establishments[5].name,
+          address: x.establishments[5].address,
+          invoiceRef: "F-NUEVA",
+          date: HOY,
+          groupId: grupo.id,
+          lines: [{ name: "Caja", qty: 1, price: 0 }],
+        },
+      ],
+      at,
+      "Alta",
+    );
+    const nueva = alta.data.stops.find((s) => s.docs.some((k) => k.invoiceRef === "F-NUEVA"));
     ok(
-      json(vuelta.groups.ruta.map((g) => A.storedCrew(c, g))) === json(d.groups.ruta.map((g) => A.storedCrew(c, g))),
-      falla("al volver, las mismas rutas"),
+      nueva && (d.stops.some((s) => s.id === nueva.id) || (!nueva.org && nueva.assigned[n.assignBy] === grupo.id)),
+      falla("lo nuevo usa la organización nueva"),
+    );
+    ok(
+      reparto({ ...alta.data, stops: alta.data.stops.filter((s) => d.stops.some((k) => k.id === s.id)) }, n) === antes,
+      falla("y crear algo no mueve lo anterior"),
     );
   }
 }
-/* Las mismas personas entre formas que comparten conductor y ayudante, con cambios a mitad de camino. */
+/* Quitar los ayudantes y cambiar después el vehículo de una ruta no hace desaparecer al ayudante de lo que ya lo tenía. */
 {
-  const formas = [RUTA, ["vehiculo", "conductor", "ayudante"], ["conductor", "ayudante"]].map((x) => con(x));
+  const c = con(RUTA),
+    n = con(["ruta", "vehiculo", "conductor"]),
+    d = A.reconfigure(cargarDatos(c), c, n);
+  const s = pendientes(d).find((k) => k.org && A.itemJornada(d, n, k).members.length === 2);
+  const [conductor, ayudante] = A.itemJornada(d, n, s).members;
+  const g = d.groups.ruta.find((k) => k.id === s.assigned.ruta);
+  const x = A.updateCrew(d, n, g.id, { ...A.storedCrew(n, g), zones: ["Centro"] }, at);
+  ok(json(A.itemJornada(x, n, s).members) === json([conductor, ayudante]), "el ayudante sigue en lo que ya tenía");
+}
+/* Activar zonas y la asignación automática son cosas distintas, y ninguna mueve lo asignado. */
+for (const partida of [RUTA, ["conductor", "vehiculo"], ["trabajador"], ["equipo"]]) {
+  const c = con(partida),
+    d = cargarDatos(c),
+    z = con([...partida, "zona"]);
+  const x = A.reconfigure(d, c, z);
+  ok(reparto(x, z) === reparto(d, c), `[${partida}] activar zonas no reasigna`);
+  const auto = { ...z, autoAssign: true };
+  const y = A.reconfigure(x, z, auto);
+  ok(json(y) === json(x), `[${partida}] activar la asignación automática no toca lo que hay`);
+  const res = S.autoAssign(y, z.assignBy, at, z);
+  const yaTenia = d.stops.filter((s) => !A.isUnassigned(d, c, s)).map((s) => s.id);
+  ok(
+    yaTenia.every(
+      (id) =>
+        json(
+          como(
+            res.data,
+            z,
+            res.data.stops.find((s) => s.id === id),
+          ),
+        ) ===
+        json(
+          como(
+            d,
+            c,
+            d.stops.find((s) => s.id === id),
+          ),
+        ),
+    ),
+    `[${partida}] asignar pendientes por zona solo afecta a lo que no tenía a nadie`,
+  );
+}
+/* Reorganizar lo existente: solo con una acción aparte, solo lo elegido y tal como se ha enseñado. */
+{
+  const zonaDe = (d, s) => d.establishments.find((e) => e.id === s.establishmentId).zone;
+  for (const [de, a] of [
+    [RUTA, ["vehiculo", "conductor", "ayudante"]],
+    [RUTA, ["zona", "conductor"]],
+    [["conductor", "vehiculo"], RUTA],
+    [["trabajador"], RUTA],
+    [RUTA, [...RUTA, "zona"]],
+    [["equipo"], ["trabajador"]],
+  ])
+    for (const by of ["personas", "zona"]) {
+      const c = con(de),
+        n = con(a),
+        d = cargarDatos(c),
+        x = A.reconfigure(d, c, n),
+        copia = json(x);
+      const items = pendientes(x).filter((s) => !A.isUnassigned(x, n, s));
+      const plan = items
+        .map((s) => ({ id: s.id, groupId: A.suggestGroup(x, n, s, zonaDe(x, s), by) }))
+        .filter((m) =>
+          A.wouldMove(
+            n,
+            x.stops.find((s) => s.id === m.id),
+            m.groupId,
+          ),
+        );
+      const t = `[${de}→${a}, ${by}]`;
+      ok(json(x) === copia, `${t} la vista previa no cambia nada`);
+      ok(A.reorganize(x, n, [], at) === x, `${t} sin elegir nada no cambia nada`);
+      if (by === "zona" && a.includes("zona"))
+        ok(
+          plan.every((m) =>
+            x.groups[n.assignBy]
+              .find((g) => g.id === m.groupId)
+              .zones?.includes(
+                zonaDe(
+                  x,
+                  x.stops.find((s) => s.id === m.id),
+                ),
+              ),
+          ),
+          `${t} propone a quien cubre la zona`,
+        );
+      const mitad = plan.filter((_, i) => i % 2 === 0);
+      const y = A.reorganize(x, n, mitad, at);
+      for (const s of x.stops) {
+        const m = mitad.find((k) => k.id === s.id),
+          despues = y.stops.find((k) => k.id === s.id);
+        if (!m) ok(json(despues) === json(s), `${t} ${s.id} no elegida, no cambia`);
+        else {
+          ok(
+            json(como(y, n, despues)) === json(como(x, n, { ...s, org: undefined, assigned: { [n.assignBy]: m.groupId } })),
+            `${t} ${s.id} queda como se enseñó`,
+          );
+          ok(
+            json(despues.docs) === json(s.docs) && despues.history.length === s.history.length + 1,
+            `${t} ${s.id} conserva documentos y deja constancia`,
+          );
+        }
+      }
+      ok(!mitad.length || y.log.length === x.log.length + 1, `${t} queda en el registro`);
+    }
+  // Lo terminado y lo inexistente no se reorganizan.
+  const c = con(RUTA),
+    n = con(["trabajador"]),
+    s = pendientes(cargarDatos(c)).find((k) => k.assigned.ruta && !Object.keys(k.resolutions).length),
+    d = A.reconfigure(resolver(cargarDatos(c), c, s, "w1"), c, n);
+  ok(
+    A.reorganize(
+      d,
+      n,
+      [
+        { id: s.id, groupId: d.groups.trabajador[0].id },
+        { id: "nada", groupId: "nada" },
+      ],
+      at,
+    ) === d,
+    "lo terminado no se reorganiza",
+  );
+}
+/* El trabajo que sigue con la organización anterior se puede cambiar a mano, uno a uno. */
+{
+  const c = con(RUTA),
+    n = con(["trabajador"]),
+    d = A.reconfigure(cargarDatos(c), c, n),
+    s = pendientes(d).find((k) => k.org);
+  const e = d.establishments.find((k) => k.id === s.establishmentId);
+  const igual = S.updateStop(d, n, s.id, { date: MANANA, groupId: S.keepGroup, phone: "600", address: e.address, notes: "" }, at);
+  const mismo = igual.stops.find((k) => k.id === s.id);
+  ok(
+    json(como(igual, n, mismo)) === json(como(d, n, { ...s, date: MANANA })) && mismo.date === MANANA,
+    "cambiar la fecha o el teléfono no reasigna",
+  );
+  const otro = S.updateStop(
+    d,
+    n,
+    s.id,
+    { date: s.date, groupId: d.groups.trabajador[2].id, phone: "", address: e.address, notes: "" },
+    at,
+  ).stops.find((k) => k.id === s.id);
+  ok(!otro.org && otro.assigned.trabajador === d.groups.trabajador[2].id, "elegir a otra persona sí la reasigna");
+}
+/* Encadenando cambios de configuración y del día, un cambio de configuración nunca mueve a nadie. */
+{
+  const formas = [
+    RUTA,
+    ["ruta", "conductor"],
+    ["vehiculo", "conductor", "ayudante"],
+    ["trabajador"],
+    ["zona", "equipo"],
+    [...RUTA, "zona", "fecha", "turno"],
+  ].map((x) => con(x));
   for (let vez = 0; vez < 150; vez++) {
     let c = uno(formas),
       d = cargarDatos(c);
     for (let paso = 0; paso < 8; paso++) {
       const u = c.assignBy;
-      const antes = deQuien(d, c);
+      const antes = reparto(d, c);
       if (azar(2)) {
         const n = uno(formas);
-        d = A.regroup(d, c, n);
+        d = A.reconfigure(d, c, n);
         c = n;
-        ok(json(deQuien(d, c)) === json(antes), `vez ${vez}.${paso}: ${u}→${c.assignBy} mantiene a las personas`);
+        ok(reparto(d, c) === antes, `vez ${vez}.${paso}: ${u}→${c.assignBy} mantiene personas, vehículo y ruta`);
       } else {
         const g = uno(d.groups[u]);
         const otro = uno(d.workers).id;
@@ -213,7 +425,7 @@ ok(combinaciones.length === 1920, `combinaciones con personas: ${combinaciones.l
   );
   const n = con(["vehiculo", "conductor"]);
   const x = L.applyOperation(
-    A.regroup(d, c, n),
+    A.reconfigure(d, c, n),
     n,
     { type: "claim", id: "o1", label: "", status: "enviando", stopId: stop.id, unit: "ruta", groupId: d.groups.ruta[0].id, by: persona },
     true,
@@ -234,7 +446,7 @@ ok(combinaciones.length === 1920, `combinaciones con personas: ${combinaciones.l
     { client: "Nuevo", invoiceRef: "F-X1", groupId: d.groups.ruta[0].id, by: persona, lines: [{ name: "Caja", qty: 1, price: 0 }] },
     at,
   );
-  const y = L.applyOperation(A.regroup(d, c, n), n, { type: "add", id: "o2", label: "", status: "enviando", ...alta }, true, at);
+  const y = L.applyOperation(A.reconfigure(d, c, n), n, { type: "add", id: "o2", label: "", status: "enviando", ...alta }, true, at);
   ok(
     A.worksOn(
       y,
@@ -263,6 +475,7 @@ ok(
 {
   const base = { ...clone(P.defaultConfig), shared: con(RUTA, P.defaultConfig.shared) };
   const d = PS.createPickupSeed(HOY, base);
+  const visitas = (x, c) => json(x.visits.map((v) => [v.id, v.date, v.status, como(x.deliveries, c.shared, v)]));
   const vistas = (x, c) =>
     x.visits
       .filter((v) => v.status === "prevista" && PL.visitGroup(x, c, v))
@@ -278,15 +491,13 @@ ok(
       autores.every((a) => PL.worksOnVisit(x, c, PL.visitById(x, a.visitId), a.by)),
       `[${dims}] el historial sigue en el móvil de quien lo hizo`,
     );
-    const y = PP.reconfigure(x, c, base);
-    ok(
-      json(y.visits.map((v) => PL.visitMembers(y, base, v))) === json(d.visits.map((v) => PL.visitMembers(d, base, v))),
-      `[${dims}] recogidas: al volver, las mismas personas`,
-    );
+    ok(visitas(x, c) === visitas(d, base), `[${dims}] recogidas: personas, vehículo y ruta intactos`);
+    ok(reparto(x.deliveries, c.shared) === reparto(d.deliveries, base.shared), `[${dims}] y sus entregas también`);
+    ok(json(PP.reconfigure(x, c, base)) === json(d), `[${dims}] recogidas: al volver, todo igual`);
   }
   // Cambio diario y después otra forma de organizarse: entrega y visita siguen juntas, con las mismas personas.
   for (let vez = 0; vez < 60; vez++) {
-    const formas = [RUTA, ["vehiculo", "conductor", "ayudante"], ["conductor", "ayudante"]].map((x) => ({
+    const formas = [RUTA, ["ruta", "conductor"], ["vehiculo", "conductor", "ayudante"], ["trabajador"], [...RUTA, "zona"]].map((x) => ({
       ...base,
       shared: con(x, base.shared),
     }));
@@ -296,28 +507,46 @@ ok(
       const u = c.shared.assignBy;
       if (azar(2)) {
         const n = uno(formas),
-          quien = json(x.visits.map((v) => PL.visitMembers(x, c, v)));
+          quien = visitas(x, c);
         x = PP.reconfigure(x, c, n);
         c = n;
-        ok(
-          json(x.visits.map((v) => PL.visitMembers(x, c, v))) === quien,
-          `recogidas ${vez}.${paso}: ${u}→${c.shared.assignBy} mantiene a las personas`,
-        );
+        ok(visitas(x, c) === quien, `recogidas ${vez}.${paso}: ${u}→${c.shared.assignBy} mantiene personas, vehículo y ruta`);
       } else {
         const g = uno(x.deliveries.groups[u]),
           otro = uno(x.deliveries.workers).id;
-        x = PP.changeCrews(x, c, (y) =>
+        x = PP.changeCrews(x, (y) =>
           A.updateCrew(y, c.shared, g.id, { ...A.storedCrew(c.shared, g), members: [g.members[0], otro === g.members[0] ? "" : otro] }, at),
         );
         const v = uno(x.visits.filter((w) => w.status === "prevista"));
-        if (azar(2)) x = PP.moveVisits(x, c, v.assigned[u], uno(x.deliveries.groups[u]).id, at, undefined, v.id);
+        if (azar(4) === 0) {
+          const plan = PP.assignedVisits(x, c)
+            .map((w) => ({ id: w.id, groupId: uno(x.deliveries.groups[u]).id }))
+            .filter(() => azar(2));
+          const resto = (y) => json(y.visits.filter((w) => !plan.some((m) => m.id === w.id)));
+          const y = PP.reorganizeVisits(x, c, plan, at);
+          ok(resto(y) === resto(x), `recogidas ${vez}.${paso}: reorganizar no toca lo no elegido`);
+          ok(
+            plan.every((m) => {
+              const w = PL.visitById(y, m.id);
+              return !w.org && w.assigned[u] === m.groupId;
+            }),
+            `recogidas ${vez}.${paso}: y deja lo elegido donde se dijo`,
+          );
+          x = y;
+        } else if (azar(2)) x = PP.moveVisits(x, c, v.assigned[u], uno(x.deliveries.groups[u]).id, at, undefined, v.id);
       }
       ok(
         x.visits.every(
           (v) =>
             v.status !== "prevista" ||
             !v.stopId ||
-            x.deliveries.stops.find((s) => s.id === v.stopId).assigned[c.shared.assignBy] === v.assigned[c.shared.assignBy],
+            json(
+              como(
+                x.deliveries,
+                c.shared,
+                x.deliveries.stops.find((s) => s.id === v.stopId),
+              ),
+            ) === json(como(x.deliveries, c.shared, v)),
         ),
         `recogidas ${vez}.${paso}: visita y entrega con la misma jornada`,
       );
@@ -340,13 +569,41 @@ ok(
       "se pasa lo pendiente y no lo hecho",
     );
   }
-  // Al juntar jornadas de una persona en rutas con ayudante, nadie queda en dos sitios a la vez.
-  for (const t of P.templates) {
-    const c = { ...structuredClone(t.config), shared: con(["trabajador"], t.config.shared) };
-    const n = { ...c, shared: con(["ruta", "vehiculo", "conductor", "ayudante"], c.shared) };
-    const x = PP.reconfigure(PS.createPickupSeed(d.today, c), c, n);
-    const enRuta = x.deliveries.groups.ruta.flatMap((g) => A.storedCrew(n.shared, g).members.filter(Boolean));
-    ok(new Set(enRuta).size === enRuta.length, `${t.id}: personas repetidas al reorganizar ${enRuta}`);
+  // Reorganizar visitas lleva también su entrega, y una factura nueva no cambia de manos la visita que ya estaba.
+  {
+    const n = { ...base, shared: con(["trabajador"], base.shared) },
+      x = PP.reconfigure(d, base, n);
+    const v = PP.assignedVisits(x, n).find((w) => w.stopId),
+      destino = x.deliveries.groups.trabajador[3].id;
+    const y = PP.reorganizeVisits(x, n, [{ id: v.id, groupId: destino }], at);
+    const s = y.deliveries.stops.find((w) => w.id === v.stopId);
+    ok(
+      !s.org && s.assigned.trabajador === destino && PL.visitById(y, v.id).assigned.trabajador === destino,
+      "visita y entrega se reorganizan juntas",
+    );
+    const tienda = x.deliveries.establishments.find((e) => e.id === v.shopId);
+    const alta = S.addDeliveries(
+      x.deliveries,
+      n.shared,
+      [
+        {
+          client: tienda.name,
+          address: tienda.address,
+          invoiceRef: "F-MAS",
+          date: v.date,
+          groupId: destino,
+          lines: [{ name: "Caja", qty: 1, price: 0 }],
+        },
+      ],
+      at,
+      "Alta",
+    );
+    const z = PP.withDeliveries(x, n, alta.data, at);
+    ok(
+      json(como(z.deliveries, n.shared, PL.visitById(z, v.id))) === json(como(d.deliveries, base.shared, PL.visitById(d, v.id))),
+      "añadir una factura no cambia de manos la visita",
+    );
+    ok(PP.reorganizeVisits(x, n, [], at) === x, "cancelar no cambia nada");
   }
   // Funcionalidades: lo que existe se conserva; solo empieza vacío lo que nunca se eligió.
   for (const modules of [

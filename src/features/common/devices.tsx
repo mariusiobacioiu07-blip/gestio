@@ -101,8 +101,11 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
         return patch(state, action.device, { online: action.online, snapshot: action.online ? null : (state.devices[action.device].snapshot ?? state.server) });
       case "office":
         return { ...state, server: action.change(state.server), touched: true };
-      case "config":
-        return { ...state, config: action.config, server: state.touched ? (options.reconfigure?.(state.server, state.config, action.config) ?? state.server) : options.load(options.today(state.server), action.config) };
+      case "config": {
+        // También la copia de un móvil sin conexión: si no, dejaría de reconocer su trabajo.
+        const adapt = (device: Device<Data, Op>) => (device.snapshot && options.reconfigure ? { ...device, snapshot: options.reconfigure(device.snapshot, state.config, action.config) } : device);
+        return { ...state, config: action.config, devices: { a: adapt(state.devices.a), b: adapt(state.devices.b) }, server: state.touched ? (options.reconfigure?.(state.server, state.config, action.config) ?? state.server) : options.load(options.today(state.server), action.config) };
+      }
       case "failSend":
         return { ...state, failSend: action.value };
       case "deliver":

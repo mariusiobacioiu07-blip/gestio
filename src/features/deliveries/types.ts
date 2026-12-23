@@ -25,7 +25,8 @@ export type Crew = { members: string[]; vehicleId?: string; teamId?: string; zon
 /** Una jornada: ruta, vehículo, pareja, equipo, zona o persona, con lo que lleve asignado. */
 export type Group = Crew & { id: string; name: string; /** Cambios que solo valen un día. */ byDate?: Record<string, Partial<Crew>>; history?: HistoryEntry[] };
 /** Reparto habitual guardado para reutilizarlo. */
-export type Preset = { id: string; name: string; unit: Unit; groups: Record<string, Crew> };
+/** Reparto guardado por la empresa. `names` permite recuperar jornadas que se añadieron a mano. */
+export type Preset = { id: string; name: string; unit: Unit; groups: Record<string, Crew>; names: Record<string, string> };
 /** Situación en el momento de registrar. No cambia aunque después cambien el equipo o la configuración. */
 export type Stamp = { level: "general" | "establecimiento" | "pedido" | "factura" | "albaran"; group?: string; members: string[]; vehicleId?: string; shift?: Shift; warehouseId?: string; branchId?: string };
 
@@ -132,6 +133,8 @@ export type Stop = {
   establishmentId: string;
   /** A quién está asignada según cada criterio de reparto. */
   assigned: Partial<Record<Unit, string>>;
+  /** Forma de organizarse con la que se asignó, si ya no es la de la empresa. Así conserva persona, vehículo y ruta. */
+  org?: Dim[];
   order: number;
   docs: Doc[];
   resolutions: Record<string, Resolution>;
@@ -175,7 +178,6 @@ export type Data = {
   managers: string[];
   vehicles: Vehicle[];
   groups: Record<Unit, Group[]>;
-  presets: Preset[];
   warehouses: { id: string; name: string }[];
   branches: { id: string; name: string }[];
   stops: Stop[];

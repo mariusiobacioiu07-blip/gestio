@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Plus, Upload } from "lucide-react";
 import { useState } from "react";
 import { SendList } from "@/components/demo/SendList";
@@ -11,7 +12,8 @@ import { actions, triggers } from "@/features/pickups/config";
 import { attemptTitle } from "@/features/pickups/files";
 import { Assignments } from "@/components/assign/Assignments";
 import { dayText, daysBetween, nextAction, nowIso, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
-import { changeCrews, moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
+import { assignedVisits, changeCrews, reorganizeVisits, moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
+import { keepGroup } from "@/features/deliveries/service";
 import { approveBatch, closeIncident, retrySend } from "@/features/pickups/service";
 import { usePickups } from "@/features/pickups/store";
 import type { Order, Visit } from "@/features/pickups/types";
@@ -90,7 +92,7 @@ function OrdersSection({ onOpen }: { onOpen: (id: string) => void }) {
             <button type="button" onClick={() => onOpen(o.id)} className="h-full w-full space-y-1 rounded-xl border border-line bg-white p-3 text-left">
               <span className="flex flex-wrap items-center justify-between gap-2"><b>{o.code}</b><OrderBadge data={server} order={o} /></span>
               <span className="block font-semibold">{productText(o)}</span>
-              <span className="block text-sm text-ink-500">{shopById(server, o.shopId).name} · {o.attempts.length} intento(s)</span>
+              <span className="block text-sm text-ink-500">{shopById(server, o.shopId).name} · {count(o.attempts.length, "intento")}</span>
               <span className="block text-sm">{o.closedAt ? `Cerrada el ${dayText(o.closedAt)}` : nextAction(server, config, o)}</span>
             </button>
           </li>
@@ -142,9 +144,11 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
 export function PickupAssignments() {
   const { server, config, office } = usePickups();
   return (
-    <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => changeCrews(d, config, change))}
+    <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => changeCrews(d, change))}
       work={(id, date) => openVisits(server, config, id, date).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date }))}
-      onMove={(from, to, date, only) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => reassignVisit(d, config, id, to, nowIso(d.today)))} />
+      onMove={(from, to, date, only) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => reassignVisit(d, config, id, to, nowIso(d.today)))}
+      assigned={assignedVisits(server, config).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date, zone: shopById(server, v.shopId).zone, assigned: v.assigned, org: v.org }))}
+      onReorganize={(moves) => office((d) => reorganizeVisits(d, config, moves, nowIso(d.today)))} />
   );
 }
 
@@ -178,7 +182,7 @@ function VisitsSection() {
                 <p>{dayText(v.date)} {(config.modules.entregas || v.stopId) && (v.stopId ? " · con entrega" : " · sin entrega")} · {tasks.length ? `recoger ${tasks.map((o) => o.code).join(", ")}` : "nada por recoger"}</p>
                 {v.status === "prevista" ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select className={`${inputClass} min-w-0 flex-1`} aria-label={`Quién va a ${name}`} value={v.assigned[unit] ?? ""} onChange={(e) => office((d) => reassignVisit(d, config, v.id, e.target.value || undefined, nowIso(d.today)))}><option value="">Sin asignar</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+                    <select className={`${inputClass} min-w-0 flex-1`} aria-label={`Quién va a ${name}`} value={v.org ? keepGroup : (v.assigned[unit] ?? "")} onChange={(e) => e.target.value !== keepGroup && office((d) => reassignVisit(d, config, v.id, e.target.value || undefined, nowIso(d.today)))}>{v.org && <option value={keepGroup}>{visitGroup(server, config, v)?.name} (como estaba)</option>}<option value="">Sin asignar</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
                     <button type="button" className={buttonClass("outline", "sm")} onClick={() => office((d) => cancelVisit(d, config, v.id, nowIso(d.today)))}>Cancelar<span className="sr-only"> la visita a {name}</span></button>
                   </div>
                 ) : <p className="text-ink-500">{visitGroup(server, config, v)?.name ?? "Sin asignar"}</p>}

@@ -2,9 +2,10 @@
  * Acciones de la oficina y el almacén, y origen de los datos. Para pasar a servicios reales
  * se sustituye este archivo (y la sincronización de store.tsx) por llamadas a la API.
  */
+import { count } from "../common/text";
 import type { DeliveryConfig, IntroMethod } from "./config";
 import { isDisputed } from "./discrepancies";
-import { place } from "./assign";
+import { itemJornada, place } from "./assign";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { createSeed, emptyEvidence } from "./seed";
 import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
@@ -64,7 +65,7 @@ export function addDeliveries(source: Data, config: DeliveryConfig, drafts: Draf
     const groupId = draft.groupId ?? existing?.assigned[unit] ?? (config.autoAssign ? ruleGroup(data, unit, shop.zone).id : undefined);
     const text = `${origin}: ${doc.invoiceRef}${groupId && !draft.groupId && !existing ? ` · asignada por regla de zona a ${groupById(data, unit, groupId)!.name}` : ""}`;
     if (existing) {
-      existing.assigned[unit] ??= groupId;
+      if (!existing.org) existing.assigned[unit] ??= groupId;
       existing.docs.push(doc);
       existing.history.push({ at, text });
     } else {
@@ -72,7 +73,7 @@ export function addDeliveries(source: Data, config: DeliveryConfig, drafts: Draf
     }
     created += 1;
   }
-  if (created) data.log.unshift({ id: uid("log"), at, text: `${origin}: ${created} factura(s) incorporada(s).` });
+  if (created) data.log.unshift({ id: uid("log"), at, text: `${origin}: ${count(created, "factura incorporada", "facturas incorporadas")}.` });
   return { data, created, duplicated };
 }
 
@@ -119,6 +120,8 @@ export function sampleImport(data: Data, method: IntroMethod): { file: string; r
   }
 }
 
+/** Deja la asignación como está, aunque sea de una organización anterior. */
+export const keepGroup = "como-esta";
 export function updateStop(source: Data, config: DeliveryConfig, stopId: string, changes: { date: string; groupId?: string; phone: string; address: string; notes: string }, at: string): Data {
   const data: Data = structuredClone(source);
   const unit = config.assignBy;
@@ -126,11 +129,13 @@ export function updateStop(source: Data, config: DeliveryConfig, stopId: string,
   const shop = shopOf(data, stop);
   const name = (id?: string) => groupById(data, unit, id)?.name ?? "sin asignar";
   const previous = stop.assigned[unit];
-  if (previous !== changes.groupId) stop.history.push({ at, text: `Reasignada: ${name(previous)} → ${name(changes.groupId)}` });
+  const moved = changes.groupId !== keepGroup && (Boolean(stop.org) || previous !== changes.groupId);
+  const before = itemJornada(data, config, stop)?.name ?? "sin asignar";
+  if (moved) stop.history.push({ at, text: `Reasignada: ${before} → ${name(changes.groupId)}` });
   if (stop.date !== changes.date) stop.history.push({ at, text: `Fecha cambiada a ${changes.date}` });
   if (shop.phone !== changes.phone || shop.address !== changes.address || shop.notes !== changes.notes) stop.history.push({ at, text: "Datos del cliente modificados" });
   stop.date = changes.date;
-  if (previous !== changes.groupId) place(stop, unit, changes.groupId);
+  if (moved) place(stop, unit, changes.groupId);
   Object.assign(shop, { phone: changes.phone, address: changes.address, notes: changes.notes });
   return data;
 }
@@ -139,7 +144,7 @@ export function updateStop(source: Data, config: DeliveryConfig, stopId: string,
 export function autoAssign(source: Data, unit: Unit, at: string) {
   const data: Data = structuredClone(source);
   let assigned = 0;
-  for (const stop of data.stops.filter((s) => !groupById(data, unit, s.assigned[unit]))) {
+  for (const stop of data.stops.filter((s) => !s.org && !groupById(data, unit, s.assigned[unit]))) {
     const group = ruleGroup(data, unit, shopOf(data, stop).zone);
     const visit = openVisit(data, unit, stop.establishmentId, stop.date, group.id, stop.id);
     if (visit?.assigned[unit]) {

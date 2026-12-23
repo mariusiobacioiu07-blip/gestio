@@ -27,7 +27,7 @@ const sizes = repartir([
     const btn = (name, exact = false) => p.getByRole("button", { name, exact }).filter({ visible: true });
     const check = async (name) => {
       const r = await medirPantalla(p);
-      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
+      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length || r.textos.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
       const bajos = await p.evaluate(() =>
         [...(document.querySelector("dialog[open]") || document.querySelector("main")).querySelectorAll("button, summary, select")]
           .filter((e) => e.checkVisibility() && !e.closest(".sr-only") && e.getBoundingClientRect().height < 40)
@@ -127,6 +127,25 @@ const sizes = repartir([
       await check("activadas");
       await btn(/^Plantillas y guardadas/).click();
       await check("guardadas");
+      // Cambiar la organización deja lo asignado como estaba: aviso, panel y vista previa.
+      await btn("Descartar").click();
+      await btn("Apartados", true).click();
+      await p
+        .getByRole("navigation", { name: "Apartados de la configuración" })
+        .getByRole("button", { name: "Organización y asignación" })
+        .click();
+      const ruta = p.locator('[data-opcion="asignacion.ruta"] input').filter({ visible: true });
+      await ruta.setChecked(!(await ruta.isChecked()));
+      await btn("Revisar cambios").click();
+      await check("cambios-organizacion");
+      await ventana.getByRole("button", { name: /^Aplicar/ }).click();
+      await check("siguen-igual");
+      await btn("Verlas en Asignaciones").click();
+      await p.getByLabel("Nombre de la asignación habitual").fill("Sábados");
+      await btn("Guardar", true).click();
+      await check("asignaciones-anteriores");
+      await btn("Reorganizar lo ya asignado").click();
+      await check("reorganizar");
     } catch (e) {
       ok(false, `${w}x${h} ${String(e.message).slice(0, 300)}`);
     }

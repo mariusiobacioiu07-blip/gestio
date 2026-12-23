@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { FileText, ScanLine, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Badge, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
@@ -90,7 +91,7 @@ function SecondCheck({ orders, person }: { orders: Order[]; person: string }) {
           const own = o.units.filter((u) => u.state === "recibido").every((u) => u.receivedBy === person);
           return (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
-              <span className="min-w-0"><b>{o.code}</b> · {quantities(o).received} recibida(s){own && <span className="block text-sm text-ink-500">La recibió {person}: cambia de persona para verificar.</span>}</span>
+              <span className="min-w-0"><b>{o.code}</b> · {count(quantities(o).received, "recibida")}{own && <span className="block text-sm text-ink-500">La recibió {person}: cambia de persona para verificar.</span>}</span>
               <button type="button" disabled={own} className={buttonClass("primary", "sm", "disabled:opacity-50")} onClick={() => office((d) => verify(d, o.id, person, nowIso(d.today)))}>Verificar<span className="sr-only"> {o.code}</span></button>
             </li>
           );

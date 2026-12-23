@@ -1,4 +1,5 @@
 /** Almacén: lo que llega físicamente, su comprobación y las diferencias. */
+import { count } from "../common/text";
 import type { PickupConfig } from "./config";
 import { afterMove, runRules } from "./attempts";
 import { amount, closingBlocks, dayText, edit, orderById, quantities, shopById, uid } from "./logic";
@@ -87,7 +88,7 @@ export const verify = (source: PickupData, orderId: string, by: string, at: stri
     const units = order.units.filter((u) => u.state === "recibido" && u.receivedBy !== by);
     if (!units.length) return false;
     for (const unit of units) Object.assign(unit, { state: "verificado", verifiedBy: by });
-    order.history.push({ at, text: `${by} verifica ${units.length} unidad(es)` });
+    order.history.push({ at, text: `${by} verifica ${count(units.length, "unidad", "unidades")}` });
   });
 
 /** El almacén da por descargado el vehículo: lo que no ha aparecido queda como faltante, no como cerrado. */
@@ -148,7 +149,7 @@ export const confirmReturned = (source: PickupData, orderId: string, by: string,
     if (!units.length) return false;
     for (const u of units) u.state = "anulado";
     for (const c of order.cancellations.filter((x) => x.status === "pendiente")) Object.assign(c, { status: "validada", decidedBy: by, decidedAt: at, decision: "Mercancía devuelta a la tienda", units: units.length });
-    order.history.push({ at, text: `${by} confirma la devolución de ${units.length} unidad(es) a la tienda` });
+    order.history.push({ at, text: `${by} confirma la devolución de ${count(units.length, "unidad", "unidades")} a la tienda` });
     if (order.units.every((u) => u.state === "anulado")) close(order, by, at);
   });
 

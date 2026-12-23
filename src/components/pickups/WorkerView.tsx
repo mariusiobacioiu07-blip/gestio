@@ -1,5 +1,6 @@
 "use client";
 
+import { count, word } from "@/features/common/text";
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, FileText, PackagePlus } from "lucide-react";
 import { useState } from "react";
 import { ConfirmFlow } from "@/components/deliveries/ConfirmFlow";
@@ -8,7 +9,7 @@ import { Badge, Field, inputClass, NumberStepper, Panel, ProgressBar, Segmented 
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
 import { CrewInfo, History, NewFromPhone } from "@/components/deliveries/WorkerView";
-import { dayOptions, jornadas, memberJornadas, uses } from "@/features/deliveries/assign";
+import { dayOptions, jornadas, memberJornadas, phoneCrews, uses } from "@/features/deliveries/assign";
 import { addDays } from "@/features/deliveries/seed";
 import { DeviceProvider } from "@/features/deliveries/store";
 import { attemptTitle } from "@/features/pickups/files";
@@ -71,6 +72,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
   const visits = own
     .filter((v) => v.date === date || (!config.shared.planByDate && v.date > date))
     .sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.order - b.order);
+  const shownCrews = phoneCrews(data.deliveries, config.shared, crews, visits);
   const history = own.filter((v) => v.status === "terminada" || data.orders.some((o) => o.attempts.some((a) => a.visitId === v.id)) || data.deliveries.stops.some((s) => s.id === v.stopId && Object.keys(s.resolutions).length > 0)).sort((a, b) => b.date.localeCompare(a.date));
   const work = (v: Visit) => {
     const stop = data.deliveries.stops.find((s) => s.id === v.stopId);
@@ -96,8 +98,8 @@ function Phone({ title, member, combined }: { title: string; member: string; com
           {ended && <p className="mt-2 text-sm font-semibold">Visita terminada a las {visit.leftAt?.slice(11, 16)}.</p>}
         </Panel>
         {stop && (
-          <Panel title="Entrega" action={<Badge tone={openDocs ? "blue" : "green"}>{openDocs ? `${openDocs} factura(s) pendiente(s)` : "Registrada"}</Badge>}>
-            <p className="text-sm">{docs} factura(s): {stop.docs.map((d) => d.invoiceRef).join(", ")}</p>
+          <Panel title="Entrega" action={<Badge tone={openDocs ? "blue" : "green"}>{openDocs ? count(openDocs, "factura pendiente", "facturas pendientes") : "Registrada"}</Badge>}>
+            <p className="text-sm">{count(docs, "factura")}: {stop.docs.map((d) => d.invoiceRef).join(", ")}</p>
             {openDocs > 0 && !ended && <button type="button" data-tour="confirmar" className={buttonClass("primary", "md", "mt-3 w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Confirmar entrega</button>}
           </Panel>
         )}
@@ -110,7 +112,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         <RequestList list={requests.filter((r) => r.visitId === visit.id)} member={member} />
         {!ended && visit.date === data.today && (
           <>
-            {left > 0 && <p className="px-1 text-sm text-ink-700">Si terminas ahora, {left} recogida(s) sin intentar volverá(n) a la oficina. No contará(n) como intento.</p>}
+            {left > 0 && <p className="px-1 text-sm text-ink-700">Si terminas ahora, {count(left, "recogida")} sin intentar {word(left, "volverá", "volverán")} a la oficina. No {word(left, "contará", "contarán")} como intento.</p>}
             <button type="button" data-tour="terminar" className={buttonClass("soft", "md", "w-full")} onClick={() => { enqueue({ type: "leave", visitId: visit.id, by: member, label: `Visita terminada · ${shop.name}` }); go({ name: "day" }); setToast("Visita terminada"); }}>Terminar visita</button>
           </>
         )}
@@ -162,14 +164,14 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         {config.shared.planByDate && <Segmented label="Día" value={day} onChange={setDay} options={dayOptions(data.today, addDays(data.today, 1), own.filter((v) => v.status === "prevista").map((v) => v.date))} />}
         <Panel>
           <p className="font-bold">{personName(data, member)}</p>
-          {crews.map((crew) => <CrewInfo key={crew.id} data={data.deliveries} group={crew} member={member} unit={unit} driver={uses(config.shared, "conductor")} />)}
-          {!crews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
+          {shownCrews.map((c, i) => <CrewInfo key={i} data={data.deliveries} member={member} {...c} />)}
+          {!shownCrews.length && <p className="text-sm">Ese día no estás en ninguna jornada.</p>}
           <dl className="mt-3 flex gap-2 text-center *:flex-1">
             {[["Visitas", visits.length], ...(config.modules.entregas || visits.some((v) => work(v).stop) ? [["Entregas", visits.filter((v) => work(v).stop).length] as const] : []), ["Recogidas", visits.reduce((n, v) => n + work(v).orders.length, 0)]].map(([k, v]) => (
               <div key={k} className="flex flex-col-reverse rounded-xl bg-mist p-2"><dt className="text-xs">{k}</dt><dd className="text-xl font-extrabold">{v}</dd></div>
             ))}
           </dl>
-          <p className="mt-3 mb-1 text-sm font-semibold">{visits.length - done} pendientes · {done} hechas</p>
+          <p className="mt-3 mb-1 text-sm font-semibold">{count(visits.length - done, "pendiente")} · {count(done, "hecha")}</p>
           <ProgressBar label="Progreso de la jornada" value={done} max={visits.length} />
           <div className="mt-3"><DeviceBar {...device} /></div>
         </Panel>
@@ -184,7 +186,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight font-bold">{shop.name}</span>
-                    <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && "1 entrega", orders.length && `${orders.length} recogida(s)`].filter(Boolean).join(" · ") || "Solo visita"}</span>
+                    <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && "1 entrega", orders.length && `${count(orders.length, "recogida")}`].filter(Boolean).join(" · ") || "Solo visita"}</span>
                     <Badge tone={isDone(v) ? "green" : "blue"}>{isDone(v) ? "Hecha" : openOrders ? `${openOrders} por recoger` : "Pendiente"}</Badge>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-brand-600" aria-hidden="true" />
@@ -212,7 +214,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         )}
         {canCreate && <button type="button" data-tour="nueva-movil" onClick={() => go({ name: "new" })} className={buttonClass(quickOnly ? "primary" : "outline", "lg", "w-full")}><PackagePlus className="size-5" aria-hidden="true" /> Nueva entrega</button>}
         <RequestList list={requests} member={member} />
-        <History items={history.map((v) => { const { docs, openDocs, orders } = work(v); const made = orders.filter((o) => allRecords(o).some((a) => a.visitId === v.id)).length; return { id: v.id, date: v.date, title: shopById(data, v.shopId).name, detail: [docs > openDocs && `${docs - openDocs} entrega(s)`, made && `${made} recogida(s) registrada(s)`].filter(Boolean).join(" · ") || "Visita terminada" }; })} onOpen={(id) => go({ name: "visit", id })} />
+        <History items={history.map((v) => { const { docs, openDocs, orders } = work(v); const made = orders.filter((o) => allRecords(o).some((a) => a.visitId === v.id)).length; return { id: v.id, date: v.date, title: shopById(data, v.shopId).name, detail: [docs > openDocs && `${count(docs - openDocs, "entrega")}`, made && count(made, "recogida registrada", "recogidas registradas")].filter(Boolean).join(" · ") || "Visita terminada" }; })} onOpen={(id) => go({ name: "visit", id })} />
       </>
     );
   }

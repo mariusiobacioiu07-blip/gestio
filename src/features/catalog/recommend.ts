@@ -27,12 +27,13 @@ export const accessQuestions: AccessQuestion[] = [
   { id: "ahora", text: "¿Con qué trabajáis ahora?", why: "Sirve para elegir la forma más sencilla de empezar.", multiple: true, options: [o("papel", "Papel"), o("whatsapp", "WhatsApp"), o("excel", "Excel"), o("programa", "Un programa de gestión")] },
   { id: "documentos", text: "¿Cómo os llegan los encargos?", why: "Decide por dónde entrará el trabajo en Gestio.", multiple: true, options: [o("telefono", "Por teléfono o en persona"), o("pdf", "En PDF"), o("excel", "En una hoja de cálculo"), o("correo", "Por correo"), o("fotos", "En papel o en fotos"), o("programa", "Desde nuestro programa")] },
   { id: "fotosolo", text: "¿Te basta con recibir las fotos de los documentos ordenadas?", why: "Es la forma más simple: sin rutas ni encargos previos.", when: (a) => picks(a, "ahora", "papel", "whatsapp") && has(a, "gestionar", "entregas"), options: [o("si", "Sí, solo quiero eso"), o("no", "No, también quiero organizar el trabajo")] },
-  { id: "controlar", text: "¿Qué necesitas poder demostrar o controlar?", why: "Cada respuesta añade una comprobación. Marca solo lo imprescindible.", multiple: true, options: [o("cantidades", "Cuántas unidades se entregan"), o("series", "Qué unidad exacta, por su serie"), o("estado", "Si hay daños"), o("firma", "Quién lo recibió, con firma"), o("fotos", "Fotos de la mercancía"), o("sello", "El documento firmado o sellado"), o("lugar", "Que se acudió al sitio")] },
+  { id: "controlar", text: "¿Qué necesitas poder demostrar o controlar?", why: "Cada respuesta añade una comprobación al trabajador. Marca solo lo imprescindible.", multiple: true, options: [o("cantidades", "Cuántas unidades se entregan"), o("series", "Qué unidad exacta, leyendo su número de serie"), o("estado", "Si hay daños"), o("firma", "Quién lo recibió, con firma"), o("fotos", "Fotos de la mercancía"), o("sello", "El documento firmado o sellado"), o("lugar", "Que se acudió al sitio")] },
   { id: "numeros", text: "¿Quieres evitar que el equipo escriba números?", why: "Se usarán imágenes, botones y escaneos.", options: yes },
   { id: "embalaje", text: "¿Hay productos que solo aceptas con su embalaje original?", why: "El trabajador lo verá antes de cargar.", when: wantsPickups, options: yes },
   { id: "imprevistas", text: "En la tienda aparece algo más para llevarse. ¿Qué debe hacer el trabajador?", why: "Así nadie tiene que improvisar.", when: wantsPickups, options: [o("nunca", "No llevárselo"), o("pedir", "Pedir permiso"), o("libre", "Decidir por sí mismo")] },
   { id: "almacen", text: "¿Hay dos personas o más para comprobar lo que llega?", why: "La doble comprobación necesita a dos personas.", when: wantsPickups, options: yes },
-  { id: "automatizar", text: "¿Qué te gustaría que Gestio hiciera solo?", why: "Puedes no marcar nada y añadirlo más adelante.", multiple: true, optional: true, options: [o("archivar", "Ordenar los documentos"), o("avisar", "Avisar cuando haya un problema"), o("cliente", "Enviar el justificante al cliente"), o("repartir", "Repartir el trabajo por zonas")] },
+  { id: "seriealmacen", text: "¿Debe el almacén leer el número de serie de lo que llega?", why: "Es aparte de lo que haga el repartidor: decir que sí no le pide nada a él.", when: wantsPickups, options: yes },
+  { id: "automatizar", text: "¿Qué te gustaría que Gestio hiciera solo?", why: "Puedes no marcar nada y añadirlo más adelante.", multiple: true, optional: true, options: [o("archivar", "Ordenar los documentos"), o("avisar", "Avisar cuando haya un problema"), o("cliente", "Enviar el justificante al cliente"), o("repartir", "Asignar lo nuevo según la zona del cliente")] },
   { id: "recibir", text: "¿Dónde quieres recibir la información?", why: "El panel la conserva siempre. Aquí añades otros sitios.", multiple: true, options: [o("panel", "Me basta con el panel"), o("correo", "Por correo"), o("whatsapp", "Por WhatsApp"), o("drive", "En Google Drive"), o("microsoft", "En OneDrive"), o("programa", "En nuestro programa de gestión")] },
   { id: "revision", text: "¿Alguien revisa los documentos antes de enviarlos?", why: "Si es así, esperarán su aprobación.", options: yes },
 ];
@@ -58,112 +59,140 @@ export function knownAnswers(raw: unknown): Answers {
   }));
 }
 
-type Wish = { value: Value; why: string; scopes?: Record<string, Value> };
-const yesDo = (why: string): Wish => ({ value: true, why });
+/** `by`: preguntas contestadas en las que se apoya. Vacío si es una sugerencia general; `ask` es la que permitiría afinarla. */
+export type Wish = { value: Value; why: string; by: string[]; ask?: string; scopes?: Record<string, Value> };
 const profileFor: Record<string, [string, string]> = {
+  reparto: ["reparto", "En reparto se recogen productos sueltos y conviene una foto antes de cargar."],
+  electro: ["electro", "En un aparato suele bastar con mirar el modelo y su estado, y hacer una foto."],
   paqueteria: ["paqueteria", "En paquetería, lo que identifica una devolución es su código."], muebles: ["muebles", "Un mueble tiene que estar preparado antes de poder retirarlo."],
   alimentacion: ["pales", "Los envases y palés se recogen por cantidad."], reparacion: ["reparacion", "En reparación importan los accesorios y el estado."], lavanderia: ["lavanderia", "La ropa se cuenta por sacos y se pesa en destino."],
 };
 
-/** Lo que conviene activar y por qué. */
+/**
+ * Lo que conviene activar y por qué. Un motivo que habla de la empresa («has dicho», «trabajas», «tienes»)
+ * solo puede salir de una respuesta. Lo demás se presenta como sugerencia general.
+ */
 export function wishes(raw: Answers): Record<string, Wish> {
   const a = relevant(raw);
   const w: Record<string, Wish> = {};
   const is = (q: string, ...ids: string[]) => picks(a, q, ...ids);
+  const said = (by: string | string[], why: string, value: Value = true): Wish => ({ value, why, by: [by].flat() });
+  const general = (why: string, ask?: string, value: Value = true): Wish => ({ value, why, by: [], ask });
   const deliveries = is("gestionar", "entregas") || !is("gestionar", "recogidas");
-  if (deliveries) w["funcion.entregas"] = yesDo("Has dicho que necesitas gestionar entregas.");
-  if (wantsPickups(a)) w["funcion.recogidas"] = yesDo("Has dicho que necesitas gestionar recogidas o devoluciones.");
+  if (is("gestionar", "entregas")) w["funcion.entregas"] = said("gestionar", "Has dicho que necesitas gestionar entregas.");
+  else if (deliveries) w["funcion.entregas"] = general("Es el punto de partida habitual.", "gestionar");
+  if (wantsPickups(a)) w["funcion.recogidas"] = said("gestionar", "Has dicho que necesitas gestionar recogidas o devoluciones.");
   const quick = deliveries && is("fotosolo", "si");
 
   /* Entrada */
-  if (quick) w["entrada.rapido"] = yesDo("Quieres recibir las fotos ordenadas, sin preparar encargos.");
-  w["entrada.manual"] = yesDo(is("documentos", "telefono") ? "Recibes encargos por teléfono o en persona." : "Siempre conviene poder añadir una operación a mano.");
-  if (is("documentos", "pdf")) w["entrada.pdf"] = yesDo("Recibes los encargos en PDF.");
-  if (is("documentos", "excel") || is("ahora", "excel")) w["entrada.excel"] = yesDo("Ya trabajas con hojas de cálculo: no hace falta cambiarlas.");
-  if (is("documentos", "correo")) w["entrada.correo"] = yesDo("Los encargos te llegan por correo.");
-  if (is("documentos", "fotos") || is("ahora", "papel") || quick) w["entrada.foto"] = yesDo("Trabajas con documentos en papel o en fotos.");
-  if (is("documentos", "programa")) w["entrada.csv"] = yesDo("Muchos programas exportan archivos CSV: sirve para empezar sin una conexión especial.");
-  if (is("documentos", "pdf", "excel") && is("trabajadores", "3", "4")) w["entrada.masiva"] = yesDo("Con tantas personas, los archivos llegarán de varios en varios.");
-  if (deliveries && (quick || is("organiza", "nada"))) w["entrada.movil"] = yesDo("El equipo podrá registrar lo que surja en la calle.");
-  if (is("sector", "lavanderia")) w["entrada.periodicos"] = yesDo("En lavandería los servicios suelen repetirse.");
+  if (quick) w["entrada.rapido"] = said("fotosolo", "Quieres recibir las fotos ordenadas, sin preparar encargos.");
+  w["entrada.manual"] = is("documentos", "telefono") ? said("documentos", "Recibes encargos por teléfono o en persona.") : general("Siempre conviene poder añadir una operación a mano.", "documentos");
+  if (is("documentos", "pdf")) w["entrada.pdf"] = said("documentos", "Recibes los encargos en PDF.");
+  if (is("documentos", "excel")) w["entrada.excel"] = said("documentos", "Recibes los encargos en una hoja de cálculo.");
+  else if (is("ahora", "excel")) w["entrada.excel"] = said("ahora", "Ya trabajas con hojas de cálculo: no hace falta cambiarlas.");
+  if (is("documentos", "correo")) w["entrada.correo"] = said("documentos", "Los encargos te llegan por correo.");
+  if (is("documentos", "fotos")) w["entrada.foto"] = said("documentos", "Recibes encargos en papel o en fotos.");
+  else if (quick) w["entrada.foto"] = said("fotosolo", "Te basta con las fotos de los documentos.");
+  else if (is("ahora", "papel")) w["entrada.foto"] = said("ahora", "Ya trabajas con papel: basta con fotografiarlo.");
+  if (is("documentos", "programa")) w["entrada.csv"] = said("documentos", "Muchos programas exportan archivos CSV: sirve para empezar sin una conexión especial.");
+  if (is("documentos", "pdf", "excel") && is("trabajadores", "3", "4")) w["entrada.masiva"] = said(["documentos", "trabajadores"], "Con más de cinco personas y encargos en archivos, conviene subir varios a la vez.");
+  if (deliveries && (quick || is("organiza", "nada"))) w["entrada.movil"] = said(quick ? "fotosolo" : "organiza", quick ? "El equipo registra cada documento desde la calle." : "Cada uno se organiza: podrá registrar lo que surja en la calle.");
+  if (is("sector", "lavanderia")) w["entrada.periodicos"] = said("sector", "En lavandería los servicios suelen repetirse.");
 
   /* Asignación */
   const paired = is("dotacion", "2", "v");
   const drivers = paired || is("organiza", "vehiculo");
-  if (drivers) w["asignacion.conductor"] = yesDo(paired ? "Van dos personas en el vehículo: conviene saber quién conduce." : "Te organizas por vehículo y conductor.");
-  if (paired) w["asignacion.ayudante"] = yesDo(is("dotacion", "v") ? "Algunos días van dos personas en el vehículo." : "Van dos personas en cada vehículo y comparten la jornada.");
-  if (is("organiza", "rutas")) w["asignacion.ruta"] = yesDo("Ya trabajas por rutas.");
-  if (is("organiza", "zonas") || is("automatizar", "repartir")) w["asignacion.zona"] = yesDo(is("organiza", "zonas") ? "Te organizas por zonas." : "Para repartir por zonas hace falta indicar qué cubre cada jornada.");
-  if (is("vehiculos", "2", "3") || is("organiza", "vehiculo")) w["asignacion.vehiculo"] = yesDo(is("vehiculos", "2", "3") ? "Con varios vehículos conviene saber qué lleva cada uno." : "Te organizas por vehículo.");
-  if (is("equipos", "si")) w["asignacion.equipo"] = yesDo("Trabajas con equipos fijos.");
-  if (!drivers && !w["asignacion.equipo"]) w["asignacion.trabajador"] = yesDo("Cada persona tendrá su propia lista de trabajo.");
-  if (is("organiza", "vispera")) w["asignacion.fecha"] = yesDo("Preparas el trabajo el día anterior.");
-  if (is("organiza", "turnos")) w["asignacion.turno"] = yesDo("Trabajas por turnos.");
-  if (is("sitios", "almacenes", "ambos")) w["asignacion.almacen"] = yesDo("Tienes varios almacenes.");
-  if (is("sitios", "delegaciones", "ambos")) w["asignacion.delegacion"] = yesDo("Tienes varias delegaciones.");
-  if (is("automatizar", "repartir")) w["asignacion.automatica"] = yesDo("Quieres que el trabajo se reparta por zonas.");
-  if (is("organiza", "nada")) w["asignacion.libres"] = yesDo("Cada uno se organiza: podrán coger lo que nadie tenga asignado.");
-  if (!is("organiza", "rutas")) w["asignacion.orden"] = yesDo("Sin rutas fijas, quien está en la calle conoce mejor el orden.");
+  if (drivers) w["asignacion.conductor"] = paired ? said("dotacion", is("dotacion", "v") ? "Algunos días van dos personas: conviene saber quién conduce." : "Van dos personas en el vehículo: conviene saber quién conduce.") : said("organiza", "Te organizas por vehículo y conductor.");
+  if (paired) w["asignacion.ayudante"] = said("dotacion", is("dotacion", "v") ? "Algunos días van dos personas en el vehículo." : "Van dos personas en cada vehículo y comparten la jornada.");
+  if (is("organiza", "rutas")) w["asignacion.ruta"] = said("organiza", "Ya trabajas por rutas.");
+  if (is("organiza", "zonas")) w["asignacion.zona"] = said("organiza", "Te organizas por zonas.");
+  else if (is("automatizar", "repartir")) w["asignacion.zona"] = said("automatizar", "Para asignar según la zona hace falta indicar cuáles cubre cada jornada.");
+  if (is("organiza", "vehiculo")) w["asignacion.vehiculo"] = said("organiza", "Te organizas por vehículo.");
+  else if (is("vehiculos", "2", "3")) w["asignacion.vehiculo"] = said("vehiculos", "Con varios vehículos conviene saber qué lleva cada uno.");
+  if (is("equipos", "si")) w["asignacion.equipo"] = said("equipos", "Trabajas con equipos fijos.");
+  if (!drivers && !w["asignacion.equipo"]) w["asignacion.trabajador"] = is("trabajadores", "1") ? said("trabajadores", "Una sola persona lleva todo el trabajo.") : is("dotacion", "1") ? said("dotacion", "Va una persona en cada vehículo: cada una tendrá su lista.") : general("Es la forma más sencilla de empezar: cada persona ve su propia lista.", "organiza");
+  if (is("organiza", "vispera")) w["asignacion.fecha"] = said("organiza", "Preparas el trabajo el día anterior.");
+  if (is("organiza", "turnos")) w["asignacion.turno"] = said("organiza", "Trabajas por turnos.");
+  if (is("sitios", "almacenes", "ambos")) w["asignacion.almacen"] = said("sitios", "Tienes varios almacenes.");
+  if (is("sitios", "delegaciones", "ambos")) w["asignacion.delegacion"] = said("sitios", "Tienes varias delegaciones.");
+  if (is("automatizar", "repartir")) w["asignacion.automatica"] = said("automatizar", "Quieres que lo nuevo se asigne según la zona. Lo que ya tenga quien lo haga no se mueve.");
+  if (is("organiza", "nada")) w["asignacion.libres"] = said("organiza", "Cada uno se organiza: podrán coger lo que nadie tenga asignado.");
+  if (!is("organiza", "rutas")) w["asignacion.orden"] = a.organiza ? said("organiza", "No has marcado rutas: quien está en la calle conoce mejor el orden.") : general("Permite adaptarse al tráfico y a los horarios de cada tienda.", "organiza");
 
   /* Control y pruebas */
   const products = is("controlar", "cantidades", "series", "estado");
-  const level = quick || (is("sector", "paqueteria") && !products) ? "general" : is("controlar", "series") ? "factura" : "establecimiento";
-  w[`control.${level}`] = yesDo(level === "general" ? "Es la forma más rápida, y no necesitas revisar cada producto." : level === "factura" ? "Con productos con serie conviene saber qué factura tiene un problema." : "Se confirma una vez por tienda, pero viendo todos sus documentos.");
+  const parcels = is("sector", "paqueteria") && !products;
+  const appliances = is("sector", "electro") && !quick;
+  const level = quick || parcels ? "general" : is("controlar", "series") ? "factura" : "establecimiento";
+  w[`control.${level}`] = quick ? said("fotosolo", "Te basta con las fotos: una sola confirmación por entrega.")
+    : parcels ? said("sector", "En paquetería suele bastar una confirmación por parada: es lo más rápido.")
+    : level === "factura" ? said("controlar", "Si identificas cada unidad, conviene saber qué factura tiene un problema.")
+    : general("Se confirma una vez por tienda, pero viendo todos sus documentos.", "controlar");
   if (level !== "general") {
-    if (is("controlar", "cantidades")) w["control.cantidades"] = yesDo("Necesitas controlar cuántas unidades se entregan.");
-    if (is("controlar", "series")) w["control.serie"] = yesDo("Necesitas demostrar qué unidad exacta se entregó.");
-    if (is("controlar", "estado")) w["control.estado"] = yesDo("Quieres registrar los daños.");
-    if (is("numeros", "si")) w["control.visual"] = yesDo("Tu equipo comprobará los productos mirándolos, sin escribir.");
-    else if (products) w["control.producto"] = yesDo("Para controlar los productos hay que revisarlos uno a uno.");
+    if (is("controlar", "cantidades")) w["control.cantidades"] = said("controlar", "Necesitas controlar cuántas unidades se entregan.");
+    if (is("controlar", "series")) w["control.serie"] = said("controlar", "Has pedido demostrar qué unidad exacta se entregó.");
+    if (is("controlar", "estado")) w["control.estado"] = said("controlar", "Quieres registrar los daños.");
+    if (is("numeros", "si")) w["control.visual"] = said("numeros", "Tu equipo comprobará los productos mirándolos, sin escribir.");
+    else if (appliances) w["control.visual"] = said("sector", "En electrodomésticos suele bastar con mirar que el producto es el correcto. No obliga a leer la serie.");
+    if (products && !is("numeros", "si")) w["control.producto"] = said("controlar", "Para controlar los productos hay que revisarlos uno a uno.");
   }
-  if (!is("controlar", "series", "estado")) w["control.conjunta"] = yesDo("Agiliza las entregas en las que todo está bien.");
-  const proof = (id: string, why: string, whenDone: Value = "obligatorio", undone: Value = "no"): void => { w[`prueba.${id}`] = { value: whenDone, why, scopes: { completa: whenDone, parcial: whenDone, fallida: undone } }; };
-  proof("fecha_hora", "Se registra sola y no añade trabajo.", "obligatorio", "obligatorio");
-  proof("observaciones", "Permite explicar cualquier imprevisto.", "opcional", "opcional");
-  if (is("controlar", "firma")) { proof("firma", "Necesitas saber quién lo recibió."); proof("receptor", "La firma sola no dice el nombre."); }
-  if (is("controlar", "sello") || quick) proof("foto_albaran", quick ? "Es la foto que quieres recibir." : "Quieres conservar el documento firmado o sellado.");
-  if (is("controlar", "fotos")) proof("foto_mercancia", "Necesitas fotos de la mercancía.");
-  if (is("controlar", "lugar")) proof("ubicacion", "Quieres demostrar que se acudió. Tendrás que informar antes al equipo.", "obligatorio", "obligatorio");
-  if (quick || is("ahora", "papel")) proof("reconocimiento", "Ordena los papeles leyendo su número.", "opcional");
+  if (!is("controlar", "series", "estado")) w["control.conjunta"] = general("Agiliza las entregas en las que todo está bien.", "controlar");
+  const proof = (id: string, wish: Wish, undone: Value = "no"): void => { w[`prueba.${id}`] = { ...wish, scopes: { completa: wish.value, parcial: wish.value, fallida: undone } }; };
+  proof("fecha_hora", general("Se registra sola y no añade trabajo.", undefined, "obligatorio"), "obligatorio");
+  proof("observaciones", general("Permite explicar cualquier imprevisto.", undefined, "opcional"), "opcional");
+  const asked = (why: string, value: Value = "obligatorio") => said("controlar", why, value);
+  if (is("controlar", "firma")) { proof("firma", asked("Necesitas saber quién lo recibió.")); proof("receptor", asked("Has pedido la firma, y sola no dice el nombre.")); }
+  if (quick) proof("foto_albaran", said("fotosolo", "Es la foto que quieres recibir.", "obligatorio"));
+  else if (is("controlar", "sello")) proof("foto_albaran", asked("Quieres conservar el documento firmado o sellado."));
+  if (is("controlar", "fotos")) proof("foto_mercancia", asked("Necesitas fotos de la mercancía."));
+  else if (appliances) proof("foto_mercancia", said("sector", "En electrodomésticos una foto demuestra cómo se entregó el aparato.", "obligatorio"));
+  if (is("controlar", "lugar")) proof("ubicacion", asked("Quieres demostrar que se acudió. Tendrás que informar antes al equipo."), "obligatorio");
+  if (quick || is("ahora", "papel")) proof("reconocimiento", said(quick ? "fotosolo" : "ahora", quick ? "Ordena las fotos leyendo el número del documento." : "Ordena los papeles leyendo su número.", "opcional"));
 
   /* Recogidas */
-  const [profile, profileWhy] = profileFor[a.sector?.[0] ?? ""] ?? ["reparto", "Identifica cada producto con su serie y una foto."];
-  w[`condicion.${profile}`] = yesDo(profileWhy);
-  const check = (id: string, value: Value, why: string) => { w[`condicion.${id}`] = { value, why }; };
-  if (is("embalaje", "si")) check("embalaje", "obligatorio", "Solo aceptas productos en su embalaje original.");
-  if (is("controlar", "estado")) check("estado", "obligatorio", "Quieres registrar los daños.");
-  if (is("controlar", "series") && wantsPickups(a)) check("serie", "obligatorio", "Necesitas identificar cada unidad.");
-  if (is("controlar", "fotos")) check("foto", "obligatorio", "Necesitas fotos de la mercancía.");
-  w[is("embalaje", "si") && is("imprevistas", "pedir") ? "condicion.autorizar" : "condicion.bloquear"] = yesDo(is("embalaje", "si") && is("imprevistas", "pedir") ? "Prefieres que se pida permiso ante lo inesperado." : "Evita traer mercancía que luego se rechazaría.");
-  w["justificante.firma_repartidor"] = { value: "obligatorio", why: "Deja claro quién se hizo cargo de la mercancía.", scopes: { retirada: "obligatorio", sin_retirada: "no" } };
-  if (is("controlar", "firma", "lugar")) { w["justificante.firma_comercio"] = { value: "obligatorio", why: "Demuestra que la tienda está conforme.", scopes: { retirada: "obligatorio", sin_retirada: "obligatorio" } }; w["justificante.receptor"] = { value: "obligatorio", why: "Así sabes quién atendió.", scopes: { retirada: "obligatorio", sin_retirada: "obligatorio" } }; }
-  if (is("controlar", "sello")) w["justificante.foto_sello"] = { value: "obligatorio", why: "Muchas tiendas solo sellan papel.", scopes: { retirada: "obligatorio", sin_retirada: "obligatorio" } };
-  w["justificante.observaciones"] = { value: "opcional", why: "Permite recoger lo que diga la tienda.", scopes: { retirada: "opcional", sin_retirada: "opcional" } };
-  w["copia.qr"] = yesDo("La tienda se lleva su copia sin papel ni datos.");
-  if (is("ahora", "papel")) w["copia.papel"] = yesDo("Ya trabajáis con papel y muchas tiendas lo piden.");
-  if (is("imprevistas", "nunca")) w["imprevistas.prohibido"] = yesDo("Has dicho que no debe llevárselo.");
-  else if (is("imprevistas", "libre")) w["imprevistas.permitido"] = yesDo("Has dicho que decida el trabajador.");
-  else w["imprevistas.autorizacion"] = yesDo("Alguien lo aprueba antes de cargar.");
-  const many = is("trabajadores", "4");
-  w[many ? "seguimiento.automatica" : "seguimiento.oficina"] = yesDo(many ? "Con tanto volumen, decidir caso a caso lleva tiempo." : "Con este volumen conviene llamar a la tienda antes de volver.");
-  w["seguimiento.dias"] = { value: 30, why: "Ninguna orden quedará olvidada más de un mes." };
-  w["seguimiento.intentos"] = { value: 5, why: "Detecta las tiendas a las que se va para nada." };
-  w["seguimiento.transito"] = { value: 2, why: "Avisa si algo se queda en un vehículo." };
-  const double = is("almacen", "si") && is("controlar", "series", "cantidades");
-  w[double ? "seguimiento.doble" : "seguimiento.simple"] = yesDo(double ? "Tienes a dos personas y necesitas un control exacto." : is("almacen", "no") ? "Con una sola persona, el doble control no se podría cerrar." : "Una comprobación suele bastar.");
-  if (is("controlar", "series")) w["seguimiento.serie"] = yesDo("Asegura que llega la misma unidad que salió de la tienda.");
+  const known = profileFor[a.sector?.[0] ?? ""];
+  w[`condicion.${known?.[0] ?? "reparto"}`] = known ? said("sector", known[1]) : general("Sirve para cualquier actividad: una orden por producto y una foto antes de cargar.", a.sector ? undefined : "sector");
+  const check = (id: string, by: string, why: string) => { w[`condicion.${id}`] = said(by, why, "obligatorio"); };
+  if (is("embalaje", "si")) check("embalaje", "embalaje", "Solo aceptas productos en su embalaje original.");
+  if (is("controlar", "estado")) check("estado", "controlar", "Quieres registrar los daños.");
+  if (is("controlar", "series")) check("serie", "controlar", "Has pedido identificar cada unidad.");
+  if (is("controlar", "fotos")) check("foto", "controlar", "Necesitas fotos de la mercancía.");
+  if (is("embalaje", "si") && is("imprevistas", "pedir")) w["condicion.autorizar"] = said(["embalaje", "imprevistas"], "Exiges el embalaje y prefieres que se pida permiso ante lo inesperado.");
+  else w["condicion.bloquear"] = general("Evita traer mercancía que luego se rechazaría.", "embalaje");
+  const receipt = (id: string, wish: Wish, without: Value = wish.value): void => { w[`justificante.${id}`] = { ...wish, scopes: { retirada: wish.value, sin_retirada: without } }; };
+  receipt("firma_repartidor", general("Deja claro quién se hizo cargo de la mercancía.", undefined, "obligatorio"), "no");
+  if (is("controlar", "firma", "lugar")) { receipt("firma_comercio", asked("Has pedido poder demostrarlo: la tienda deja constancia de la visita.")); receipt("receptor", asked("Con la firma, así sabes quién atendió.")); }
+  if (is("controlar", "sello")) receipt("foto_sello", asked("Quieres conservar el documento sellado."));
+  receipt("observaciones", general("Permite recoger lo que diga la tienda.", undefined, "opcional"));
+  w["copia.qr"] = general("La tienda se lleva su copia sin papel ni datos.");
+  if (is("ahora", "papel")) w["copia.papel"] = said("ahora", "Ya trabajáis con papel y algunas tiendas pueden pedirlo.");
+  if (is("imprevistas", "nunca")) w["imprevistas.prohibido"] = said("imprevistas", "Has dicho que no debe llevárselo.");
+  else if (is("imprevistas", "libre")) w["imprevistas.permitido"] = said("imprevistas", "Has dicho que decida el trabajador.");
+  else w["imprevistas.autorizacion"] = is("imprevistas", "pedir") ? said("imprevistas", "Has dicho que debe pedir permiso.") : general("Es lo más prudente mientras no lo decidas: alguien lo aprueba antes de cargar.", "imprevistas");
+  if (is("trabajadores", "4")) w["seguimiento.automatica"] = said("trabajadores", "Con más de 20 personas, decidir caso a caso lleva tiempo.");
+  else w["seguimiento.oficina"] = general("Permite llamar a la tienda antes de volver.", "trabajadores");
+  w["seguimiento.dias"] = general("Avisa si una orden lleva más de un mes abierta.", undefined, 30);
+  w["seguimiento.intentos"] = general("Detecta las tiendas a las que se va para nada.", undefined, 5);
+  w["seguimiento.transito"] = general("Avisa si algo se queda en un vehículo.", undefined, 2);
+  if (is("almacen", "si") && is("controlar", "series", "cantidades")) w["seguimiento.doble"] = said(["almacen", "controlar"], "Tienes a dos personas en el almacén y has pedido un control exacto.");
+  else w["seguimiento.simple"] = is("almacen", "no") ? said("almacen", "Con una sola persona, el doble control no se podría cerrar.") : general("Una comprobación al llegar suele bastar.", "almacen");
+  // Lo que se lee en el almacén se pregunta aparte: no depende del sector ni de lo que haga el repartidor.
+  if (is("seriealmacen", "si")) w["seguimiento.serie"] = said("seriealmacen", "Has dicho que el almacén debe leer la serie. Al repartidor no se le pide por esto.");
 
   /* Destino */
-  w["destino.panel"] = yesDo("Es donde se conserva todo.");
+  w["destino.panel"] = general("Es donde se conserva todo.");
   const sites: [string, string, string][] = [["correo", "correo", "por correo"], ["whatsapp", "whatsapp", "por WhatsApp"], ["drive", "drive", "en Google Drive"], ["microsoft", "onedrive", "en OneDrive"], ["programa", "erp", "en tu programa de gestión"]];
-  for (const [answer, id, text] of sites) if (is("recibir", answer)) w[`destino.${id}`] = yesDo(`Quieres recibirla ${text}.`);
-  if (is("automatizar", "cliente") && !w["destino.correo"]) w["destino.correo"] = yesDo("El justificante del cliente se envía por correo.");
-  w[is("revision", "si") ? "destino.revisar" : "destino.directo"] = yesDo(is("revision", "si") ? "Alguien de tu empresa los revisa antes." : "Nadie los revisa ahora: retenerlos solo retrasaría el envío.");
-  w["carpeta.fecha"] = yesDo("Es la forma más natural de buscar.");
-  w["carpeta.cliente"] = yesDo("Ayuda a responder a una reclamación.");
-  if (w["asignacion.vehiculo"] && is("organiza", "vehiculo")) w["carpeta.vehiculo"] = yesDo("Te organizas por vehículo.");
+  for (const [answer, id, text] of sites) if (is("recibir", answer)) w[`destino.${id}`] = said("recibir", `Quieres recibirla ${text}.`);
+  if (is("automatizar", "cliente") && !w["destino.correo"]) w["destino.correo"] = said("automatizar", "Quieres enviar el justificante al cliente, y va por correo.");
+  if (is("revision", "si")) w["destino.revisar"] = said("revision", "Alguien de tu empresa los revisa antes.");
+  else w["destino.directo"] = is("revision", "no") ? said("revision", "Has dicho que nadie los revisa: retenerlos solo retrasaría el envío.") : general("Los documentos salen sin esperas. Cámbialo si alguien debe aprobarlos antes.", "revision");
+  w["carpeta.fecha"] = general("Es la forma más natural de buscar.");
+  w["carpeta.cliente"] = general("Ayuda a responder a una reclamación.");
+  if (is("organiza", "vehiculo")) w["carpeta.vehiculo"] = said("organiza", "Te organizas por vehículo.");
   return w;
 }
+/** Preguntas que quedan por contestar. Las que se pueden dejar sin marcar no cuentan. */
+export const pendingQuestions = (a: Answers) => visibleQuestions(relevant(a)).filter((q) => !q.optional && !a[q.id]?.length);
 
 const neutral = templates.find((t) => t.id === "personalizada")!.config;
 /** Valor apagado de cada tipo de opción. Las elecciones únicas las decide siempre una regla. */
@@ -182,6 +211,9 @@ export function build(answers: Answers): PickupConfig {
     if (!wish) continue;
     config = x.scopes ? x.scopes.reduce((d, s) => x.write(d, wish.scopes?.[s.id] ?? wish.value, s.id), config) : x.write(config, wish.value);
   }
+  // La serie solo se exige al trabajador si la empresa lo ha pedido, nunca por el tipo de actividad.
+  const serial = options.find((x) => x.id === "condicion.serie")!;
+  if (!wanted[serial.id]) config = serial.write(config, "no");
   const auto = (id: string) => has(answers, "automatizar", id);
   config.shared.rules = [
     ...(auto("archivar") ? [{ id: "a1", trigger: "completada", condition: "siempre", value: "", action: "archivar", active: true } as const] : []),
@@ -195,19 +227,22 @@ export function build(answers: Answers): PickupConfig {
   return { ...config, template: "personalizada", modified: true, shared: { ...config.shared, template: "personalizada", modified: true } };
 }
 
-export type Advice = { status: "recomendado" | "opcional" | "despues"; why: string };
+/** «general»: se propone para empezar, sin que ninguna respuesta lo haya pedido. */
+export type Advice = { status: "recomendado" | "general" | "opcional" | "despues"; why: string; /** Pregunta sin contestar que lo afinaría. */ ask?: string };
 /** Lo que pide una conexión, archivos de otros programas o más experiencia puede esperar. */
 const later = new Set(["entrada.erp", "entrada.api", "entrada.correo", "entrada.masiva", "entrada.csv", "destino.erp", "destino.servidor", "destino.api", "destino.webhooks", "destino.dropbox", "prueba.pin", "prueba.propios", "prueba.motivos", "prueba.campos", "prueba.escaneo_productos", "prueba.escaneo_documentos", "condicion.propias", "condicion.productos", "seguimiento.doble", "seguimiento.motivo", "imprevistas.almacen", "asignacion.automatica", "asignacion.turno", "asignacion.delegacion"]);
 export function advise(answers: Answers): Record<string, Advice> {
   const wanted = wishes(answers);
   const config = build(answers);
-  return Object.fromEntries(options.map((x) => {
+  const open = new Set(pendingQuestions(answers).map((q) => q.id));
+  const known = Boolean(profileFor[relevant(answers).sector?.[0] ?? ""]);
+  return Object.fromEntries(options.map((x): [string, Advice] => {
     const wish = wanted[x.id];
-    if (wish) return [x.id, { status: "recomendado", why: wish.why }];
-    // Lo que trae la actividad elegida: serie y foto en reparto, código en paquetería…
-    if ((x.group === "condiciones" || x.id === "seguimiento.serie") && isOn(x, config)) return [x.id, { status: "recomendado", why: "Es habitual en el tipo de recogida propuesto." }];
+    if (wish) return [x.id, { status: wish.by.length ? "recomendado" : "general", why: wish.why, ...(wish.ask && open.has(wish.ask) ? { ask: wish.ask } : {}) }];
+    // Lo que trae la actividad elegida: foto y modelo en electrodomésticos, código en paquetería…
+    if (x.group === "condiciones" && isOn(x, config)) return [x.id, known ? { status: "recomendado", why: "Es habitual en tu actividad." } : { status: "general", why: "Forma parte del punto de partida general.", ...(open.has("sector") ? { ask: "sector" } : {}) }];
     if (later.has(x.id)) return [x.id, { status: "despues", why: "No hace falta para empezar. Podrás activarla cuando lo necesites." }];
-    return [x.id, { status: "opcional", why: "Con lo que has contado no es imprescindible, pero es compatible." }];
+    return [x.id, { status: "opcional", why: "Ninguna de tus respuestas la pide. Es compatible y puedes activarla." }];
   }));
 }
 export const adviceIn = (advice: Record<string, Advice>, active: Module[]) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Check, Scale } from "lucide-react";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
@@ -39,7 +40,7 @@ function Comparison({ stop, item }: { stop: Stop; item: Discrepancy }) {
     ...doc.lines.map((line) => {
       const value = (r: Resolution) => {
         const l = r.lines.find((x) => x.lineId === line.id);
-        return l ? `${l.delivered} entregadas, ${l.rejected} rechazadas${l.rejected && l.reason ? ` (${rejectReasons[l.reason].toLowerCase()})` : ""}` : "—";
+        return l ? `${count(l.delivered, "entregada")}, ${count(l.rejected, "rechazada")}${l.rejected && l.reason ? ` (${rejectReasons[l.reason].toLowerCase()})` : ""}` : "—";
       };
       return { label: `${line.qty} × ${line.name}`, key: true, value, cell: value };
     }),
@@ -125,11 +126,11 @@ export function DiscrepancyCard({ stop, item }: { stop: Stop; item: Discrepancy 
   );
 }
 
-export function DiscrepancyBanner({ count, onOpen }: { count: number; onOpen: () => void }) {
-  if (!count) return null;
+export function DiscrepancyBanner({ total, onOpen }: { total: number; onOpen: () => void }) {
+  if (!total) return null;
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">
-      <span className="flex items-center gap-2"><Scale className="size-5 shrink-0" aria-hidden="true" /> Administración: {count} discrepancia(s) por resolver.</span>
+      <span className="flex items-center gap-2"><Scale className="size-5 shrink-0" aria-hidden="true" /> Administración: {count(total, "discrepancia")} por resolver.</span>
       <button type="button" className={buttonClass("primary", "sm")} onClick={onOpen}>Comparar y decidir</button>
     </div>
   );

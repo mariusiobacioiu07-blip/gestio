@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Check, Columns3, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { Badge, Sheet } from "@/components/demo/ui";
@@ -63,7 +64,7 @@ function Compare({ configs, modules }: { configs: { id: TemplateId; name: string
   const rules = configs.map((c) => summary(c.config).filter((s) => s.group.id.startsWith("reglas")).reduce((n, s) => n + s.lines.length, 0));
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-700">Se muestran las {different.length} opciones en las que se diferencian. En las otras {rows.length - different.length} coinciden.</p>
+      <p className="text-sm text-ink-700">Se diferencian en {count(different.length, "opción", "opciones")}. El resto, {rows.length - different.length}, coincide.</p>
       <div className="relative overflow-x-auto rounded-xl bg-white" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead><tr className="border-b border-line"><th scope="col" className="p-2">Opción</th>{configs.map((c) => <th key={c.id} scope="col" className="p-2">{c.name}</th>)}</tr></thead>

@@ -1,6 +1,7 @@
 "use client";
 
 /** Lo que una persona tiene que decidir: permisos, anulaciones, registros distintos, diferencias y pruebas que faltan. */
+import { count, word } from "@/features/common/text";
 import { useState } from "react";
 import { PhotoThumb } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, Panel } from "@/components/demo/ui";
@@ -82,7 +83,7 @@ export function CancellationCard({ order }: { order: Order }) {
       <p className="font-bold">{order.code} · {productName(order)}: piden anularla</p>
       <p>La pide: {request.requester}. Motivo: {request.reason}.{request.detail && ` ${request.detail}`}</p>
       <p>La recogió {request.by} el {dayText(request.at)} a las {time(request.at)}. Justificante: {request.proof.join(", ") || "ninguno"}.</p>
-      <p className="font-semibold">Mientras se decide no se programan más visitas.{q.transit > 0 && ` ${q.transit} unidad(es) ya van en el vehículo y no se anulan.`}</p>
+      <p className="font-semibold">Mientras se decide no se programan más visitas.{q.transit > 0 && ` ${count(q.transit, "unidad ya va", "unidades ya van")} en el vehículo y no se ${word(q.transit, "anula", "anulan")}.`}</p>
       <Who value={by} onChange={setBy} />
       <Field label="Motivo de la decisión"><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       <div className="flex flex-wrap gap-2">
@@ -109,10 +110,10 @@ export function DisputeCard({ order }: { order: Order }) {
   return (
     <div className="space-y-2 rounded-xl border-2 border-red-300 bg-white p-3 text-sm" role="group" aria-label={`Registros distintos de ${order.code}`}>
       <p className="font-bold">{order.code}: los registros no coinciden</p>
-      <p>Diferencias: {attemptDifferences(order, versions[0], versions.at(-1)!).join("; ")}. {unitIds.length ? `${unitIds.length} unidad(es) en espera; el resto sigue su curso.` : "No afecta a ninguna unidad."}</p>
+      <p>Diferencias: {attemptDifferences(order, versions[0], versions.at(-1)!).join("; ")}. {unitIds.length ? `${count(unitIds.length, "unidad", "unidades")} en espera; el resto sigue su curso.` : "No afecta a ninguna unidad."}</p>
       <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="mb-1 font-semibold">¿Qué registro es correcto?</legend>
-        {versions.map((v, i) => <Choice key={v.id} type="radio" name={`version-${attempt.id}`} label={personName(server, v.by)} hint={`${versionText(order, v)}. A las ${time(v.at)}${v.evidence.photos.length ? `, ${v.evidence.photos.length} foto(s)` : ""}`} checked={chosen === i} onChange={() => setChosen(i)} />)}
+        {versions.map((v, i) => <Choice key={v.id} type="radio" name={`version-${attempt.id}`} label={personName(server, v.by)} hint={`${versionText(order, v)}. A las ${time(v.at)}${v.evidence.photos.length ? `, ${count(v.evidence.photos.length, "foto")}` : ""}`} checked={chosen === i} onChange={() => setChosen(i)} />)}
       </fieldset>
       <Who value={by} onChange={setBy} />
       <Field label="Motivo de la decisión"><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>

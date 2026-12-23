@@ -108,8 +108,18 @@ const medirPantalla = (p) =>
         (e) => e.offsetParent && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== "inline",
       )
       .map((e) => e.tagName + ":" + e.innerText.slice(0, 25));
+    // Cantidades mal escritas: «1 cambio(s)», «1 entregas», «2 visita».
+    const visibles = root.innerText;
+    const textos = [
+      ...visibles.matchAll(/[a-záéíóúñ]\((?:s|es|n|as|os)\)/g),
+      ...visibles.matchAll(/(?<![\d.,/:-])\b1 (?!mes\b|más\b|menos\b)[a-záéíóúñ]+s\b/g),
+      ...visibles.matchAll(
+        /\b(?:0|[2-9]|\d{2,}) (?:entrega|visita|recogida|orden|unidad|factura|documento|envío|cambio|operación|intento|archivo|foto|día|pregunta|opción|resultado|paso|pendiente)\b/g,
+      ),
+    ].map((m) => visibles.slice(Math.max(0, m.index - 15), m.index + 25).replace(/\s+/g, " "));
     const d = document.querySelector("dialog[open]");
     return {
+      textos: textos.slice(0, 3),
       sw: document.documentElement.scrollWidth - W,
       dsw: d ? d.scrollWidth - d.clientWidth : 0,
       out: out.slice(0, 3),

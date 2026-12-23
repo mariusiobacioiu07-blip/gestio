@@ -135,6 +135,7 @@ for (const base of plantillas) {
         if (
           ![
             "condicion.reparto",
+            "condicion.electro",
             "condicion.paqueteria",
             "condicion.muebles",
             "condicion.reparacion",
@@ -256,9 +257,12 @@ for (let i = 0; i < 400; i++) {
     `Funcionalidades ${m}`,
   );
   for (const o of C.options.filter((o) => C.applies(o.modules, activos))) {
-    ok(consejo[o.id]?.why && ["recomendado", "opcional", "despues"].includes(consejo[o.id].status), `${o.id}: sin consejo`);
-    ok(!C.isOn(o, c) || o.kind === "lista" || consejo[o.id].status === "recomendado", `${o.id} se activa sin explicar por qué: ${m}`);
-    ok(consejo[o.id].status !== "recomendado" || C.isOn(o, c), `${o.id} se recomienda pero no se activa: ${m}`);
+    ok(consejo[o.id]?.why && ["recomendado", "general", "opcional", "despues"].includes(consejo[o.id].status), `${o.id}: sin consejo`);
+    ok(
+      !C.isOn(o, c) || o.kind === "lista" || ["recomendado", "general"].includes(consejo[o.id].status),
+      `${o.id} se activa sin explicar por qué: ${m}`,
+    );
+    ok(!["recomendado", "general"].includes(consejo[o.id].status) || C.isOn(o, c), `${o.id} se recomienda pero no se activa: ${m}`);
   }
   for (const clave of unicas)
     igual(C.options.filter((o) => o.kind === "una" && `${o.group}|${o.question}` === clave && o.read(c)).length, 1, `${clave} ${m}`);
@@ -268,6 +272,74 @@ for (let i = 0; i < 400; i++) {
     `Sin personas ${m}`,
   );
   igual(G.parse(G.serialize({ answers: a, config: c, saved: [], done: true })).config, c, `Se pierde configuración al guardar ${m}`);
+}
+/* Ningún motivo da por hecho algo que la empresa no ha contestado. */
+const personal =
+  /\b(has (dicho|pedido|marcado)|quieres|necesitas|tienes|trabajas|trabajáis|recibes|preparas|exiges|te (organizas|basta|llegan)|van dos|va una|algunos días|tu equipo|ya trabaj|nadie los)\b/i;
+const sinRespuestas = R.wishes({});
+for (const [id, w] of Object.entries(sinRespuestas)) ok(!w.by.length && !personal.test(w.why), `${id}: sin respuestas afirma «${w.why}»`);
+ok(
+  Object.values(R.advise({})).every((x) => x.status !== "recomendado"),
+  "sin respuestas no hay recomendaciones, solo sugerencias generales",
+);
+for (let i = 0; i < 1500; i++) {
+  const completas = responder();
+  // Se quitan respuestas al azar: así se queda quien pulsa «No lo sé, seguir».
+  const a = Object.fromEntries(Object.entries(completas).filter(() => dado(3) > 0));
+  const cuentan = R.relevant(a),
+    consejo = R.advise(a);
+  for (const [id, w] of Object.entries(R.wishes(a))) {
+    ok(
+      w.by.every((q) => cuentan[q]?.length),
+      `${id} se apoya en preguntas sin contestar: ${w.by} (caso ${i})`,
+    );
+    ok(w.by.length || !personal.test(w.why), `${id}: sugerencia general que afirma «${w.why}»`);
+    ok(consejo[id].status === (w.by.length ? "recomendado" : "general"), `${id}: mal señalada`);
+    if (w.by.length) {
+      // Sin esas respuestas, el motivo desaparece.
+      const sin = R.wishes(Object.fromEntries(Object.entries(a).filter(([q]) => !w.by.includes(q))))[id];
+      ok(!sin || sin.why !== w.why || !sin.by.length, `${id}: el motivo no depende de ${w.by}`);
+    }
+  }
+  const faltan = R.pendingQuestions(a).map((q) => q.id);
+  ok(
+    faltan.every((q) => !cuentan[q]?.length) && Object.values(consejo).every((x) => !x.ask || faltan.includes(x.ask)),
+    `preguntas pendientes (caso ${i})`,
+  );
+  // La serie se exige solo si se ha pedido, y el almacén se decide aparte.
+  const c = R.build(a),
+    pideSerie = Boolean(cuentan.controlar?.includes("series"));
+  ok(
+    (c.checks.serie !== "no") === pideSerie && c.shared.control.includes("serie") === (pideSerie && c.shared.confirmLevel !== "general"),
+    `serie del trabajador (caso ${i})`,
+  );
+  igual(c.verifySerial, Boolean(cuentan.seriealmacen?.includes("si")), `serie del almacén (caso ${i})`);
+}
+/* Electrodomésticos: a la vista y con foto. La serie, solo si se pide. */
+{
+  const base = { sector: ["electro"], gestionar: ["entregas", "recogidas"] };
+  const c = R.build(base),
+    consejo = R.advise(base);
+  ok(c.shared.control.includes("visual") && !c.shared.control.includes("serie"), "comprobación visual sin serie");
+  igual(c.shared.requirements.completa.foto_mercancia, "obligatorio", "foto al entregar");
+  ok(
+    c.profile === "electro" && c.checks.foto === "obligatorio" && c.checks.modelo === "obligatorio" && c.checks.serie === "no",
+    "al recoger, modelo y foto",
+  );
+  ok(!c.verifySerial, "el almacén no exige la serie por el sector");
+  for (const id of ["control.visual", "prueba.foto_mercancia", "condicion.electro", "condicion.foto"])
+    igual(consejo[id].status, "recomendado", id);
+  for (const id of ["control.serie", "condicion.serie", "seguimiento.serie"]) ok(["opcional", "despues"].includes(consejo[id].status), id);
+  const repartidor = R.build({ ...base, controlar: ["series"] }),
+    almacen = R.build({ ...base, seriealmacen: ["si"] });
+  ok(
+    repartidor.checks.serie === "obligatorio" && repartidor.shared.control.includes("serie") && !repartidor.verifySerial,
+    "pedirla al repartidor no la pide al almacén",
+  );
+  ok(almacen.verifySerial && almacen.checks.serie === "no" && !almacen.shared.control.includes("serie"), "ni al revés");
+  for (const p of P.profiles)
+    for (const verifySerial of [true, false])
+      igual(P.applyProfile({ ...P.defaultConfig, verifySerial }, p.id).verifySerial, verifySerial, `${p.id} no toca el almacén`);
 }
 const ejemplo = R.build({
   sector: ["reparto"],

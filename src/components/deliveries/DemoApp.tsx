@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { Building2, Settings2, Smartphone, Warehouse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DemoShell } from "@/components/demo/DemoShell";
@@ -34,7 +35,7 @@ function Demo() {
     <DemoShell name="Entregas" backHref="/funcionalidades/entregas" tabs={[...tabs]} tab={tab} onTab={show} onReset={() => setConfirming(true)}>
       {pending > 0 && (tab === "empresa" || tab === "almacen") && (
         <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-          Los móviles tienen {pending} operación(es) sin sincronizar: todavía no aparecen aquí.
+          Los móviles tienen {count(pending, "operación", "operaciones")} sin sincronizar: todavía no aparecen aquí.
         </p>
       )}
       <div key={round}>

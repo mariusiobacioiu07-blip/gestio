@@ -1,5 +1,6 @@
 /** Reglas de negocio puras: estados, cantidades, requisitos, asignación y aplicación de operaciones. */
-import { isUnassigned, jornada, landing, place, stampOf, uses } from "./assign";
+import { count } from "../common/text";
+import { isUnassigned, itemJornada, landing, place, stampOf, uses } from "./assign";
 import {
   actions, destinations, groupOf, outcomes, rejectReasons, triggers,
   type ActionId, type ConfirmLevel, type DeliveryConfig, type DestinationId, type FileKey, type RequirementId, type Rule, type TriggerId,
@@ -21,7 +22,7 @@ export const statusLabels: Record<StopStatus, string> = {
 export function stopStatus(stop: Stop, today: string, unit: Unit): StopStatus {
   if (openDiscrepancies(stop).length) return "discrepancia";
   const done = stop.docs.map((d) => stop.resolutions[d.id]).filter(Boolean);
-  if (done.length === 0) return stop.date === today && stop.assigned[unit] ? "reparto" : "pendiente";
+  if (done.length === 0) return stop.date === today && (stop.assigned[unit] || stop.org) ? "reparto" : "pendiente";
   if (done.length < stop.docs.length) return "reparto";
   if (done.every((r) => r.outcome === "completa")) return "completada";
   if (done.every((r) => r.outcome === "rechazada")) return "rechazada";
@@ -269,7 +270,7 @@ export function folderPath(config: DeliveryConfig, values: Record<FileKey, strin
 /** Ruta completa de un archivo con las carpetas en el orden que eligió la empresa. */
 export function filePath(data: Data, config: DeliveryConfig, stop: Stop, file: FileItem) {
   const stamp = Object.values(stop.resolutions).find((r) => r.batch === file.batch)?.stamp;
-  const planned = uses(config, "vehiculo") ? (jornada(data, config, stop.assigned[config.assignBy], stop.date)?.vehicleId) : undefined;
+  const planned = itemJornada(data, config, stop)?.vehicleId;
   const vehicleId = stamp?.vehicleId ?? planned ?? data.workers.find((w) => w.id === file.by)?.vehicleId;
   return folderPath(config, {
     fecha: file.at.slice(0, 10),
@@ -370,7 +371,7 @@ function runRules(data: Data, config: DeliveryConfig, stop: Stop, batch: string,
   const rejected = resolutions.flatMap((r) => r.lines.filter((l) => l.rejected > 0).map((l) => ({ r, l })));
   const units = rejected.reduce((n, { l }) => n + l.rejected, 0);
   const events = batchEvents(stop, batch);
-  const summary = units ? `${shop.name}: ${units} unidad(es) rechazada(s)` : `${shop.name}: ${outcomes[resolutions[0].outcome].toLowerCase()}`;
+  const summary = units ? `${shop.name}: ${count(units, "unidad rechazada", "unidades rechazadas")}` : `${shop.name}: ${outcomes[resolutions[0].outcome].toLowerCase()}`;
 
   for (const rule of activeRules(config)) {
     // Bloquear la confirmación sin firma deja rastro cuando la firma llega: es lo que la regla ha forzado.
@@ -405,7 +406,7 @@ function runRules(data: Data, config: DeliveryConfig, stop: Stop, batch: string,
         if (missing > 0)
           data.returns.push({ id: `ret-${line.id}${known.length ? `-${known.length + 1}` : ""}`, lineId: line.id, stopId: stop.id, docId: r.docId, product: line.name, ref: line.ref, qty: missing, reason: l.reason ?? "otro", note: l.note ?? (rule.trigger === "ausente" ? "Cliente ausente" : undefined), photo: l.photo, status: "transito" });
       }
-      record(data, rule, at, `${total} unidad(es) pendientes de volver al almacén`, origin);
+      record(data, rule, at, `${count(total, "unidad pendiente", "unidades pendientes")} de volver al almacén`, origin);
     } else if (action === "incidencia") {
       const title = triggerLabel(rule);
       const exists = data.incidents.some((i) => i.stopId === stop.id && i.title === title && i.open);
@@ -436,7 +437,7 @@ function runDayRules(data: Data, config: DeliveryConfig, unit: Unit, groupId: st
   const done = mine.filter((s) => s.docs.every((d) => s.resolutions[d.id])).length;
   const stopIds = mine.map((s) => s.id);
   const disputed = mine.some((s) => openDiscrepancies(s).length);
-  const summary = `${group.name}: ${done} de ${mine.length} visitas resueltas`;
+  const summary = `${group.name}: ${done} de ${count(mine.length, "visita resuelta", "visitas resueltas")}`;
   for (const rule of activeRules(config).filter((r) => r.trigger === "fin_jornada")) {
     const action = rule.action;
     const audience = alertAudiences[action];
@@ -478,7 +479,7 @@ function attachFiles(sends: Send[], files: string[], at: string, author: string)
     if (send.status === "enviado" && send.destination !== "panel") send.history.push({ at, text: `Pruebas adicionales de ${author} guardadas en el archivo; no se reenvía` });
     else {
       send.files.push(...fresh);
-      send.history.push({ at, text: `Se añaden ${fresh.length} archivo(s) de ${author}` });
+      send.history.push({ at, text: `Se añaden ${count(fresh.length, "archivo")} de ${author}` });
     }
   }
 }
@@ -531,7 +532,7 @@ function recordAgain(data: Data, config: DeliveryConfig, stop: Stop, next: Resol
     if (send.status === "enviado") send.history.push({ at, text: "Ya se había enviado cuando se detectó la discrepancia" });
     hold(send, at, `Bloqueado por la discrepancia de ${doc.invoiceRef}`);
   }
-  item.history.push({ at, text: `${affected.filter((s) => s.status === "bloqueado").length} envío(s) bloqueado(s); mercancía y estadísticas en espera` });
+  item.history.push({ at, text: `${count(affected.filter((s) => s.status === "bloqueado").length, "envío bloqueado", "envíos bloqueados")}; mercancía y estadísticas en espera` });
   const text = `${shopOf(data, stop).name}, ${doc.invoiceRef}: los registros de ${first} y ${author} no coinciden.`;
   data.alerts.unshift({ id: uid("al"), audience: "administracion", text, at, discrepancyId: item.id });
   data.log.unshift({ id: uid("log"), at, text: `Discrepancia. ${text}` });
@@ -626,7 +627,7 @@ export function resolveDiscrepancy(source: Data, config: DeliveryConfig, input: 
 export function openVisit(data: Data, unit: Unit, establishmentId: string, date: string, groupId?: string, except?: string) {
   const open = data.stops.filter((s) => s.id !== except && !s.quick && s.establishmentId === establishmentId && s.date === date && !s.docs.every((d) => s.resolutions[d.id]));
   // Sin grupo indicado vale cualquiera; con grupo, ese o una todavía sin asignar.
-  return groupId ? (open.find((s) => s.assigned[unit] === groupId) ?? open.find((s) => !s.assigned[unit])) : open[0];
+  return groupId ? (open.find((s) => !s.org && s.assigned[unit] === groupId) ?? open.find((s) => !s.org && !s.assigned[unit])) : open[0];
 }
 
 const dayKey = (data: Data, unit: Unit, groupId: string) => `fin-${unit}-${groupId}-${data.today}`;
@@ -705,7 +706,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
     if (!fresh.length) return data;
     for (const r of fresh) stop.resolutions[r.docId] = r;
     const summary = [...new Set(fresh.map((r) => outcomes[r.outcome].toLowerCase()))].join(", ");
-    stop.history.push({ at: fresh[0].at, text: `${workerName(data, fresh[0].by)} registra: ${summary} (${fresh.length} documento(s))` });
+    stop.history.push({ at: fresh[0].at, text: `${workerName(data, fresh[0].by)} registra: ${summary} (${count(fresh.length, "documento")})` });
     if (server) deliver(stop, [...new Set(fresh.map((r) => r.batch))]);
   } else if (op.type === "incident") {
     const { incident } = op;
@@ -734,7 +735,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
     incoming.assigned = target ? { [config.assignBy]: target } : {};
     let stop = openVisit(data, config.assignBy, incoming.establishmentId, incoming.date, incoming.assigned[config.assignBy]);
     if (stop) {
-      stop.assigned[config.assignBy] ??= incoming.assigned[config.assignBy];
+      if (!stop.org) stop.assigned[config.assignBy] ??= incoming.assigned[config.assignBy];
       stop.docs.push(doc);
       Object.assign(stop.resolutions, incoming.resolutions);
       stop.history.push({ at, text: `${doc.invoiceRef} añadida a la visita desde el móvil` });

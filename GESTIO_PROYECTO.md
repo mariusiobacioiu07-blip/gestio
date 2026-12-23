@@ -39,7 +39,8 @@ Componentes previstos:
 - **Fase 2.1 (Entregas):** terminada, publicada en `main` y **aprobada por el propietario** como
   demostración interactiva (23-12-2026). No modificar sin que lo pida.
 - **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada como demostración, con
-  publicación directa autorizada para esta fase. **Pendiente de aprobación para cerrarla.**
+  publicación directa autorizada para esta fase. Correcciones del propietario aplicadas (23-12-2026):
+  asignaciones, recomendaciones y textos. **Sigue abierta: pendiente de aprobación para cerrarla.**
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -84,7 +85,8 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 - Las demostraciones se ejecutan enteras en el navegador y guardan su estado solo en memoria: se
   pierde al recargar.
 - Almacenamiento local, sin datos operativos y explicado en `/cookies`: `gestio-ayuda` (avance de los
-  recorridos) y `gestio-configuracion` (respuestas y configuración de la empresa de ejemplo).
+  recorridos), `gestio-configuracion` (respuestas y configuración de la empresa de ejemplo) y
+  `gestio-asignaciones` (asignaciones habituales de la demostración).
 
 ## Estructura de archivos
 
@@ -256,7 +258,7 @@ tiendas, equipos, visitas del día, móviles y envíos; no cambia su funcionamie
 - **Terminar la visita sin intentar una orden** no cuenta como intento; vuelve a la oficina.
 - **Condiciones:** norma de la empresa → norma del producto → lo indicado en la orden; manda la más concreta. Si no se cumplen: bloquear,
   pedir autorización o recoger con incidencia. Autorizar no las da por cumplidas.
-- **Sectores** (reparto y logística, paquetería, muebles, reparación y maquinaria, palés y lavandería):
+- **Sectores** (reparto y logística, electrodomésticos, paquetería, muebles, reparación y maquinaria, palés y lavandería):
   cambian las condiciones y unidades de partida. Son ejemplos: no garantizan cumplir ninguna normativa. Residuos, fuera de alcance.
 - **Dos documentos distintos:** justificante si se retira mercancía y constancia si no. La copia de la
   tienda no lleva notas internas. Sin firma se registra una excepción que la oficina revisa.
@@ -305,9 +307,19 @@ y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
 - **Recomendación con reglas fijas**, sin IA, con el motivo de cada una. Decide siempre el empresario.
 - **Cambios en Configuración:** se preparan como borrador; antes de aplicar se explica cómo afectan a
   trabajadores, a lo que está en marcha y a lo futuro. La configuración anterior se guarda sola.
-- **Al cambiar la organización,** el trabajo pendiente sigue con las mismas personas si la nueva forma las
-  usa. Con zonas, pasa a quien cubra la zona del cliente. Quien ya tiene trabajo propio no acaba en dos
-  jornadas. Lo que nadie puede llevar aparece en «sin asignar», nunca se oculta.
+- **Cambiar la configuración nunca reasigna** (decisión del propietario). Lo que ya tiene persona, vehículo o
+  ruta los conserva, se active lo que se active. La organización nueva vale para lo que se cree después.
+  Técnicamente, cada operación recuerda en `org` con qué organización se asignó.
+- **Reorganizar lo existente es otra acción**, en Asignaciones: enseña cada operación antes y después, se
+  elige una a una y no cambia nada sin confirmar. Lo terminado no se toca y queda en el historial.
+- **Zonas geográficas ≠ asignación automática por zona.** Las zonas dicen qué cubre cada jornada y no asignan.
+  La automática asigna solo lo nuevo. «Asignar pendientes por zona» solo toca lo que no tiene a nadie.
+- **Recomendado o sugerencia general.** Un motivo solo habla de la empresa si sale de una respuesta (`by` en
+  `recommend.ts`). Lo demás se marca «Sugerencia general», dice de qué pregunta depende y ofrece contestarla.
+- **El número de serie no se exige por el sector.** Solo si la empresa lo pide. En electrodomésticos se
+  propone comprobación visual y foto. Lo que lee el almacén se pregunta y se configura aparte.
+- **Asignaciones habituales:** se recuerdan en el navegador y sobreviven a la recarga y a reiniciar los
+  ejemplos. Se eliminan una a una, todas a la vez o con «Borrar todo lo guardado».
 - **Funcionalidad desactivada con trabajo pendiente:** no se crean operaciones nuevas, pero las existentes
   se ven y se pueden terminar.
 - Lo terminado conserva quién lo hizo y con qué se asignó, aunque después cambie la jornada.
@@ -325,8 +337,12 @@ y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
 ### Límites
 
 - Solo Entregas y Recogidas funcionan. Las otras 16 aparecen como previstas y no se pueden activar.
-- La configuración se recuerda en ese navegador. Operaciones de ejemplo, asignaciones diarias y habituales
-  se pierden al recargar.
+- La configuración se recuerda en ese navegador. También las asignaciones habituales. Las operaciones de
+  ejemplo y los cambios de cada día se pierden al recargar.
+- En las demostraciones sueltas de Entregas y Recogidas, si aún no se ha tocado nada, cambiar la
+  configuración vuelve a preparar los datos de ejemplo. En el panel de empresa no ocurre nunca.
+- La vista previa para reorganizar propone la jornada más parecida o la de su zona. No calcula rutas ni
+  carga, y usa las personas que esa jornada tenga en Asignaciones: avisa cuando cambian.
 - La entrada es simulada: no hay cuentas, contraseñas, permisos ni varias empresas.
 - Las empresas, personas, vehículos y delegaciones son ficticios y fijos: no se dan de alta los propios.
 
@@ -374,6 +390,7 @@ Están en `tests/`; instrucciones y cobertura en [`tests/README.md`](tests/READM
 - **Obligatorio en todas las fases** (decisión del propietario): conservarlas, ejecutarlas completas
   antes de cerrar o publicar, y añadir las de cada funcionalidad nueva.
 - No se borran ni se rebajan para que pasen.
+- Textos con cantidades: `count` de `src/features/common/text.ts`. Las pruebas fallan ante un «1 cambio(s)».
 - `playwright` y `axe-core` son dependencias solo de desarrollo: no llegan a la web publicada.
 
 ## Identidad visual

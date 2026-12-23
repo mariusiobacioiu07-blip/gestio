@@ -28,7 +28,7 @@ const sizes = repartir([
     const ventana = p.locator("dialog[open]");
     const check = async (name) => {
       const r = await medirPantalla(p);
-      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
+      ok(!(r.sw > 0 || r.dsw > 0 || r.out.length || r.clipped.length || r.textos.length), `${w}x${h} ${name} ${JSON.stringify(r)}`);
       // Botones cómodos para el dedo: 40 px de alto como mínimo.
       const bajos = await p.evaluate(() =>
         [...(document.querySelector("dialog[open]") || document.querySelector("main")).querySelectorAll("button, summary, select")]

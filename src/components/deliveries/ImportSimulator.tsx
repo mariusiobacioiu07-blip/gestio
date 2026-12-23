@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/features/common/text";
 import { CircleAlert, FileUp, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge, Field, inputClass, Segmented } from "@/components/demo/ui";
@@ -86,7 +87,7 @@ function Flow({ method, onImport }: { method: IntroMethod; onImport?: (drafts: D
   return (
     <>
       <p role="status" className="font-semibold">
-        {file}: {rows.length} registro(s) leídos, {ready.length} listos, {rows.filter((r) => r.duplicate).length} duplicado(s).
+        {file}: {count(rows.length, "registro leído", "registros leídos")}, {count(ready.length, "listo")}, {count(rows.filter((r) => r.duplicate).length, "duplicado")}.
       </p>
       <ul className="space-y-2">
         {rows.map((row) => (
@@ -114,7 +115,7 @@ function Flow({ method, onImport }: { method: IntroMethod; onImport?: (drafts: D
             onImport(ready.map((r) => ({ client: r.client, address: resolved(r), invoiceRef: r.invoiceRef, lines: r.lines, date: server.today })), `Importado desde ${methodNames[method]} (${file})`);
             setState("idle");
           }}>
-          Importar {ready.length} factura(s)
+          Importar {count(ready.length, "factura")}
         </button>
       ) : (
         <p className="text-sm text-ink-500">Vista previa: en el panel de empresa podrás crear las entregas.</p>
