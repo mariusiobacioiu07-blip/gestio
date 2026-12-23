@@ -4,7 +4,7 @@ Protegen lo ya aprobado. Se ejecutan en cada fase, junto con las de la fase nuev
 
 ## Preparar (una vez por equipo)
 
-Requiere Node 22 o posterior.
+Probado con Node 22.
 
 ```bash
 npm install

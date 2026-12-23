@@ -256,4 +256,43 @@ ok(
     L.stopFiles(b, cfg, S1(b)).filter((f) => f.kind === "incidencia").length === 2,
   "incidencia con dos autores",
 );
+
+// Cada criterio de contradicción por separado, y lo que no lo es
+const linea = S1(d).docs[0].lines[0].id;
+const otro = (reason, by) => {
+  const o = op(by, [0], { outcome: "otro" });
+  o.resolutions[0].reason = reason;
+  return o;
+};
+const CRITERIOS = [
+  ["resultado distinto con las mismas cantidades", op("w1", [0], { outcome: "ausente" }), op("w2", [0], { outcome: "cerrado" }), true],
+  ["unidades rechazadas", op("w1", [0], { outcome: "parcial", rej: { 0: { 0: 1 } } }), op("w2", [0]), true],
+  [
+    "producto rechazado",
+    op("w1", [0], { outcome: "parcial", rej: { 0: { 0: 1 } } }),
+    op("w2", [0], { outcome: "parcial", rej: { 0: { 1: 1 } } }),
+    true,
+  ],
+  ["motivo de rechazo", op("w1", [0], { outcome: "rechazada" }), op("w2", [0], { outcome: "rechazada", reason: "equivocado" }), true],
+  ["otro motivo", otro("Obras", "w1"), otro("Huelga", "w2"), true],
+  ["número de serie", op("w1", [0], { ev: { serials: { [linea]: "A1" } } }), op("w2", [0], { ev: { serials: { [linea]: "B2" } } }), true],
+  ["mismo motivo con otra escritura", otro("Obras", "w1"), otro(" obras ", "w2"), false],
+  ["número de serie que solo anota uno", op("w1", [0], { ev: { serials: { [linea]: "A1" } } }), op("w2", [0]), false],
+  [
+    "receptor y observaciones",
+    op("w1", [0], { ev: { receiver: "Ana", notes: "a" } }),
+    op("w2", [0], { ev: { receiver: "Ana López", notes: "b" } }),
+    false,
+  ],
+  [
+    "fotos y firma",
+    op("w1", [0], { ev: { photos: ["albaran"] } }),
+    op("w2", [0], { ev: { photos: ["mercancia"], signature: "otra" } }),
+    false,
+  ],
+];
+for (const [nombre, uno, dos, contradice] of CRITERIOS) {
+  const abiertas = D.openDiscrepancies(S1(go(go(d, uno), dos))).length;
+  ok(abiertas === (contradice ? 1 : 0), `${nombre}: ${contradice ? "debe" : "no debe"} abrir discrepancia`);
+}
 fin();
