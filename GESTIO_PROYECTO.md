@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Limpieza de la web anterior, pendiente de aprobación
+Última actualización: 23-12-2026 · Web anterior eliminada y publicado en producción
 
 ## Normas de trabajo
 
@@ -32,9 +32,8 @@ Componentes previstos:
 ## Estado actual
 
 - **Fase 1:** publicada en producción el 23-12-2026.
-- **Limpieza de la web anterior:** hecha en la rama `claude/focused-mayer-4fkokx`, **pendiente de
-  aprobación**. Mientras no se publique, gestio.com.es sigue sirviendo las páginas antiguas.
-- **Producción:** `main` (commit `f023ccc`). Cada publicación necesita una autorización nueva.
+- **Limpieza de la web anterior:** aprobada por el propietario y publicada en `main` el
+  23-12-2026. Cada publicación posterior necesita una autorización nueva.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **Fase 2:** **no autorizada**.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
@@ -168,7 +167,7 @@ Ninguna está desarrollada. Las seis primeras se muestran de entrada.
       quien pague desde un enlace antiguo no recibirá el archivo.
 - [ ] Revisar si algún comprador anterior necesita que se le envíe el archivo.
 - [ ] Vercel: borrar `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y
-      `STRIPE_SECRET_KEY`, **después** de publicar la limpieza.
+      `STRIPE_SECRET_KEY` (la web publicada ya no las usa).
 - [ ] Formspree: desactivar el formulario antiguo (su identificador sigue en el historial de Git).
 - [ ] Cloudflare: comprobar que no haya analítica de inserción automática en el dominio.
 - [ ] Search Console: pedir la retirada de las direcciones antiguas si siguen apareciendo.
