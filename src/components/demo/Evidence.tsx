@@ -4,10 +4,10 @@
 import { Eraser } from "lucide-react";
 import { useRef, useState } from "react";
 
-const photoNames: Record<string, string> = { albaran: "Albarán firmado", factura: "Factura", mercancia: "Mercancía", extra: "Foto adicional", documento: "Documento" };
+const photoNames: Record<string, string> = { albaran: "Albarán firmado", factura: "Factura", mercancia: "Mercancía", sello: "Papel sellado", extra: "Foto adicional", documento: "Documento" };
 
 export function PhotoThumb({ kind }: { kind: string }) {
-  const paper = kind === "albaran" || kind === "factura" || kind === "documento";
+  const paper = kind === "albaran" || kind === "factura" || kind === "documento" || kind === "sello";
   return (
     <figure className="w-24">
       <svg viewBox="0 0 96 72" role="img" aria-label={`Foto de ejemplo: ${photoNames[kind]}`} className="w-full rounded-lg bg-brand-100">
@@ -15,6 +15,7 @@ export function PhotoThumb({ kind }: { kind: string }) {
           <g>
             <rect x="24" y="8" width="48" height="58" rx="3" fill="#fff" />
             {[18, 26, 34, 42].map((y) => <rect key={y} x="31" y={y} width={y === 42 ? 20 : 34} height="3" rx="1.5" fill="#555d7e" opacity=".5" />)}
+            {kind === "sello" && <circle cx="58" cy="52" r="9" fill="none" stroke="#002afb" strokeWidth="2" strokeDasharray="4 2" />}
             {kind === "albaran" && <path d="M33 56c5-8 7 6 12-1s6 2 16-4" fill="none" stroke="#002afb" strokeWidth="2" />}
           </g>
         ) : (

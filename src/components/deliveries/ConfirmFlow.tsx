@@ -137,7 +137,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
         </p>
       )}
       <p className="text-sm text-ink-500">{docs.map((d) => d.invoiceRef).join(" · ")}</p>
-      <Panel>
+      <div data-tour="resultado"><Panel>
         <Field label="Resultado de la entrega">
           <select className={`${inputClass} min-h-13 font-bold`} value={own ? `otro:${reason}` : outcome} onChange={(e) => {
             const [next, label = ""] = e.target.value.split(/:(.*)/);
@@ -157,7 +157,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
         {group === "fallida" && !own && (
           <div className="mt-3"><Field label={outcome === "otro" ? "Motivo" : "Detalle (opcional)"}><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>
         )}
-      </Panel>
+      </Panel></div>
 
       {config.confirmLevel === "establecimiento" && group !== "fallida" && (
         <Panel title="Documentos de este establecimiento">
@@ -208,7 +208,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
         </Panel>
       )}
 
-      <Panel title="Comprobantes">
+      <div data-tour="comprobantes"><Panel title="Comprobantes">
         {reasons.map((r) => <p key={r} className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900">{r}</p>)}
         <div className="divide-y divide-line">
           {photos("albaran", "foto_albaran")}
@@ -239,7 +239,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
             ? <p className="text-sm text-ink-500">Se registran automáticamente al confirmar.</p>
             : <Choice label="Incluir la fecha y hora" checked={withTime} onChange={setWithTime} />)}
         </div>
-      </Panel>
+      </Panel></div>
 
       {problems.length > 0 && (
         <div role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
@@ -247,7 +247,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           <ul className="list-disc pl-5">{problems.map((p, i) => <li key={`${p}-${i}`}>{p}</li>)}</ul>
         </div>
       )}
-      <button type="button" disabled={problems.length > 0} onClick={submit} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}>
+      <button type="button" data-tour="guardar" disabled={problems.length > 0} onClick={submit} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}>
         <Check className="size-6" aria-hidden="true" /> {group === "fallida" ? "Registrar resultado" : "Confirmar entrega"}
       </button>
     </div>

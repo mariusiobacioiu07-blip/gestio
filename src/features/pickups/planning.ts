@@ -1,0 +1,182 @@
+/** Planificación: a qué visita va cada orden. Una orden tiene como mucho una tarea pendiente. */
+import { addDays } from "../deliveries/seed";
+import { addDeliveries } from "../deliveries/service";
+import { ruleGroup } from "../deliveries/logic";
+import type { PickupConfig } from "./config";
+import { canPlan, dayText, edit, orderById, personName, quantities, shopById, uid, visitById, visitGroup } from "./logic";
+import type { Order, PickupData, Visit } from "./types";
+
+/** Visita en la que una orden puede volver a intentarse. Nunca la misma en la que acaba de fallar. */
+export function compatible(data: PickupData, order: Order, visit: Visit) {
+  return visit.shopId === order.shopId && visit.status === "prevista" && visit.date >= data.today && (!order.earliest || visit.date >= order.earliest) && !order.attempts.some((a) => a.visitId === visit.id);
+}
+const nextVisit = (data: PickupData, order: Order) => data.visits.filter((v) => compatible(data, order, v)).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order)[0];
+
+function assign(order: Order, visit: Visit, at: string) {
+  if (order.task?.visitId === visit.id) return;
+  order.task = { id: uid("t"), visitId: visit.id };
+  order.history.push({ at, text: `Programada en la visita del ${dayText(visit.date)}` });
+}
+
+/** Asigna las órdenes que esperan a las visitas que ya existen. Se puede repetir sin duplicar nada. */
+export function linkWaiting(data: PickupData, at: string) {
+  for (const order of data.orders) {
+    if (order.task || !canPlan(order)) continue;
+    const { wait } = order;
+    const visit = wait.mode === "proxima" ? nextVisit(data, order) : wait.mode === "fecha" ? data.visits.find((v) => v.date === wait.date && compatible(data, order, v)) : undefined;
+    if (visit) assign(order, visit, at);
+  }
+}
+
+/** Devuelve a la bandeja una orden que se queda sin visita. */
+export function release(data: PickupData, config: PickupConfig, order: Order, at: string, text: string) {
+  order.task = undefined;
+  order.wait = config.reprogram === "automatica" || order.wait.mode === "proxima" ? { mode: "proxima" } : { mode: "oficina" };
+  order.history.push({ at, text });
+}
+
+export type PlanChoice = { mode: "proxima" } | { mode: "fecha"; date: string } | { mode: "oficina" } | { mode: "confirmacion"; review: string };
+/** Por qué no se puede elegir una opción. */
+export function planProblem(data: PickupData, order: Order, choice: PlanChoice): string | undefined {
+  if (!canPlan(order)) return "Esta orden no se puede programar ahora.";
+  const day = choice.mode === "fecha" ? choice.date : choice.mode === "confirmacion" ? choice.review : undefined;
+  if (day === "") return "Elige una fecha.";
+  if (day && day < data.today) return "La fecha ya ha pasado.";
+  if (choice.mode === "fecha" && order.earliest && choice.date < order.earliest) return `El cliente no puede antes del ${dayText(order.earliest)}.`;
+}
+export const plan = (source: PickupData, orderId: string, choice: PlanChoice, at: string) =>
+  edit(source, (data) => {
+    const order = orderById(data, orderId)!;
+    if (planProblem(data, order, choice)) return false;
+    const same = JSON.stringify(order.wait) === JSON.stringify(choice);
+    if (same && (order.task || choice.mode !== "oficina")) return false;
+    order.task = undefined;
+    order.wait = choice;
+    order.history.push({ at, text: { proxima: "La oficina elige: próxima visita a esta tienda", fecha: `La oficina elige el ${dayText((choice as { date?: string }).date)}`, oficina: "La oficina la deja sin fecha", confirmacion: `A la espera de que la tienda confirme. Revisar el ${dayText((choice as { review?: string }).review)}` }[choice.mode] });
+    linkWaiting(data, at);
+  });
+
+/* ---------- Visitas ---------- */
+
+/** Visita solo para recoger. La crea la oficina: el sistema no genera viajes por su cuenta. */
+export function addVisit(data: PickupData, config: PickupConfig, input: { shopId: string; date: string; groupId?: string; stopId?: string }, at: string): Visit {
+  const unit = config.shared.assignBy;
+  const groupId = input.groupId ?? (config.shared.autoAssign ? ruleGroup(data.deliveries, unit, shopById(data, input.shopId).zone).id : undefined);
+  const existing = data.visits.find((v) => v.shopId === input.shopId && v.date === input.date && v.status === "prevista" && (!groupId || !v.assigned[unit] || v.assigned[unit] === groupId));
+  if (existing) {
+    existing.assigned[unit] ??= groupId;
+    existing.stopId ??= input.stopId;
+    return existing;
+  }
+  const visit: Visit = { id: uid("v"), shopId: input.shopId, date: input.date, assigned: groupId ? { [unit]: groupId } : {}, order: data.visits.length, stopId: input.stopId, status: "prevista", history: [{ at, text: "Visita creada" }] };
+  data.visits.push(visit);
+  return visit;
+}
+export const createVisit = (source: PickupData, config: PickupConfig, input: { shopId: string; date: string; groupId?: string }, at: string) =>
+  edit(source, (data) => {
+    if (input.date < data.today) return false;
+    addVisit(data, config, input, at);
+    linkWaiting(data, at);
+  });
+
+/** Cambia quién va: otra ruta, otro conductor u otro vehículo. Las tareas siguen en la visita. */
+export const reassignVisit = (source: PickupData, config: PickupConfig, visitId: string, groupId: string | undefined, at: string) =>
+  edit(source, (data) => {
+    const visit = visitById(data, visitId)!;
+    const unit = config.shared.assignBy;
+    if (visit.assigned[unit] === groupId) return false;
+    visit.assigned[unit] = groupId;
+    const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
+    if (stop) stop.assigned[unit] = groupId;
+    visit.history.push({ at, text: `Reasignada a ${visitGroup(data, config, visit)?.name ?? "nadie"}` });
+  });
+
+export const cancelVisit = (source: PickupData, config: PickupConfig, visitId: string, at: string) =>
+  edit(source, (data) => {
+    const visit = visitById(data, visitId)!;
+    if (visit.status !== "prevista") return false;
+    visit.status = "cancelada";
+    visit.history.push({ at, text: "Visita cancelada" });
+    for (const order of data.orders.filter((o) => o.task?.visitId === visitId)) release(data, config, order, at, "Visita cancelada: la recogida vuelve a pendientes. No cuenta como intento");
+    linkWaiting(data, at);
+  });
+
+/** El trabajador se marcha: lo que no ha intentado vuelve a la bandeja sin contar como intento. */
+export function finishVisit(data: PickupData, config: PickupConfig, visit: Visit, at: string, by?: string) {
+  if (visit.status !== "prevista") return;
+  visit.status = "terminada";
+  visit.leftAt = at;
+  visit.history.push({ at, text: `Visita terminada${by ? ` por ${personName(data, by)}` : ""}` });
+  for (const order of data.orders.filter((o) => o.task?.visitId === visit.id)) release(data, config, order, at, "La visita terminó sin intentar esta recogida. No cuenta como intento");
+}
+
+const attended = (data: PickupData, visit: Visit) =>
+  data.orders.some((o) => o.attempts.some((a) => a.visitId === visit.id)) || Object.keys(data.deliveries.stops.find((s) => s.id === visit.stopId)?.resolutions ?? {}).length > 0;
+
+/** Pasa a otro día: cierra las visitas anteriores, genera lo periódico y programa lo que esperaba. */
+export function moveTo(data: PickupData, config: PickupConfig, date: string, at: string) {
+  if (date <= data.today) return;
+  for (const visit of data.visits.filter((v) => v.status === "prevista" && v.date < date)) {
+    if (attended(data, visit)) finishVisit(data, config, visit, at);
+    else {
+      visit.status = "no_atendida";
+      visit.history.push({ at, text: "Nadie acudió" });
+      for (const order of data.orders.filter((o) => o.task?.visitId === visit.id)) release(data, config, order, at, "Nadie acudió a la visita: vuelve a pendientes. No cuenta como intento");
+    }
+  }
+  data.today = date;
+  data.deliveries.today = date;
+  if (config.recurring) generateRecurring(data, at);
+  linkWaiting(data, at);
+}
+
+/** Cada periodo de un servicio genera una orden nueva y solo una. Lo que no se recogió sigue en la suya. */
+export function generateRecurring(data: PickupData, at: string) {
+  for (const service of data.recurring.filter((r) => r.active)) {
+    while (service.next <= data.today) {
+      const id = `${service.id}-${service.next}`;
+      if (!data.orders.some((o) => o.id === id)) {
+        const line = { ...service.line, id: `${id}-l0` };
+        data.orders.push({
+          id, code: `R-${data.nextCode}`, externalRef: `${service.name} · ${dayText(service.next)}`, shopId: service.shopId, destination: { type: "almacen", name: "Lavandería central" }, contact: "Encargado de sala",
+          reason: "Servicio periódico", lines: [line], units: Array.from({ length: line.qty }, (_, n) => ({ id: `${line.id}-u${n + 1}`, lineId: line.id, state: "tienda" as const })),
+          checks: {}, accessories: { required: [], excluded: [] }, documents: [], origin: "periodica", createdAt: at, wait: { mode: "proxima" }, waived: [], attempts: [], cancellations: [],
+          history: [{ at, text: `Generada por el servicio «${service.name}» para el ${dayText(service.next)}` }],
+        });
+        data.nextCode += 1;
+      }
+      service.next = addDays(service.next, service.everyDays);
+    }
+  }
+}
+
+/** Control de la demostración: llega el día de la siguiente entrega a esa tienda, quizá con otro equipo. */
+export const simulateNextVisit = (source: PickupData, config: PickupConfig, input: { shopId: string; groupId: string; date: string }, at: string) =>
+  edit(source, (data) => {
+    if (input.date <= data.today) return false;
+    const unit = config.shared.assignBy;
+    const shop = shopById(data, input.shopId);
+    const when = `${input.date}${at.slice(10)}`;
+    let visit = data.visits.find((v) => v.shopId === shop.id && v.date === input.date && v.status === "prevista");
+    if (visit) {
+      visit.assigned[unit] = input.groupId;
+      const stop = data.deliveries.stops.find((s) => s.id === visit!.stopId);
+      if (stop) stop.assigned[unit] = input.groupId;
+    } else {
+      const ref = `F-${7000 + data.deliveries.stops.length}`;
+      const result = addDeliveries(data.deliveries, config.shared, [{ client: shop.name, address: shop.address, invoiceRef: ref, date: input.date, groupId: input.groupId, lines: [{ name: "Pedido de reposición", qty: 2, price: 40 }] }], when, "Entrega simulada");
+      data.deliveries = result.data;
+      const stop = data.deliveries.stops.find((s) => s.docs.some((d) => d.invoiceRef === ref))!;
+      visit = addVisit(data, config, { shopId: shop.id, date: input.date, groupId: input.groupId, stopId: stop.id }, when);
+    }
+    moveTo(data, config, input.date, when);
+    data.log.unshift({ at: when, text: `Demostración: nueva visita a ${shop.name} con ${visitGroup(data, config, visit)?.name}.` });
+  });
+export const skipDays = (source: PickupData, config: PickupConfig, days: number, at: string) =>
+  edit(source, (data) => {
+    const date = addDays(data.today, days);
+    moveTo(data, config, date, `${date}${at.slice(10)}`);
+  });
+
+export const visitOrders = (data: PickupData, visitId: string) => data.orders.filter((o) => o.task?.visitId === visitId || o.attempts.some((a) => a.visitId === visitId));
+export const pendingUnits = (order: Order) => quantities(order).shop;

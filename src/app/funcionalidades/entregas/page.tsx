@@ -182,13 +182,13 @@ export default function Page() {
         <div className="container-page">
           <SectionHeading eyebrow="Relacionadas" title="Funcionalidades que acompañan a Entregas" />
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map(({ icon: Icon, title, text }) => (
+            {related.map(({ icon: Icon, title, text, href }) => (
               <li key={title} className="flex gap-4 rounded-2xl bg-white p-5 shadow-card">
                 <Icon className="size-9 shrink-0 text-brand-600" strokeWidth={1.6} aria-hidden="true" />
                 <div>
                   <h3 className="font-bold">{title}</h3>
                   <p className="text-ink-500">{text}</p>
-                  <p className="mt-1 text-sm font-semibold text-brand-600">En preparación</p>
+                  {href ? <a href={href} className="inline-flex min-h-11 items-center font-semibold text-brand-600 underline">Ver {title}</a> : <p className="mt-1 text-sm font-semibold text-brand-600">En preparación</p>}
                 </div>
               </li>
             ))}

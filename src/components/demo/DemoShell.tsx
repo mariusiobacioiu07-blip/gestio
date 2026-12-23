@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
+import { Welcome } from "@/components/help/Welcome";
 import { buttonClass } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 
@@ -42,10 +43,11 @@ export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, 
           </ul>
         </nav>
       </header>
-      <main id="contenido" className="container-page pt-3 pb-16">
+      <main id="contenido" className="container-page pt-3 pb-28">
         <p className="mb-4 text-sm text-ink-500">
-          Datos ficticios. Todo ocurre en tu navegador: no se envía ni se guarda nada, y se pierde al recargar.
+          Datos ficticios. Todo ocurre en tu navegador: no se envía nada y la demostración se pierde al recargar.
         </p>
+        <Welcome />
         {children}
       </main>
     </div>

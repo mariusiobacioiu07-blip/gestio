@@ -61,7 +61,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
   const types = scanTypes(config);
   const stop = "id" in screen ? data.stops.find((s) => s.id === screen.id) : undefined;
   const back = (to: Screen, text = "Mi jornada") => (
-    <button type="button" onClick={() => go(to)} className="flex min-h-11 items-center gap-2 font-semibold text-brand-600">
+    <button type="button" data-tour="volver-movil" onClick={() => go(to)} className="flex min-h-11 items-center gap-2 font-semibold text-brand-600">
       <ArrowLeft className="size-5" aria-hidden="true" /> {text}
     </button>
   );
@@ -75,7 +75,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
   const connection = <DeviceBar {...{ online, failNext, outbox, synced, notice, setOnline, setFailNext, retry }} />;
 
   const newButton = creators && (
-    <button type="button" onClick={() => go({ name: "new" })} className={buttonClass(config.quickOnly ? "primary" : "outline", "lg", "w-full")}>
+    <button type="button" data-tour="nueva-movil" onClick={() => go({ name: "new" })} className={buttonClass(config.quickOnly ? "primary" : "outline", "lg", "w-full")}>
       <Plus className="size-6" aria-hidden="true" /> Nueva entrega
     </button>
   );
@@ -148,7 +148,7 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
               {perDoc && block.length > 1 && <p className="text-sm text-ink-500">Agrupa {block.length} facturas: se confirman juntas.</p>}
               {docList(block)}
               {perDoc && open && (
-                <button type="button" className={buttonClass("primary", "md", "mt-2 w-full")} onClick={() => confirm(block)}>Confirmar<span className="sr-only"> {name}</span></button>
+                <button type="button" data-tour="confirmar" className={buttonClass("primary", "md", "mt-2 w-full")} onClick={() => confirm(block)}>Confirmar<span className="sr-only"> {name}</span></button>
               )}
               {joinable(block).length > 0 && (
                 <button type="button" className={buttonClass("soft", "md", "mt-2 w-full")} onClick={() => go({ name: "confirm", id: stop.id, docIds: joinable(block).map((d) => d.id) })}>Añadir mi registro<span className="sr-only"> de {name}</span></button>
@@ -157,14 +157,14 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
           );
         })}
         {pending.length > 0 && (!perDoc || (config.confirmAll && openBlocks.length > 1)) && (
-          <button type="button" className={buttonClass("primary", "lg", "w-full")} onClick={() => confirm(pending)}>
+          <button type="button" data-tour="confirmar" className={buttonClass("primary", "lg", "w-full")} onClick={() => confirm(pending)}>
             <Check className="size-6" aria-hidden="true" /> {perDoc ? "Confirmar todo lo pendiente" : "Confirmar entrega"}
           </button>
         )}
         {data.incidents.filter((i) => i.stopId === stop.id).map((i) => (
           <p key={i.id} className="rounded-xl bg-amber-50 p-3 text-sm"><b>{i.title}:</b> {i.detail} <span className="text-ink-500">· {workerName(data, i.by)}</span></p>
         ))}
-        <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "incident", id: stop.id })}>
+        <button type="button" data-tour="incidencia" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "incident", id: stop.id })}>
           <TriangleAlert className="size-5" aria-hidden="true" /> Registrar incidencia
         </button>
       </>
@@ -217,10 +217,10 @@ function Phone({ title, group, member }: { title: string; group: Group; member: 
         ) : (
           <>
             {!mine.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay entregas asignadas para esta jornada.</p>}
-            <ol className="space-y-2">
+            <ol className="space-y-2" data-tour="visitas-movil">
               {mine.map((s, i) => (
                 <li key={s.id} className="flex gap-2">
-                  <button type="button" onClick={() => go({ name: "stop", id: s.id })} className="flex min-h-18 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-card">
+                  <button type="button" data-tour={s.docs.some((d) => !s.resolutions[d.id]) ? "visita-pendiente" : undefined} onClick={() => go({ name: "stop", id: s.id })} className="flex min-h-18 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-card">
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight font-bold">{shopOf(data, s).name}</span>

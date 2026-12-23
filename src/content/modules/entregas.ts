@@ -4,7 +4,7 @@ import {
   Plug, QrCode, ScanBarcode, Server, Settings2, Smartphone, Truck, Undo2, Upload, Users, Route, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 
-type Card = { icon: LucideIcon; title: string; text: string };
+type Card = { icon: LucideIcon; title: string; text: string; href?: string };
 
 export const benefits: Card[] = [
   { icon: Settings2, title: "A la medida de cada empresa", text: "Cada una elige qué pide a sus trabajadores y qué se hace después." },
@@ -52,7 +52,7 @@ export const automations = [
 export const integrations = ["WhatsApp Business", "Correo electrónico", "Google Drive", "Microsoft OneDrive", "Dropbox", "ERP", "Servidor propio", "API", "Webhooks"];
 
 export const related: Card[] = [
-  { icon: Truck, title: "Recogidas", text: "Planificación y registro de recogidas." },
+  { icon: Truck, title: "Recogidas", text: "Planificación y registro de recogidas.", href: "/funcionalidades/recogidas" },
   { icon: TriangleAlert, title: "Incidencias", text: "Problemas en ruta, con foto y seguimiento." },
   { icon: Undo2, title: "Devoluciones", text: "Motivo y estado de cada devolución." },
   { icon: Route, title: "Gestión de rutas", text: "Paradas y asignación al equipo." },
@@ -75,7 +75,7 @@ export const worker = [
 export const confirmationIcon = PackageCheck;
 
 export const faqs = [
-  { question: "¿Puedo usar Entregas hoy?", answer: "Todavía no. Puedes probar la demostración, que funciona con datos ficticios y no envía ni guarda nada." },
+  { question: "¿Puedo usar Entregas hoy?", answer: "Todavía no. Puedes probar la demostración, que funciona con datos ficticios, no envía nada y se pierde al recargar." },
   { question: "Solo quiero dejar de usar WhatsApp. ¿Me sirve?", answer: "Está previsto un modo rápido: abrir la aplicación, fotografiar el documento, confirmar y enviar, sin cargar rutas ni clientes antes." },
   { question: "¿Hay que usar todas las opciones?", answer: "No. La idea es que cada empresa active solo lo que necesite y pueda cambiarlo más adelante." },
   { question: "¿Las integraciones funcionan ya?", answer: "No. WhatsApp, correo, almacenamiento en la nube, ERP, API y webhooks están previstos y en la demostración solo se simulan." },

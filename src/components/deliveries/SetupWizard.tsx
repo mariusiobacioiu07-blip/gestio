@@ -4,6 +4,9 @@ import { ArrowLeft, ArrowRight, Check, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RulesEditor } from "@/components/demo/RulesEditor";
 import { Badge, Choice, Panel, ProgressBar, Segmented } from "@/components/demo/ui";
+import { AssistantButton } from "@/components/help/Assistant";
+import { useHelpSteps } from "@/components/help/HelpProvider";
+import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
 import {
   actions, actionsFor, conditions, confirmLevels, controlDetails, destinations, fileKeys, introMethods, outcomeGroups,
@@ -14,12 +17,15 @@ import { AssignStep, DestinationStep, TagEditor, toggle, type StepProps } from "
 import { ImportSimulator } from "./ImportSimulator";
 
 const titles = ["Plantilla", "Introducción de entregas", "Asignación", "Control de mercancía", "Confirmación", "Destino de la información", "Automatizaciones", "Resumen"];
+/** Ayuda de cada paso. */
+const tips = [undefined, "comun.entrada", "comun.asignacion", "entregas.control", "entregas.requisitos", "entregas.destino", "entregas.reglas"];
 const label = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 const emptyRule: Rule = { id: "", trigger: "completada", condition: "siempre", value: "", action: "archivar", active: true };
 
 export function SetupWizard({ onFinish }: { onFinish: () => void }) {
   const { config, setConfig } = useDeliveries();
   const [step, setStep] = useState(0);
+  useHelpSteps(setStep);
   const top = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const set = (change: Partial<DeliveryConfig>) => setConfig({ ...config, ...change, modified: true });
@@ -37,7 +43,7 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
         <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-sm font-bold text-brand-600">{step === 0 ? "Configura Entregas como al registrar tu empresa" : `Paso ${step} de 7`}</p>
-            <h1 className="text-2xl font-extrabold tracking-tight">{titles[step]}</h1>
+            <div className="flex items-center gap-1"><h1 className="text-2xl font-extrabold tracking-tight">{titles[step]}</h1>{tips[step] && <InfoTip id={tips[step]} />}</div>
           </div>
           <Badge tone="blue">{templateName}{config.modified ? " · modificada" : ""}</Badge>
         </div>
@@ -51,14 +57,15 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
             <p className="mb-3 text-ink-500">
               Se usará {config.modified ? "tu configuración actual" : `la plantilla ${templateName}`}. Podrás ajustarla cuando quieras.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" data-tour="empezar">
               <button type="button" onClick={onFinish} className={buttonClass("primary", "lg", "w-full px-4 sm:w-auto sm:px-6")}><Play className="size-5" aria-hidden="true" /> Empezar la demostración</button>
               <button type="button" onClick={() => setStep(config.modified ? 7 : 1)} className={buttonClass("outline", "lg", "w-full px-4 sm:w-auto sm:px-6")}>Configuración avanzada</button>
             </div>
           </Panel>
+          <AssistantButton />
           <h2 className="pt-2 text-lg font-extrabold">O elige otra plantilla</h2>
           <p className="text-ink-700">Son puntos de partida, no planes comerciales.</p>
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-3" data-tour="plantillas">
             {templates.map((t) => {
               const active = config.template === t.id;
               return (

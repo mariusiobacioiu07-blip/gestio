@@ -4,6 +4,7 @@ import { Building2, Settings2, Smartphone, Warehouse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DemoShell } from "@/components/demo/DemoShell";
 import { Sheet } from "@/components/demo/ui";
+import { useHelpScreen } from "@/components/help/HelpProvider";
 import { buttonClass } from "@/components/ui/Button";
 import { DeliveriesProvider, useDeliveries } from "@/features/deliveries/store";
 import { CompanyView } from "./CompanyView";
@@ -20,21 +21,24 @@ const tabs = [
 type Tab = (typeof tabs)[number]["id"];
 
 function Demo() {
-  const { reset, pending } = useDeliveries();
+  const { reset, pending, config, setConfig } = useDeliveries();
   const [tab, setTab] = useState<Tab>("config");
   const [confirming, setConfirming] = useState(false);
   // Al reiniciar se vuelven a montar las pantallas, sin filtros ni formularios a medias.
   const [round, setRound] = useState(0);
 
+  const show = (next: Tab) => { setTab(next); window.scrollTo({ top: 0, behavior: "instant" }); };
+  useHelpScreen({ module: "entregas", tab, goTo: (id) => show(id as Tab), config, applyConfig: (next) => setConfig(next as typeof config) });
+
   return (
-    <DemoShell name="Entregas" backHref="/funcionalidades/entregas" tabs={[...tabs]} tab={tab} onTab={(t) => { setTab(t); window.scrollTo({ top: 0, behavior: "instant" }); }} onReset={() => setConfirming(true)}>
+    <DemoShell name="Entregas" backHref="/funcionalidades/entregas" tabs={[...tabs]} tab={tab} onTab={show} onReset={() => setConfirming(true)}>
       {pending > 0 && (tab === "empresa" || tab === "almacen") && (
         <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
           Los móviles tienen {pending} operación(es) sin sincronizar: todavía no aparecen aquí.
         </p>
       )}
       <div key={round}>
-        {tab === "config" && <SetupWizard onFinish={() => { setTab("trabajador"); window.scrollTo({ top: 0, behavior: "instant" }); }} />}
+        {tab === "config" && <SetupWizard onFinish={() => show("trabajador")} />}
         {tab === "empresa" && <CompanyView />}
         {tab === "almacen" && <WarehouseView />}
         {/* El móvil se mantiene montado para conservar la pantalla al cambiar de perspectiva. */}

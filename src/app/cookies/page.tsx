@@ -16,12 +16,19 @@ const sections: LegalSection[] = [
   {
     id: "uso",
     title: "2. Uso en este sitio",
-    content: <p>Este sitio no instala cookies ni usa el almacenamiento local del navegador, y no carga publicidad ni analítica.</p>,
+    content: (
+      <>
+        <p>Este sitio no instala cookies y no carga publicidad ni analítica.</p>
+        <p>
+          Si usas los recorridos guiados de la ayuda, tu navegador guarda por qué paso ibas y si ya has cerrado la bienvenida (almacenamiento local, clave «gestio-ayuda»). No incluye datos personales ni lo que escribes en las demostraciones, no se envía a nadie y no se guarda nada si no los usas. Puedes borrarlo desde los ajustes del navegador.
+        </p>
+      </>
+    ),
   },
   {
     id: "cambios",
     title: "3. Cambios",
-    content: <p>Si en el futuro se incorporan cookies, se informará aquí y, cuando sea necesario, se pedirá tu consentimiento antes de usarlas.</p>,
+    content: <p>Si en el futuro se incorporan cookies u otros datos guardados, se informará aquí y, cuando sea necesario, se pedirá tu consentimiento antes de usarlas.</p>,
   },
 ];
 

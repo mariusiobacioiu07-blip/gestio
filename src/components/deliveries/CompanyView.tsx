@@ -102,7 +102,7 @@ export function CompanyView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight">Panel de empresa</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-tour="alta">
           {canCreate && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("new")}><Plus className="size-4" aria-hidden="true" /> Nueva entrega</button>}
           {canImport && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("import")}><Upload className="size-4" aria-hidden="true" /> Importar</button>}
           {config.autoAssign && (
@@ -143,17 +143,17 @@ export function CompanyView() {
         </Panel>
       )}
 
-      <Segmented label="Sección del panel" value={section} onChange={setSection} options={[
+      <div data-tour="secciones"><Segmented label="Sección del panel" value={section} onChange={setSection} options={[
         { id: "entregas", label: "Entregas" },
         { id: "discrepancias", label: disputes ? `Discrepancias (${disputes})` : "Discrepancias" },
         { id: "envios", label: "Envíos" },
         { id: "archivos", label: "Archivos" },
         { id: "automatizaciones", label: "Reglas" },
-      ]} />
+      ]} /></div>
 
       {section === "entregas" && (
         <>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-tour="cifras">
             {counters.map((c) => (
               <li key={c.id} className="flex">
                 <button type="button" aria-pressed={quick === c.id} onClick={() => setQuick(quick === c.id ? "todas" : c.id)}
@@ -166,7 +166,7 @@ export function CompanyView() {
           </ul>
 
           <Panel>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6" data-tour="filtros">
               <label className="relative lg:col-span-2">
                 <span className="sr-only">Buscar cliente, dirección o factura</span>
                 <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-ink-500" aria-hidden="true" />
@@ -238,8 +238,8 @@ export function CompanyView() {
         </>
       )}
 
-      {section === "discrepancias" && <DiscrepanciesSection />}
-      {section === "envios" && <SendsSection />}
+      {section === "discrepancias" && <div data-tour="discrepancias"><DiscrepanciesSection /></div>}
+      {section === "envios" && <div data-tour="envios"><SendsSection /></div>}
       {section === "archivos" && <FilesSection />}
       {section === "automatizaciones" && <RulesSection />}
 

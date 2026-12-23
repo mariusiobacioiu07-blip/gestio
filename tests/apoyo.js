@@ -37,15 +37,16 @@ function contador() {
   };
 }
 
-/** Compila la lógica de una funcionalidad a CommonJS y devuelve cómo importar sus módulos. */
-function cargarLogica(funcionalidad) {
+/** Compila la lógica de una funcionalidad y lo que use de otras; devuelve cómo importar sus módulos («seed», «deliveries/logic», «content/help/es/index»). */
+function cargarLogica(funcionalidad, contenidos = []) {
   const origen = path.join(RAIZ, "src/features", funcionalidad);
   const destino = path.join(SALIDA, `${funcionalidad}-${process.pid}`);
   process.on("exit", () => fs.rmSync(destino, { recursive: true, force: true }));
   const archivos = fs
     .readdirSync(origen)
     .filter((f) => f.endsWith(".ts"))
-    .map((f) => path.join(origen, f));
+    .map((f) => path.join(origen, f))
+    .concat(contenidos.map((f) => path.join(RAIZ, "src", f)));
   execFileSync(
     process.execPath,
     [
@@ -54,7 +55,7 @@ function cargarLogica(funcionalidad) {
       "--outDir",
       destino,
       "--rootDir",
-      origen,
+      path.join(RAIZ, "src"),
       "--module",
       "commonjs",
       "--moduleResolution",
@@ -66,7 +67,8 @@ function cargarLogica(funcionalidad) {
     ],
     { cwd: RAIZ, stdio: "inherit" },
   );
-  return (modulo) => require(path.join(destino, modulo));
+  return (modulo) =>
+    modulo.startsWith("content/") ? require(path.join(destino, modulo)) : require(path.join(destino, "features", modulo.includes("/") ? modulo : `${funcionalidad}/${modulo}`));
 }
 
 /** Parte que corresponde a este proceso cuando una prueba se reparte (PARTE=0/2, 1/2…). */

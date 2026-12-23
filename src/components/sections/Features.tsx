@@ -54,7 +54,7 @@ export function Features() {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <section id="funcionalidades" aria-labelledby="features-title" className="bg-mist">
+    <section id="funcionalidades" data-tour="funcionalidades" aria-labelledby="features-title" className="bg-mist">
       <div className="container-page py-10 lg:pb-12">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h2 id="features-title" className="text-3xl font-extrabold tracking-[-0.03em] sm:text-[2.75rem]">

@@ -29,9 +29,4 @@ export const notices = {
     title: "Inicio de sesión en preparación",
     message: "Las cuentas de empresa y de trabajador aún no existen. Este acceso se activará más adelante.",
   },
-  help: {
-    title: "Centro de ayuda en preparación",
-    message: "Mientras tanto puedes consultar las preguntas frecuentes.",
-    link: { href: "/#preguntas", label: "Ver preguntas" },
-  },
 } satisfies Record<string, Notice>;

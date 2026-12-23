@@ -23,13 +23,13 @@ export function WarehouseView() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <h1 className="text-2xl font-extrabold tracking-tight">Almacén</h1>
-      <dl className="grid grid-cols-3 gap-2 text-center">
+      <dl data-tour="cifras-almacen" className="grid grid-cols-3 gap-2 text-center">
         {[["Uds. en tránsito de vuelta", units(coming)], ["Uds. recibidas", units(received)], ["Visitas sin entregar", undelivered.length]].map(([k, v]) => (
           <div key={k} className="flex flex-col-reverse justify-end rounded-2xl bg-white p-3 shadow-card"><dt className="text-xs font-semibold text-ink-500">{k}</dt><dd className="text-2xl font-extrabold">{v}</dd></div>
         ))}
       </dl>
       <Panel title="Rechazado: en tránsito de vuelta">
-        <ul className="space-y-2">
+        <ul data-tour="devoluciones" className="space-y-2">
           {coming.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
               <span className="min-w-0 text-sm">
@@ -57,7 +57,7 @@ export function WarehouseView() {
         </ul>
       </Panel>
       <Panel title="No entregado: vuelve en el vehículo">
-        <ul className="space-y-1 text-sm">
+        <ul data-tour="no-entregado" className="space-y-1 text-sm">
           {undelivered.map((s) => <li key={s.id}><b>{shop(s.id)}</b> · {quantities(s).undelivered} unidades</li>)}
           {!undelivered.length && <li className="text-ink-500">Nada.</li>}
         </ul>

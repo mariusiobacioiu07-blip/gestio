@@ -1,0 +1,103 @@
+import type { Tip } from "../../../features/help/types";
+
+const e = (option: string, result: string) => ({ option, result });
+const s = (sector: string, text: string) => ({ sector, text });
+
+/** Explicaciones junto a las opciones. Las que empiezan por «comun.» sirven a varios módulos. */
+export const tips: Tip[] = [
+  {
+    id: "comun.entrada", title: "Entrada de trabajo", what: "Cómo llegan los encargos a Gestio. Puedes activar varios métodos.",
+    effects: [e("Activar un método", "Aparece su botón en Empresa y puedes probar la importación."), e("Quitarlo", "Desaparece de Empresa. Lo que ya entró se conserva."), e("Correo, ERP y API", "Aquí se simulan. Todavía no hay conexiones reales.")],
+    examples: [s("Electrodomésticos", "un Excel diario de la marca y alguna orden a mano."), s("Lavandería", "servicios periódicos que se crean solos.")], when: "Empieza con el que ya uses y añade otros cuando los necesites.",
+  },
+  {
+    id: "comun.asignacion", title: "Reparto del trabajo", what: "Decide a quién pertenece cada parada: a una persona, una pareja, una ruta, un vehículo, un equipo o una zona.",
+    effects: [e("Por pareja, ruta o vehículo", "Dos compañeros comparten la jornada y cada uno tiene su móvil."), e("Asignar por zona", "Lo nuevo se reparte según la dirección. Se puede cambiar después."), e("Orden libre", "El trabajador puede cambiar el orden de las paradas."), e("Trabajo sin asignar", "Cualquiera puede coger una parada libre.")],
+    examples: [s("Muebles", "conductor y ayudante en pareja."), s("Paquetería", "por zona, con mucho volumen.")], when: "Elige lo que ya hacéis hoy. Cambiarlo más tarde no borra nada.",
+  },
+  {
+    id: "entregas.control", title: "Control de mercancía", what: "Marca el detalle que debe revisar el trabajador antes de confirmar.",
+    effects: [e("Confirmación general", "Un botón por visita. Rápido, pero no dice qué producto tuvo problemas."), e("Por factura, pedido o albarán", "Se confirma cada documento por separado."), e("Contar, escanear o leer series", "Más seguridad y más tiempo en cada parada.")],
+    examples: [s("Paquetería", "confirmación general."), s("Electrodomésticos", "por factura y con número de serie.")], when: "Pide más detalle si equivocarse de producto sale caro.",
+  },
+  {
+    id: "entregas.requisitos", title: "Pruebas de la entrega", what: "Qué debe aportar el trabajador según el resultado.",
+    effects: [e("Obligatorio", "No se puede confirmar sin ello."), e("Opcional", "Aparece, pero se puede dejar vacío."), e("No", "No se muestra.")],
+    examples: [s("Bebidas", "firma y foto del albarán."), s("Paquetería", "un código PIN en lugar de firma.")], when: "Haz obligatorio solo lo que vayas a consultar si hay una reclamación.",
+  },
+  {
+    id: "entregas.destino", title: "Destino de la documentación", what: "A dónde iría la información, con qué nombre de archivo y si alguien la revisa antes.",
+    effects: [e("Con revisión", "Los documentos esperan tu aprobación."), e("Sin revisión", "Se envían al sincronizar el móvil."), e("Los envíos", "Se simulan: no sale nada de tu navegador.")],
+    examples: [s("Reparto", "copia a facturación y archivo por cliente."), s("Alimentación", "aviso a calidad si algo llega dañado.")], when: "Activa la revisión si los albaranes suelen llegar con errores.",
+  },
+  {
+    id: "entregas.reglas", title: "Automatizaciones", what: "Una regla dice cuándo, con qué condición y qué se hace.",
+    effects: [e("Activa", "Se ejecuta cuando los datos llegan a la empresa."), e("Desactivada", "Se guarda, pero no hace nada."), e("Impedir la confirmación", "Se comprueba en el móvil, antes de confirmar.")],
+    examples: [s("Muebles", "si algo llega dañado, avisar al responsable."), s("Reparto", "al acabar el día, generar un informe.")], when: "Cuando una persona haga siempre lo mismo ante la misma situación.",
+  },
+  {
+    id: "recogidas.perfil", title: "Tu actividad", what: "Prepara las condiciones habituales de cada tipo de recogida.",
+    effects: [e("Elegir una actividad", "Cambia solo las condiciones de este paso. Puedes retocarlas una a una."), e("Residuos", "No está incluido: necesita documentación propia.")],
+    examples: [s("Reparación", "accesorios y estado del equipo."), s("Lavandería", "sacos, con el peso confirmado en destino.")], when: "Al empezar, antes de tocar las condiciones.",
+  },
+  {
+    id: "recogidas.condiciones", title: "Condiciones de recogida", what: "Lo que el trabajador comprueba antes de cargar. Se aplica a toda la empresa, salvo que un producto o una orden digan otra cosa.",
+    effects: [e("Obligatorio", "Si no se cumple, se aplica lo que hayas elegido más abajo: bloquear, pedir permiso o abrir una incidencia."), e("Opcional", "Se puede contestar, pero no detiene la recogida."), e("Informativo", "Solo se muestra."), e("No", "No aparece.")],
+    examples: [s("Electrodomésticos", "embalaje original solo en los productos nuevos."), s("Maquinaria", "vaciado de agua obligatorio.")], when: "Haz obligatorio lo que haría que el destino rechazara la mercancía.",
+  },
+  {
+    id: "recogidas.incumplimiento", title: "Si no se cumple algo obligatorio", what: "Qué ocurre cuando falta una condición obligatoria.",
+    effects: [e("Impedir la recogida", "No se recoge. Se registra el motivo y la orden sigue pendiente."), e("Pedir autorización", "Alguien decide antes de cargar. Sin respuesta, no hay permiso."), e("Recoger con incidencia", "Se recoge y la oficina lo revisa después.")],
+    examples: [s("Devoluciones a fábrica", "bloquear si falta el embalaje."), s("Reparación", "recoger con incidencia si falta un cable.")], when: "Bloquea si volver con el producto sería peor que dejarlo.",
+  },
+  {
+    id: "recogidas.pruebas", title: "Firmas y pruebas", what: "Qué se pide a cada parte. Puede ser distinto si se recoge y si no.",
+    effects: [e("Obligatorio", "Hace falta para guardar. Si la tienda se niega, se registra una excepción con su motivo."), e("Opcional", "Se ofrece sin exigirlo."), e("Papel sellado", "Una foto del documento con el sello de la tienda.")],
+    examples: [s("Grandes superficies", "sello y nombre del encargado."), s("Tiendas pequeñas", "firma en pantalla.")], when: "Pide también una prueba cuando no se recoge: demuestra que se acudió.",
+  },
+  {
+    id: "recogidas.copia", title: "Copia de la tienda", what: "Cómo se queda la tienda con su justificante.",
+    effects: [e("Varios canales", "El trabajador puede usar cualquiera de los elegidos."), e("Ninguno", "Solo queda el expediente interno."), e("En la demostración", "Impresión, QR, PDF y envíos se simulan."), e("Contenido", "Nunca incluye notas internas.")],
+    examples: [s("Reparto", "papel impreso en ruta."), s("Paquetería", "un código QR en la pantalla.")], when: "Elige lo que la tienda te pida hoy.",
+  },
+  {
+    id: "recogidas.imprevistas", title: "Recogidas imprevistas", what: "En la tienda aparece algo que no estaba en la lista.",
+    effects: [e("Prohibidas", "El móvil no ofrece la opción."), e("Con autorización", "El trabajador la pide y espera. El silencio no es un permiso."), e("Permitidas", "La orden se crea al momento, con el nombre de quien la añadió."), e("Aprobar", "Da permiso, pero no significa que se haya recogido.")],
+    examples: [s("Electrodomésticos", "una segunda avería: con autorización."), s("Palés", "envases vacíos: permitidas.")], when: "Con autorización es lo más prudente si cargar algo de más tiene coste.",
+  },
+  {
+    id: "recogidas.reprogramar", title: "Volver a recoger", what: "Qué pasa con una orden después de un intento fallido. Conserva su número y no se escribe otra vez.",
+    effects: [e("Decide la oficina", "Espera en Pendientes hasta que alguien elija."), e("Próxima visita automática", "Se añade sola a la siguiente visita a esa tienda."), e("Fecha concreta", "Nunca se adelanta a la primera fecha posible."), e("Sin fecha o en espera", "No entra en ninguna visita.")],
+    examples: [s("Reparto semanal", "próxima visita: ya se va a pasar."), s("Muebles", "fecha concreta, acordada con la tienda.")], when: "Usa la automática si visitas las tiendas a menudo. Gestio no crea viajes por su cuenta.",
+  },
+  {
+    id: "recogidas.avisos", title: "Avisos de órdenes atascadas", what: "Señalan lo que lleva demasiado tiempo o falla siempre por lo mismo.",
+    effects: [e("Con un número", "La orden aparece marcada al llegar a él."), e("Con 0", "Ese aviso se desactiva."), e("Siempre", "Ningún aviso cancela ni pausa la orden.")],
+    examples: [s("Electrodomésticos", "tres veces «no preparado»: toca llamar a la tienda.")], when: "Ponlos algo por encima de lo que tardáis normalmente.",
+  },
+  {
+    id: "recogidas.recepcion", title: "Recepción y control", what: "Recoger no es recibir. La mercancía está en tránsito hasta que llega y alguien la comprueba.",
+    effects: [e("Control simple", "Quien recibe también verifica."), e("Doble control", "Verifica otra persona."), e("Exigir la serie", "Hay que leerla en cada producto que la tenga."), e("Diferencias", "Lo que falta, sobra o no coincide lo resuelve la oficina con un motivo.")],
+    examples: [s("Informática", "doble control y serie."), s("Palés", "control simple, por cantidad.")], when: "Usa el doble control solo si hay dos personas: con una, las órdenes no se podrían cerrar.",
+  },
+  {
+    id: "recogidas.envios", title: "Expediente y copia", what: "El expediente interno va a la empresa. La copia de la tienda es otro documento.",
+    effects: [e("Expediente interno", "Incluye notas, historial e incidencias."), e("Copia de la tienda", "Solo lo que la tienda debe ver."), e("Si un envío falla", "Se reintenta sin duplicarlo."), e("En la demostración", "No se envía nada de verdad.")],
+    examples: [s("Reparto", "expediente a administración y copia impresa a la tienda.")], when: "Activa la revisión si quieres comprobar el expediente antes de enviarlo.",
+  },
+  {
+    id: "recogidas.reglas", title: "Reglas de Recogidas", what: "Una regla dice cuándo, con qué condición y qué se hace.",
+    effects: [e("Activa", "Se ejecuta cuando los datos llegan a la empresa."), e("Desactivada", "Se guarda, pero no hace nada."), e("Límite", "Ninguna regla puede anular una orden.")],
+    examples: [s("Reparto", "al tercer intento fallido, avisar al responsable.")], when: "Cuando una persona haga siempre lo mismo ante la misma situación.",
+  },
+  {
+    id: "recogidas.discrepancias", title: "Registros distintos", what: "Dos móviles han contado cosas diferentes sobre el mismo intento.",
+    effects: [e("Mientras se decide", "Las unidades en duda no se cuentan como recogidas ni se pueden cerrar."), e("Al elegir un registro", "Ese es el que vale. El otro queda en el historial.")],
+    examples: [s("Reparto en pareja", "uno dice tres unidades y el otro dos.")], when: "Pregunta a los dos y mira las fotos antes de decidir.",
+  },
+  {
+    id: "recogidas.anulacion", title: "Anular una orden", what: "Una orden solo se anula si alguien lo pide y la oficina lo valida.",
+    effects: [e("Al registrar la petición", "La orden se pausa."), e("Validar", "Se anula lo que sigue en la tienda."), e("Rechazar", "La orden sigue como antes."), e("Lo que está en camino", "No se anula: tiene que recibirse o devolverse.")],
+    examples: [s("Electrodomésticos", "la tienda ha vendido el producto que iba a devolver.")], when: "Solo con una petición clara. Que la tienda no conteste no es una petición.",
+  },
+];

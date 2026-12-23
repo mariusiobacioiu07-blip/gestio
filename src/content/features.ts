@@ -25,7 +25,7 @@ export type Feature = { name: string; icon: LucideIcon; summary: string; href?: 
 /** Las seis primeras, en el mismo orden que la referencia visual. */
 export const primaryFeatures: Feature[] = [
   { name: "Entregas", icon: Truck, summary: "Seguimiento de cada entrega, con su estado y su confirmación.", href: "/funcionalidades/entregas" },
-  { name: "Recogidas", icon: Package, summary: "Planificación y registro de recogidas asignadas a cada trabajador." },
+  { name: "Recogidas", icon: Package, summary: "Planificación y registro de recogidas asignadas a cada trabajador.", href: "/funcionalidades/recogidas" },
   { name: "Incidencias", icon: TriangleAlert, summary: "Aviso de problemas en ruta con descripción, foto y seguimiento." },
   { name: "Documentación", icon: FileText, summary: "Albaranes y justificantes asociados a cada servicio." },
   { name: "Gestión de almacén", icon: Warehouse, summary: "Control de entradas, salidas y preparación de mercancía." },

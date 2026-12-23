@@ -1,8 +1,8 @@
-import { ComingSoonButton, type Notice } from "@/components/ui/ComingSoon";
+import { HelpButton } from "@/components/help/HelpProvider";
 import { Logo } from "@/components/ui/Logo";
-import { notices, site } from "@/content/site";
+import { site } from "@/content/site";
 
-type Item = { label: string } & ({ href: string } | { notice: Notice });
+type Item = { label: string } & ({ href: string } | { help: true });
 
 const columns: { title: string; items: Item[] }[] = [
   {
@@ -18,7 +18,7 @@ const columns: { title: string; items: Item[] }[] = [
     title: "Contacto y ayuda",
     items: [
       { label: "Contacto", href: site.contactHref },
-      { label: "Ayuda", notice: notices.help },
+      { label: "Ayuda", help: true },
       { label: "Preguntas frecuentes", href: "/#preguntas" },
     ],
   },
@@ -56,9 +56,9 @@ export function Footer() {
                       {item.label}
                     </a>
                   ) : (
-                    <ComingSoonButton notice={item.notice} className={linkClass}>
+                    <HelpButton className={linkClass}>
                       {item.label}
-                    </ComingSoonButton>
+                    </HelpButton>
                   )}
                 </li>
               ))}

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { HelpProvider } from "@/components/help/HelpProvider";
 import { ComingSoonProvider } from "@/components/ui/ComingSoon";
 import { site } from "@/content/site";
 import "./globals.css";
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" className={inter.variable} data-scroll-behavior="smooth">
       <body>
-        <ComingSoonProvider>{children}</ComingSoonProvider>
+        <ComingSoonProvider>
+          <HelpProvider>{children}</HelpProvider>
+        </ComingSoonProvider>
       </body>
     </html>
   );

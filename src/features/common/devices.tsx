@@ -22,6 +22,8 @@ export type DeviceState<Data, Config, Op> = {
   devices: Record<DeviceId, Device<Data, Op>>;
   config: Config;
   failSend: boolean;
+  /** Día en que empezó la demostración: al reiniciar se vuelve a él aunque se haya avanzado. */
+  start: string;
   /** Ya se ha hecho algo: cambiar la configuración no debe rehacer los datos de ejemplo. */
   touched: boolean;
 };
@@ -33,7 +35,6 @@ export type DeviceAction<Data, Config, Op> =
   | { type: "online"; device: DeviceId; online: boolean }
   | { type: "office"; change: (data: Data) => Data }
   | { type: "config"; config: Config }
-  | { type: "load"; server: Data; config: Config }
   | { type: "failSend"; value: boolean }
   | { type: "deliver" }
   | { type: "reset" };
@@ -64,7 +65,7 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
 
   function initial(today: string): State {
     const config = structuredClone(options.defaultConfig);
-    return { server: options.load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: false };
+    return { start: today, server: options.load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: false };
   }
 
   const patch = (state: State, id: DeviceId, change: Partial<Device<Data, Op>>): State => ({ ...state, devices: { ...state.devices, [id]: { ...state.devices[id], ...change } } });
@@ -97,14 +98,12 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
         return { ...state, server: action.change(state.server), touched: true };
       case "config":
         return { ...state, config: action.config, server: state.touched ? state.server : options.load(options.today(state.server), action.config) };
-      case "load":
-        return { ...state, server: action.server, config: action.config, devices: { a: newDevice(), b: newDevice() }, failSend: false, touched: true };
       case "failSend":
         return { ...state, failSend: action.value };
       case "deliver":
         return { ...state, server: options.deliverSends(state.server, state.failSend, now(state.server)), failSend: false };
       case "reset":
-        return initial(options.today(state.server));
+        return initial(state.start);
     }
   }
 

@@ -1,0 +1,26 @@
+import type { TreeNode } from "../../../features/help/types";
+
+const topics = { label: "Otros temas", node: "general" };
+/** Primeras preguntas según dónde se abre la ayuda. */
+export const roots: Record<string, string> = {
+  general: "general", entregas: "entregas", recogidas: "recogidas",
+  "entregas.config": "entregas.config", "entregas.empresa": "entregas.empresa", "entregas.trabajador": "entregas.trabajador", "entregas.almacen": "entregas.almacen",
+  "recogidas.config": "recogidas.config", "recogidas.empresa": "recogidas.empresa", "recogidas.trabajador": "recogidas.trabajador", "recogidas.almacen": "recogidas.almacen",
+};
+export const tree: TreeNode[] = [
+  { id: "general", text: "¿Sobre qué necesitas ayuda?", options: [{ label: "Entregas", node: "entregas" }, { label: "Recogidas", node: "recogidas" }, { label: "Qué puedo probar", article: "general.demo" }, { label: "Precio y contratación", node: "general.contratar" }, { label: "Privacidad y datos", article: "general.datos" }] },
+  { id: "general.contratar", text: "¿Qué quieres saber?", options: [{ label: "Si ya se puede contratar", article: "general.contratar" }, { label: "Cuánto costará", article: "general.precio" }, { label: "Conexión con otros programas", article: "general.integraciones" }, topics] },
+
+  { id: "entregas", text: "Entregas: ¿qué papel tienes?", options: [{ label: "Configuro la empresa", node: "entregas.config" }, { label: "Estoy en la oficina", node: "entregas.empresa" }, { label: "Reparto", node: "entregas.trabajador" }, { label: "Estoy en el almacén", node: "entregas.almacen" }, topics] },
+  { id: "entregas.config", text: "Estás configurando Entregas. ¿Qué necesitas?", options: [{ label: "Que me recomiende algo", article: "entregas.recomendada" }, { label: "Elegir qué pruebas se piden", article: "entregas.requisitos" }, { label: "Repartir el trabajo", article: "entregas.asignar" }, { label: "Solo sustituir WhatsApp", article: "entregas.rapido" }, topics] },
+  { id: "entregas.empresa", text: "Estás en la oficina. ¿Qué quieres hacer?", options: [{ label: "Crear una entrega", article: "entregas.crear" }, { label: "Resolver una discrepancia", article: "entregas.discrepancias" }, { label: "Ver los envíos", article: "entregas.envios" }, { label: "Hacer el recorrido", tour: "entregas.empresa" }, topics] },
+  { id: "entregas.trabajador", text: "Estás en el móvil del trabajador. ¿Qué ha pasado?", options: [{ label: "Se ha entregado", article: "entregas.confirmar" }, { label: "Rechazan una parte", article: "entregas.parcial" }, { label: "No hay nadie", article: "entregas.ausente" }, { label: "No me deja confirmar", article: "entregas.no-confirma" }, { label: "No hay cobertura", article: "entregas.sin-cobertura" }, { label: "Hacer el recorrido", tour: "entregas.trabajador" }, topics] },
+  { id: "entregas.almacen", text: "Estás en el almacén de Entregas. ¿Qué necesitas?", options: [{ label: "Recibir lo rechazado", article: "entregas.devoluciones" }, { label: "Hacer el recorrido", tour: "entregas.almacen" }, topics] },
+
+  { id: "recogidas", text: "Recogidas: ¿qué papel tienes?", options: [{ label: "Configuro la empresa", node: "recogidas.config" }, { label: "Estoy en la oficina", node: "recogidas.empresa" }, { label: "Hago la recogida", node: "recogidas.trabajador" }, { label: "Estoy en el almacén", node: "recogidas.almacen" }, topics] },
+  { id: "recogidas.config", text: "Estás configurando Recogidas. ¿Qué necesitas?", options: [{ label: "Que me recomiende algo", article: "recogidas.recomendada" }, { label: "Exigir condiciones", article: "recogidas.condiciones" }, { label: "Avisos de órdenes antiguas", article: "recogidas.avisos" }, { label: "Servicios periódicos", article: "recogidas.periodica" }, topics] },
+  { id: "recogidas.empresa", text: "Estás en la oficina. ¿Qué quieres hacer?", options: [{ label: "Crear una orden", article: "recogidas.crear" }, { label: "Volver a programar una", article: "recogidas.reprogramar" }, { label: "Responder a un permiso", article: "recogidas.permisos" }, { label: "Anular una orden", article: "recogidas.anular" }, { label: "Hacer el recorrido", tour: "recogidas.empresa" }, topics] },
+  { id: "recogidas.trabajador", text: "Estás en la tienda. ¿Qué ha pasado?", options: [{ label: "Me lo llevo", article: "recogidas.recoger" }, { label: "No me lo pueden dar", node: "recogidas.fallo" }, { label: "Me dan otra cosa", article: "recogidas.imprevista" }, { label: "Necesito un justificante", article: "recogidas.justificante" }, { label: "Hacer el recorrido", tour: "recogidas.trabajador" }, topics] },
+  { id: "recogidas.fallo", text: "¿Qué ocurre exactamente?", options: [{ label: "Está cerrado o no hay nadie", article: "recogidas.no-recoger" }, { label: "Solo me dan una parte", article: "recogidas.parcial" }, { label: "Falta el embalaje u otra condición", article: "recogidas.embalaje" }, { label: "Quiero que firmen que he ido", article: "recogidas.sello" }] },
+  { id: "recogidas.almacen", text: "Estás en el almacén. ¿Qué necesitas?", options: [{ label: "Recibir mercancía", article: "recogidas.recibir" }, { label: "Algo no cuadra", article: "recogidas.diferencias" }, { label: "Entender los estados", article: "recogidas.transito" }, { label: "Hacer el recorrido", tour: "recogidas.almacen" }, topics] },
+];
