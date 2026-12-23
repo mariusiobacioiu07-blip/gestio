@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.1 (Entregas) con resolución de discrepancias; pendiente de aprobación
+Última actualización: 23-12-2026 · Fase 2.1 (Entregas) aprobada y cerrada; a la espera de instrucciones de la fase 2.2
 
 ## Normas de trabajo
 
@@ -32,10 +32,9 @@ Componentes previstos:
 ## Estado actual
 
 - **Fase 1:** terminada y aprobada.
-- **Fase 2.1 (Entregas):** terminada como demostración visual con datos ficticios. Publicada en
-  `main` con autorización del propietario (23-12-2026). Revisada por él: pidió diez correcciones,
-  hechas y publicadas. Después pidió resolver los registros dobles (coincidencias y discrepancias),
-  también con publicación autorizada. **Pendiente de su aprobación.**
+- **Fase 2.1 (Entregas):** terminada, publicada en `main` y **aprobada por el propietario** como
+  demostración interactiva (23-12-2026). No modificar sin que lo pida.
+- **Fase 2.2:** sin instrucciones todavía. **No empezar.**
 - **Publicaciones:** cada una se autoriza aparte. Las autorizaciones de la fase 2.1 no valen para
   las siguientes.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -119,8 +118,22 @@ la tarjeta "Entregas" y el botón "Ver demo" de la portada.
 | `features/deliveries/service.ts` | Acciones de oficina y almacén | Se sustituye por la API |
 | `features/deliveries/store.tsx` | Estado, dos móviles con su propia cola y envíos simulados | Se sustituye por la sincronización |
 
-Reutilizable en otros módulos: `components/demo/` (armazón con perspectivas y reinicio, paneles,
-campos, ventanas, fotos y firma simuladas) y la estructura de página comercial.
+### Qué se reutiliza en las próximas funcionalidades
+
+Conservar por decisión del propietario. No borrar ni rehacer sin motivo.
+
+| Pieza | Dónde | Estado |
+|---|---|---|
+| Armazón de demostración, paneles, campos, ventanas, fotos y firma | `components/demo/` | Genérico, se usa tal cual |
+| Estructura de página comercial | `app/funcionalidades/entregas/`, `content/modules/` | Copiar el patrón |
+| Asistente y plantillas | `SetupWizard.tsx`, `config.ts` | Ligado a Entregas |
+| Dos móviles, trabajo sin cobertura y cola | `store.tsx` | Ligado a Entregas |
+| Reglas, archivos con nombre y envíos | `logic.ts`, `Sends.tsx` | Ligado a Entregas |
+| Coincidencias y discrepancias | `discrepancies.ts`, `Discrepancies.tsx` | Ligado a Entregas |
+| Importación y escaneo | `ImportSimulator.tsx`, `ScanSimulator.tsx` | Ligado a Entregas |
+
+Lo «ligado a Entregas» usa sus tipos de datos (visitas, facturas, líneas). Al llegar la siguiente
+funcionalidad hay que extraer la parte común en lugar de copiarla, y repetir las pruebas de Entregas.
 
 La separación facilita el cambio, pero no lo hace automático: las pantallas dan por hecho que los
 datos están disponibles al instante y habrá que añadirles estados de carga y de error.
@@ -176,19 +189,30 @@ datos están disponibles al instante y habrá que añadirles estados de carga y 
 - El responsable que resuelve una discrepancia se elige de una lista ficticia: no hay usuarios ni
   permisos. Solo puede validar una de las versiones; no puede corregirlas ni reabrir la decisión.
 
-### Pendiente de implementar de verdad
+### Mejoras pendientes para la versión real
 
-- [ ] Autenticación, roles y aislamiento de datos entre empresas.
+Prioritarias, señaladas por el propietario al cerrar la fase:
+
+- [ ] **Corrección manual de discrepancias:** registrar una versión corregida cuando ninguna de las
+      recibidas sea exacta, conservando las originales, el autor de la corrección y el motivo.
+- [ ] **Reapertura de decisiones:** reabrir una discrepancia resuelta, con motivo e historial, y
+      rectificar mercancía, estadísticas y envíos sin duplicarlos.
+- [ ] **Permisos reales:** autenticación, roles (quién registra, resuelve, corrige y reabre) y
+      aislamiento de datos entre empresas.
+- [ ] **Pruebas en Safari** con iPhone real, y en Android real. Hasta ahora solo se ha usado Chromium.
+
+Resto:
+
 - [ ] Base de datos, API y almacenamiento de fotos y firmas.
-- [ ] PWA con almacenamiento local, sincronización y resolución de conflictos entre dos móviles.
-- [ ] Discrepancias: permiso para resolver, historial inalterable y decidir si se admite una versión
-      corregida cuando ninguna es exacta.
+- [ ] Historial inalterable de registros y decisiones.
+- [ ] PWA con almacenamiento local y sincronización entre dispositivos reales.
 - [ ] Importadores de PDF, Excel y CSV; lectura de códigos y reconocimiento de documentos.
 - [ ] WhatsApp Business, correo, Drive, OneDrive, Dropbox, ERP, API y webhooks (requieren
       cuentas, costes y revisión de condiciones).
 - [ ] Editor de reglas con varias condiciones y ejecución en servidor.
+- [ ] Pruebas automáticas dentro del repositorio: las de esta fase se ejecutaron fuera y no se
+      conservan en él.
 - [ ] Textos legales sobre fotos, firmas, ubicación y datos de clientes antes de usar datos reales.
-- [ ] Probar en iPhone (Safari) y Android reales.
 - [ ] Contrastar el flujo con empresas de reparto antes de construir el servidor.
 
 ## Identidad visual
@@ -245,7 +269,7 @@ entrada.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Web comercial y páginas legales | Publicada |
-| 2.1 | Entregas: página comercial y demostración con datos ficticios | Publicada, pendiente de aprobación |
+| 2.1 | Entregas: página comercial y demostración con datos ficticios | Aprobada y cerrada (23-12-2026) |
 | 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 
