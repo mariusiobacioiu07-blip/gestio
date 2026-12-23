@@ -6,7 +6,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 
 /** Armazón de una demostración interactiva: barra, perspectivas, reinicio y aviso. */
-export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, onReset, note = "Datos ficticios. Todo ocurre en tu navegador: no se envía nada y la demostración se pierde al recargar.", children }: {
+export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, onReset, note = "Datos ficticios. Todo ocurre en tu navegador: no se envía nada y la demostración se pierde al recargar.", welcome = true, children }: {
   name: string;
   backHref: string;
   tabs: { id: T; label: string; icon: React.ComponentType<{ className?: string }> }[];
@@ -14,6 +14,8 @@ export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, 
   onTab: (tab: T) => void;
   onReset: () => void;
   note?: string;
+  /** Invitación a los recorridos. El primer acceso tiene la suya. */
+  welcome?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -48,7 +50,7 @@ export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, 
         <p className="mb-4 text-sm text-ink-500">
           {note}
         </p>
-        <Welcome />
+        {welcome && <Welcome />}
         {children}
       </main>
     </div>

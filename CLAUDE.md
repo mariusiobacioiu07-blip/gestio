@@ -7,4 +7,6 @@ Antes de hacer nada, lee `GESTIO_PROYECTO.md`: objetivo, estado, decisiones y pe
 - No publiques en producción (`main`) ni toques DNS sin autorización.
 - Actualiza `GESTIO_PROYECTO.md` al terminar cada fase o al cambiar una decisión.
 - **Ayuda, requisito permanente:** toda funcionalidad nueva se entrega con su tutorial interactivo, ayuda contextual, preguntas frecuentes y conocimientos para el chat (`src/content/help/`), y con sus pruebas. Sin eso no está terminada. Al cambiar una pantalla, actualiza su ayuda.
+- **Catálogo central, requisito permanente:** toda funcionalidad nueva, y toda opción nueva de una existente, se declara en `src/content/catalog/` y `src/features/catalog/`. De ahí salen el primer acceso, Configuración, plantillas, recomendaciones, resúmenes y chat. Cada opción lleva explicación completa, comportamiento real y pruebas. No se crean asistentes ni pantallas de configuración aparte. Ver «Configuración de la empresa» en `GESTIO_PROYECTO.md`.
+- **Tres niveles que no se mezclan:** configuración permanente de la empresa, asignaciones de cada día y aplicación del trabajador. Cambiar la configuración nunca borra, oculta ni duplica operaciones, documentos o historial.
 - Ejecuta `npm test` completo antes de cerrar una fase o publicar. No borres ni rebajes pruebas para que pasen (`tests/README.md`).

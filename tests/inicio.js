@@ -96,6 +96,11 @@ async function dialog(p, trigger, title, label, how = "button") {
       (await p.locator("#inicio").getByRole("link", { name: "Ver demo" }).getAttribute("href")) === "/funcionalidades/entregas/demo",
       L("Ver demo enlaza"),
     );
+    ok(
+      (await p.locator("#inicio").getByRole("link", { name: "Configura una empresa de ejemplo" }).getAttribute("href")) ===
+        "/primer-acceso",
+      L("el primer acceso enlaza"),
+    );
     await dialog(p, p.locator("#inicio").getByRole("button", { name: "Probar gratis" }), "prueba gratuita", L("hero Probar gratis"));
     // funciones
     const main = p.locator("#funcionalidades > div > ul button");

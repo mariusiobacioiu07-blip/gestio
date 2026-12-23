@@ -228,12 +228,14 @@ export function place(item: Assignable, unit: Unit, groupId?: string) {
 }
 
 /** Lleva a otra jornada las personas y lo demás que la empresa usaba, sin inventar lo que no usaba. */
-function carry(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, target: Group, date?: string): Crew {
+function carry(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, target: Group, busy: Set<string>, date?: string): Crew {
   const plan = planned(from, old, date);
   const people = crewMembers(data, from, plan);
   const next = storedCrew(to, target, undefined);
   const seats = uses(from, "conductor") || uses(from, "ayudante");
   if (seats ? next.members.join() !== plan.members.join() : !people.every((m) => next.members.includes(m))) next.members = seats ? [...plan.members] : people;
+  // Quien ya tiene su propio trabajo no puede figurar a la vez en la jornada de otro.
+  if (next.members.some((m) => busy.has(m) && !people.includes(m))) next.members = next.members.map((m) => (busy.has(m) && !people.includes(m) ? "" : m)).filter((m, i) => m || i < 2);
   if (uses(from, "vehiculo") && to.assignBy !== "vehiculo") next.vehicleId = plan.vehicleId;
   if (uses(from, "equipo") && to.assignBy !== "equipo") next.teamId = from.assignBy === "equipo" ? old.id : plan.teamId;
   if (uses(from, "turno")) next.shift = plan.shift;
@@ -243,10 +245,10 @@ function carry(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group,
 }
 
 /** Jornada que recibe el trabajo de otra, con su mismo equipo y vehículo. Sin personas ni vehículo libre, ninguna. */
-function matchGroup(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, taken: Set<string>): Group | undefined {
+function matchGroup(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, taken: Set<string>, busy: Set<string>): Group | undefined {
   const target = data.groups[to.assignBy];
   const people = crewMembers(data, from, old);
-  const settle = (g?: Group) => { if (g && !taken.has(g.id)) Object.assign(g, carry(data, from, to, old, g), { members: g.members }); return g; };
+  const settle = (g?: Group) => { if (g && !taken.has(g.id)) Object.assign(g, carry(data, from, to, old, g, busy), { members: g.members }); return g; };
   if (to.assignBy === "trabajador") return settle(target.find((g) => g.members[0] === people[0]));
   if (to.assignBy === "equipo") {
     const known = target.find((g) => g.id === old.teamId && uses(from, "equipo")) ?? target.find((g) => people.length > 0 && people.every((m) => g.members.includes(m)));
@@ -256,17 +258,17 @@ function matchGroup(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: G
   let match = to.assignBy === "equipo" ? undefined : (uses(from, "vehiculo") && old.vehicleId && free.find((g) => g.vehicleId === old.vehicleId)) || free.find((g) => people[0] && g.members[0] === people[0]) || free[0];
   if (!match && to.assignBy !== "vehiculo") target.push((match = { id: `${to.assignBy}-${old.id}`, name: old.name, members: [] }));
   if (!match) return target.find((g) => people[0] && g.members.includes(people[0]));
-  return settleCrew(data, from, to, old, match, taken);
+  return settleCrew(data, from, to, old, match, taken, busy);
 }
 /** Deja en la jornada nueva a quienes llevan ahora ese trabajo. */
-function settleCrew(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, match: Group, taken: Set<string>): Group {
+function settleCrew(data: Data, from: DeliveryConfig, to: DeliveryConfig, old: Group, match: Group, taken: Set<string>, busy: Set<string>): Group {
   if (to.assignBy === "trabajador") return match;
   const target = data.groups[to.assignBy];
-  const crew = carry(data, from, to, old, match);
+  const crew = carry(data, from, to, old, match, busy);
   // Quien pasa a esta jornada sale de cualquier otra sin trabajo en la que figurase.
   for (const other of target.filter((g) => g.id !== match.id && !taken.has(g.id) && g.members.some((m) => crew.members.includes(m)))) other.members = to.assignBy === "equipo" ? other.members.filter((m) => !crew.members.includes(m)) : other.members.map((m) => (crew.members.includes(m) ? "" : m));
   Object.assign(match, crew);
-  match.byDate = from.planByDate && to.planByDate && old.byDate ? Object.fromEntries(Object.keys(old.byDate).map((d) => [d, carry(data, from, to, old, match, d)])) : undefined;
+  match.byDate = from.planByDate && to.planByDate && old.byDate ? Object.fromEntries(Object.keys(old.byDate).map((d) => [d, carry(data, from, to, old, match, busy, d)])) : undefined;
   return match;
 }
 
@@ -283,6 +285,8 @@ export function regroupIn(data: Data, from: DeliveryConfig, to: DeliveryConfig, 
   const found = new Map<string, string | undefined>();
   for (const { item } of items) if (item.assigned[from.assignBy] && known(item.assigned[to.assignBy])) found.set(item.assigned[from.assignBy]!, item.assigned[to.assignBy]!);
   const settled = new Set<string>();
+  const working = new Set(items.filter(({ item }) => ("docs" in item ? isOpen(item as Stop) : (item as { status?: string }).status === "prevista")).map(({ item }) => item.assigned[from.assignBy]));
+  const busy = new Set(data.groups[from.assignBy].filter((g) => working.has(g.id)).flatMap((g) => crewMembers(data, from, g)));
   const taken = new Set([...found.values()].filter((id): id is string => Boolean(id)));
   for (const { item, shopId } of items) {
     if (known(item.assigned[to.assignBy])) continue;
@@ -294,10 +298,10 @@ export function regroupIn(data: Data, from: DeliveryConfig, to: DeliveryConfig, 
       continue;
     }
     if (!found.has(old.id)) {
-      const match = matchGroup(data, from, to, old, taken)?.id;
+      const match = matchGroup(data, from, to, old, taken, busy)?.id;
       found.set(old.id, match);
       if (match) taken.add(match);
-    } else if (!settled.has(old.id) && known(found.get(old.id))) settleCrew(data, from, to, old, known(found.get(old.id))!, taken);
+    } else if (!settled.has(old.id) && known(found.get(old.id))) settleCrew(data, from, to, old, known(found.get(old.id))!, taken, busy);
     settled.add(old.id);
     item.assigned[to.assignBy] = found.get(old.id);
   }

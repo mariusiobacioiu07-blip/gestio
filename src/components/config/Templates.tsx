@@ -22,18 +22,18 @@ export function Templates({ config, onChoose, onCustomize }: { config: PickupCon
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-ink-700">Son puntos de partida que puedes cambiar por completo. No son planes comerciales ni tienen precio.</p>
-        <button type="button" onClick={() => setComparing(true)} className={buttonClass("outline", "sm")}><Columns3 className="size-4" aria-hidden="true" /> Comparar configuraciones</button>
+        <button type="button" onClick={() => setComparing(true)} className={buttonClass("outline", "sm", "max-sm:whitespace-normal")}><Columns3 className="size-4" aria-hidden="true" /> Comparar configuraciones</button>
       </div>
-      <ul className="grid gap-3 md:grid-cols-3" data-tour="plantillas">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15.5rem),1fr))] gap-3" data-tour="plantillas">
         {all.map((t) => {
           const active = config.template === t.id;
           return (
             <li key={t.id} aria-label={`Plantilla ${t.name}`} className={`flex flex-col gap-2 rounded-2xl border-2 bg-white p-4 shadow-card ${active ? "border-brand-600" : "border-line"}`}>
-              <h3 className="flex items-center justify-between text-xl font-extrabold">{t.name}{active && <Badge tone="blue"><Check className="size-3.5" aria-hidden="true" /> {config.modified ? "Punto de partida" : "Elegida"}</Badge>}</h3>
+              <h3 className="flex flex-wrap items-center justify-between gap-x-2 text-xl font-extrabold">{t.name}{active && <Badge tone="blue"><Check className="size-3.5" aria-hidden="true" /> {config.modified ? "Punto de partida" : "Elegida"}</Badge>}</h3>
               <p className="text-sm text-ink-700">{templateText[t.id].audience}</p>
               <p className="flex-1 text-sm text-ink-700"><b>Permite:</b> {templateText[t.id].allows[0].toLowerCase() + templateText[t.id].allows.slice(1)}</p>
               <button type="button" onClick={() => setDetail(t.id)} className="min-h-11 self-start text-sm font-semibold text-brand-600 underline">Ver qué incluye<span className="sr-only"> {t.name}</span></button>
-              <button type="button" onClick={() => onChoose(t.config)} className={buttonClass("primary", "sm")}>Elegir esta configuración<span className="sr-only">: {t.name}</span></button>
+              <button type="button" onClick={() => onChoose(t.config)} className={buttonClass("primary", "sm", "px-2 max-sm:whitespace-normal")}>Elegir esta configuración<span className="sr-only"> {t.name}</span></button>
               <button type="button" onClick={() => onCustomize(t.config)} className={buttonClass("soft", "sm")}>Personalizar<span className="sr-only"> {t.name}</span></button>
             </li>
           );
@@ -64,7 +64,7 @@ function Compare({ configs, modules }: { configs: { id: TemplateId; name: string
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink-700">Se muestran las {different.length} opciones en las que se diferencian. En las otras {rows.length - different.length} coinciden.</p>
-      <div className="overflow-x-auto rounded-xl bg-white" tabIndex={0} role="region" aria-label="Tabla comparativa">
+      <div className="relative overflow-x-auto rounded-xl bg-white" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead><tr className="border-b border-line"><th scope="col" className="p-2">Opción</th>{configs.map((c) => <th key={c.id} scope="col" className="p-2">{c.name}</th>)}</tr></thead>
           <tbody>

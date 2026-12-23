@@ -19,14 +19,15 @@ export type Moves = { screen: () => HelpScreen | undefined; goToStep: () => ((st
 export async function reach(place: Omit<Place, "label" | "href"> & { href?: string }, moves: Moves): Promise<HTMLElement | undefined> {
   document.querySelectorAll<HTMLDialogElement>("dialog[open]:not([data-help])").forEach((d) => d.close());
   const inside = moves.screen()?.visit?.(place);
-  if (inside) { await wait(80); if (moves.cancelled()) return; }
+  // Al entrar en el panel cambia la pantalla que atiende: la segunda llamada llega a la nueva y, si es la misma, no hace nada.
+  if (inside) { await wait(80); if (moves.cancelled()) return; moves.screen()?.visit?.(place); }
   const path = inside ? undefined : place.href?.split("#")[0];
   if (path && place.href && (place.href.includes("#") || location.pathname !== path)) moves.push(place.href);
   for (let i = 0; i < 100 && ((path && location.pathname !== path) || (place.tab && place.tab !== "visitante" && !moves.screen())); i++) {
     await wait(100);
     if (moves.cancelled()) return;
   }
-  if (!inside && path) moves.screen()?.visit?.(place);
+  if (!inside && path && moves.screen()?.visit?.(place)) { await wait(80); moves.screen()?.visit?.(place); }
   if (!inside && place.tab && place.tab !== "visitante" && moves.screen()?.tab !== place.tab) moves.screen()?.goTo(place.tab);
   await wait(60);
   if (!inside && place.step !== undefined) { moves.goToStep()?.(place.step); await wait(60); }

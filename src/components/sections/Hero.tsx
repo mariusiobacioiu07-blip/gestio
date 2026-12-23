@@ -33,7 +33,10 @@ export function Hero() {
               Probar gratis
             </ComingSoonButton>
           </div>
-          <p className="mt-4 text-sm text-ink-500">
+          <a href="/primer-acceso" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-brand-600 underline underline-offset-4">
+            Configura una empresa de ejemplo
+          </a>
+          <p className="mt-1 text-sm text-ink-500">
             Plataforma en desarrollo: todavía no está disponible para contratar.
           </p>
         </div>

@@ -166,9 +166,9 @@ const { ok, fin } = contador();
     }
   };
   await goto(5);
-  for (const k of ["Fecha", "Cliente", "Factura"]) await p.getByRole("checkbox", { name: new RegExp("^" + k) }).uncheck();
-  await p.getByRole("checkbox", { name: /^Trabajador/ }).check();
-  await p.getByRole("checkbox", { name: /^Tipo de operación/ }).check();
+  for (const k of ["Por fecha", "Por cliente", "Por factura"]) await p.getByRole("checkbox", { name: k, exact: true }).uncheck();
+  await p.getByRole("checkbox", { name: "Por trabajador", exact: true }).check();
+  await p.getByRole("checkbox", { name: "Por tipo de operación", exact: true }).check();
   await company();
   await section("Archivos");
   ok((await p.getByText("Trabajador / Tipo de operación").count()) === 1, "nuevo orden");
@@ -225,22 +225,29 @@ const { ok, fin } = contador();
 
   /* 6. Asignación */
   const seen = {};
-  for (const [unit, radio] of [
-    ["Trabajador", "Por trabajador"],
-    ["Pareja", "Por conductor y ayudante"],
-    ["Equipo", "Por equipo"],
-    ["Vehículo", "Por vehículo"],
-    ["Ruta", "Por ruta"],
-    ["Zona", "Por zona"],
+  // Las formas de asignar se combinan: se marca justo lo que se indica y se quita lo demás.
+  const formas = ["Rutas", "Zonas geográficas", "Vehículos", "Equipos", "Ayudantes", "Conductores", "Trabajadores individuales"];
+  const casilla = (n) => p.getByRole("checkbox", { name: n, exact: true });
+  const combinar = async (...quiero) => {
+    for (const n of formas.toReversed()) if (quiero.includes(n)) await casilla(n).check();
+    for (const n of formas) if (!quiero.includes(n)) await casilla(n).uncheck();
+  };
+  for (const [unit, ...combinacion] of [
+    ["Trabajador", "Trabajadores individuales"],
+    ["Pareja", "Conductores", "Ayudantes"],
+    ["Equipo", "Equipos"],
+    ["Vehículo", "Vehículos", "Conductores", "Ayudantes"],
+    ["Ruta", "Rutas", "Vehículos", "Conductores", "Ayudantes"],
+    ["Zona", "Zonas geográficas", "Trabajadores individuales"],
   ]) {
     await fresh();
     await btn("Configuración avanzada").click();
     await goto(2);
-    await p.getByRole("radio", { name: new RegExp("^" + radio) }).check();
+    await combinar(...combinacion);
     await tab("Trabajador");
     await A().getByRole("heading", { name: "Mi jornada" }).waitFor();
     seen[unit] = (await A().locator("ol li button[type=button] > span:nth-child(2) > span:first-child").allInnerTexts()).join("|");
-    ok(seen[unit].length > 0 && (await p.getByText(`Jornada (reparto por ${unit.toLowerCase()})`).count()) === 1, "jornada " + unit);
+    ok(seen[unit].length > 0 && (await p.getByLabel("¿De quién es el móvil?").count()) === 1, "jornada " + unit);
     if (unit === "Trabajador") ok((await B().count()) === 0, "un móvil por trabajador");
     else ok((await B().count()) === 1, "dos móviles " + unit);
     if (unit === "Vehículo")
@@ -250,7 +257,7 @@ const { ok, fin } = contador();
           .count()) === 1,
         "carga",
       );
-    if (unit === "Equipo") ok((await p.getByLabel(/Quién usa el/).count()) === 2, "elegir miembro");
+    if (unit === "Equipo") ok((await p.getByLabel("Quién usa el segundo móvil").count()) === 1, "elegir miembro");
     await company();
     ok((await p.getByRole("table").getByRole("columnheader", { name: unit, exact: true }).count()) === 1, "columna " + unit);
   }
@@ -459,9 +466,9 @@ const { ok, fin } = contador();
   await fresh();
   await btn("Configuración avanzada").click();
   await goto(2);
-  await p.getByRole("checkbox", { name: /Permitir coger/ }).check();
-  await p.getByRole("checkbox", { name: /Planificar por fecha/ }).uncheck();
-  await p.getByRole("checkbox", { name: /Asignar automáticamente/ }).check();
+  await p.getByRole("checkbox", { name: "Coger trabajo sin asignar", exact: true }).check();
+  await p.getByRole("checkbox", { name: "Planificación por fechas", exact: true }).uncheck();
+  await p.getByRole("checkbox", { name: "Asignación automática por zona", exact: true }).check();
   await tab("Trabajador");
   ok((await A().getByRole("group", { name: "Día" }).count()) === 0, "sin selector de día");
   await btn("Coger", true, A()).click();

@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.2 (Recogidas y sistema de ayuda) terminada; pendiente de que el propietario la apruebe
+Última actualización: 23-12-2026 · Fase 2.2 (Recogidas, ayuda y configuración inicial) terminada; pendiente de que el propietario la apruebe
 
 ## Normas de trabajo
 
@@ -14,6 +14,8 @@
 - No se presenta como disponible nada que no esté desarrollado.
 - **Toda funcionalidad nueva incluye tutorial interactivo, ayuda contextual, preguntas frecuentes y
   conocimientos para el chat.** Requisito permanente del propietario: sin eso no está terminada.
+- **Toda funcionalidad nueva usa el catálogo central de opciones** (ver «Configuración de la empresa»).
+  Requisito permanente del propietario.
 
 ## Objetivo
 
@@ -36,7 +38,7 @@ Componentes previstos:
 - **Fase 1:** terminada y aprobada.
 - **Fase 2.1 (Entregas):** terminada, publicada en `main` y **aprobada por el propietario** como
   demostración interactiva (23-12-2026). No modificar sin que lo pida.
-- **Fase 2.2 (Recogidas y sistema universal de ayuda):** terminada como demostración, con
+- **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada como demostración, con
   publicación directa autorizada para esta fase. **Pendiente de aprobación para cerrarla.**
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
@@ -81,8 +83,8 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 - Lo que aún no existe abre un único diálogo "En preparación".
 - Las demostraciones se ejecutan enteras en el navegador y guardan su estado solo en memoria: se
   pierde al recargar.
-- Único almacenamiento local: `gestio-ayuda`, con el avance de los recorridos guiados. Se escribe
-  solo cuando la persona usa la ayuda y no contiene datos operativos. Está explicado en `/cookies`.
+- Almacenamiento local, sin datos operativos y explicado en `/cookies`: `gestio-ayuda` (avance de los
+  recorridos) y `gestio-configuracion` (respuestas y configuración de la empresa de ejemplo).
 
 ## Estructura de archivos
 
@@ -91,6 +93,12 @@ GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
 src/app/                  Inicio, contacto, aviso-legal, privacidad, cookies, terminos y 404
 src/app/funcionalidades/  Página comercial de cada módulo y su demostración (/demo, noindex)
+src/app/primer-acceso/    Primer acceso de una empresa y su panel de ejemplo (noindex)
+src/content/catalog/es/   Textos de todas las opciones y plantillas
+src/features/catalog/     Catálogo: comportamiento, dependencias, cambios, recomendación y guardado
+src/components/config/    Opciones, plantillas y resumen, comunes a toda configuración
+src/components/access/    Primer acceso, panel de empresa y centro de configuración
+src/components/assign/    Asignaciones de cada día
 src/features/common/      Dos móviles, colas y sincronización (común a los módulos)
 src/features/deliveries/  Entregas sin interfaz: tipos, opciones, datos de ejemplo y lógica
 src/features/pickups/     Recogidas sin interfaz
@@ -140,7 +148,7 @@ Conservar por decisión del propietario. No borrar ni rehacer sin motivo.
 | Dos móviles, trabajo sin cobertura y cola | `features/common/`, `components/demo/Phone.tsx` | Genérico desde la fase 2.2 |
 | Editor de reglas y lista de envíos | `components/demo/RulesEditor.tsx`, `SendList.tsx` | Genérico desde la fase 2.2 |
 | Tutoriales, chat, ayuda contextual y configuración recomendada | `features/help/`, `components/help/` | Genérico: solo se añaden contenidos |
-| Asistente y plantillas | `SetupWizard.tsx`, `config.ts` | Cada módulo tiene el suyo |
+| Opciones, plantillas, resumen y asistente | `features/catalog/`, `components/config/` | Genérico: solo se añaden opciones |
 | Coincidencias y discrepancias | `discrepancies.ts`, `Discrepancies.tsx` | Ligado a Entregas |
 | Importación y escaneo | `ImportSimulator.tsx`, `ScanSimulator.tsx` | Ligado a Entregas |
 
@@ -161,12 +169,11 @@ datos están disponibles al instante y habrá que añadirles estados de carga y 
   incidencias automáticas existen solo si hay una regla activa.
 - Con entrega parcial siempre se indican los productos rechazados, también con confirmación general.
 - Lo no disponible se presenta como "previsto", "en desarrollo" o simulado.
-- Se puede empezar con la plantilla Profesional sin pasar por el asistente. Los siete pasos quedan
-  como configuración avanzada.
-- **Asignación:** se elige un criterio principal (trabajador, conductor y ayudante, equipo, vehículo,
-  ruta o zona) y complementos: por fecha, reparto automático por zona y coger entregas libres. Cada
-  criterio reparte las mismas visitas de forma distinta. Sustituye a la selección múltiple anterior,
-  que producía combinaciones contradictorias.
+- Se puede empezar con la plantilla Profesional sin pasar por el asistente. Los pasos quedan como
+  configuración avanzada.
+- **Asignación:** rutas, zonas, vehículos, equipos, conductores, ayudantes y trabajadores se combinan.
+  Sustituye al criterio principal único (decisión del propietario, ampliación de la fase 2.2). Detalle en
+  «Configuración de la empresa».
 - **Archivos:** cada foto, firma y registro es un archivo con nombre según su contenido
   (`F-1001_mercancia.jpg`, `F-1001_rechazo-frigorifico-combi.jpg`). Las carpetas siguen el orden en
   que la empresa las marca.
@@ -274,6 +281,55 @@ tiempo. Los usuarios se eligen de una lista: no hay identidades ni permisos real
 - [ ] Avisos reales a la oficina cuando se pide una autorización.
 - [ ] Contrastar condiciones y documentos con empresas de cada sector y con asesoría legal.
 
+## Configuración de la empresa (ampliación de la fase 2.2)
+
+Ruta: `/primer-acceso`. Recorre la entrada simulada, las preguntas, la propuesta, los ajustes, el resumen
+y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
+
+### Tres conceptos separados (decisión del propietario)
+
+1. **Configuración permanente.** Cómo trabaja la empresa. Se decide una vez, vale para todos los días y se
+   corrige cuando se quiera en Configuración, sin repetir el asistente ni perder información.
+2. **Asignaciones de cada día.** Quién trabaja hoy, con qué vehículo, ruta, zona o turno. Respetan la
+   configuración, que no se toca a diario. Se pueden guardar como habituales y reutilizar.
+3. **Aplicación del trabajador.** Cada persona recibe sus operaciones, sea cual sea la forma de repartir.
+   Activar o quitar una forma de asignar no hace desaparecer operaciones ni el historial.
+
+### Cómo funciona
+
+- **Catálogo central:** cada opción existe una sola vez, con explicación breve y ampliada, ejemplos,
+  dependencias, comportamiento y valor en cada plantilla. De él salen asistentes, Configuración, resumen,
+  comparaciones, recomendaciones y respuestas del chat.
+- **Selección múltiple por defecto.** Solo se elige una cuando no pueden coexistir. Si una opción necesita o
+  impide otra, se explica y se pide confirmación: nada cambia en silencio.
+- **Recomendación con reglas fijas**, sin IA, con el motivo de cada una. Decide siempre el empresario.
+- **Cambios en Configuración:** se preparan como borrador; antes de aplicar se explica cómo afectan a
+  trabajadores, a lo que está en marcha y a lo futuro. La configuración anterior se guarda sola.
+- **Al cambiar la organización,** el trabajo pendiente sigue con las mismas personas si la nueva forma las
+  usa. Con zonas, pasa a quien cubra la zona del cliente. Quien ya tiene trabajo propio no acaba en dos
+  jornadas. Lo que nadie puede llevar aparece en «sin asignar», nunca se oculta.
+- **Funcionalidad desactivada con trabajo pendiente:** no se crean operaciones nuevas, pero las existentes
+  se ven y se pueden terminar.
+- Lo terminado conserva quién lo hizo y con qué se asignó, aunque después cambie la jornada.
+- Las plantillas son puntos de partida editables, no planes comerciales.
+
+### Cómo se añade una funcionalidad u opción (obligatorio)
+
+1. Textos en `src/content/catalog/es/` y comportamiento en `src/features/catalog/catalog.ts`.
+2. Valor en cada plantilla y, si procede, pregunta y regla de recomendación (`recommend.ts`).
+3. Efecto real en la oficina, en el móvil del trabajador y en el almacén, según corresponda. Lo simulado se
+   identifica en la propia opción.
+4. Ayuda, según «Sistema universal de ayuda».
+5. Pruebas. `catalogo-logica.js` falla si una opción no tiene explicación o no cambia nada.
+
+### Límites
+
+- Solo Entregas y Recogidas funcionan. Las otras 16 aparecen como previstas y no se pueden activar.
+- La configuración se recuerda en ese navegador. Operaciones de ejemplo, asignaciones diarias y habituales
+  se pierden al recargar.
+- La entrada es simulada: no hay cuentas, contraseñas, permisos ni varias empresas.
+- Las empresas, personas, vehículos y delegaciones son ficticios y fijos: no se dan de alta los propios.
+
 ## Sistema universal de ayuda (fase 2.2)
 
 Funciona **sin inteligencia artificial, API ni servicios externos**, en toda la web.
@@ -292,7 +348,7 @@ Funciona **sin inteligencia artificial, API ni servicios externos**, en toda la 
 2. `tours.ts`: un recorrido por perfil. En la pantalla, `data-tour="…"` en lo que se resalta.
 3. `tips.ts`: una explicación por opción, con `<InfoTip id="…" />` al lado.
 4. `tree.ts` y `synonyms.ts`: preguntas guiadas y vocabulario.
-5. `features/help/recommendations.ts`: reglas de recomendación, si tiene asistente.
+5. Opciones y recomendaciones, en el catálogo central. El chat las lee de ahí.
 6. En la pantalla, `useHelpScreen` para que la ayuda sepa dónde está la persona.
 
 ### Decisiones
@@ -375,7 +431,7 @@ entrada.
 |---|---|---|
 | 1 | Web comercial y páginas legales | Publicada |
 | 2.1 | Entregas: página comercial y demostración con datos ficticios | Aprobada y cerrada (23-12-2026) |
-| 2.2 | Recogidas: página comercial y demostración. Sistema universal de ayuda | Terminada; pendiente de aprobación |
+| 2.2 | Recogidas: página comercial y demostración. Sistema universal de ayuda. Configuración inicial y permanente de la empresa | Terminada; pendiente de aprobación |
 | 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 

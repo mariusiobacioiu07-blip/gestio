@@ -1,6 +1,6 @@
 /** Conversación de ayuda: respuestas preparadas, sin estado oculto. Volver atrás quita el último turno. */
 import { optionById } from "../catalog/catalog";
-import { search, type Index } from "./search";
+import { normalize, search, type Index } from "./search";
 import { liveTurn, optionTurn, resolveLive, stateLines, type LiveChoice, type LiveTurn } from "./situation";
 import type { Article, HelpContent, HelpContext, Place, TreeOption } from "./types";
 
@@ -39,9 +39,14 @@ export function ask(content: HelpContent, index: Index, turns: Turn[], question:
   const said = question.trim().slice(0, 300);
   if (!said) return turns;
   const id = (turns.at(-1)?.id ?? 0) + 1;
+  // Una pregunta escrita tal cual en los contenidos tiene su respuesta, sin interpretar nada.
+  const same = content.articles.filter((a) => [a.question, ...a.variants].some((q) => normalize(q) === normalize(said)));
+  const literal = same.find((a) => a.module === context.module) ?? (same.length === 1 ? same[0] : undefined);
   // Al configurar, primero lo que se está viendo; en el resto, solo si no hay una respuesta escrita.
   const configuring = context.module === "configuracion" || Boolean(context.group);
   const live = resolveLive(said, context);
+  // Configurando, «¿para qué sirve Recogidas?» pregunta por la opción que se tiene delante.
+  if (literal && !(configuring && live && literal.module !== context.module)) return [...turns, articleTurn(content, literal.id, id, said, context)];
   // «¿Para qué sirve el control por cantidades?» nombra una opción entera: no hay duda de qué se pregunta.
   const first = configuring || (live?.option && optionById(live.option).name.trim().includes(" ")) ? live : undefined;
   if (first) return [...turns, situated(first, id, said)];

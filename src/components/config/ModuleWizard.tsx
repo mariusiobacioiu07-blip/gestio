@@ -56,6 +56,7 @@ export function ModuleWizard({ lead, config, change, steps, onFinish }: { lead: 
                 <button type="button" onClick={() => setStep(config.modified ? last : 1)} className={buttonClass("outline", "lg", "w-full px-4 sm:w-auto sm:px-6")}>Configuración avanzada</button>
               </div>
             </Panel>
+            <p className="rounded-xl bg-white p-3 text-sm shadow-card">Esto es solo una parte de Gestio. <a href="/primer-acceso" className="inline-flex min-h-11 items-center font-semibold text-brand-600 underline">Prueba el primer acceso de una empresa completa</a></p>
             <AssistantButton />
             <h2 className="pt-2 text-lg font-extrabold">O elige otra plantilla</h2>
             <Templates config={config} onChoose={(next) => { change(next); onFinish(); }} onCustomize={(next) => { change(next); setStep(1); }} />

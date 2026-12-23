@@ -171,11 +171,8 @@ const { ok, fin } = contador();
       ok(/Ruta Sur/.test(f) && /Intentos \(1\)/.test(f), "B mismo número, otro equipo, historial conservado");
       await cerrar();
       await tab("Trabajador");
-      await p.getByLabel(/^Jornada/).selectOption({
-        label: await p
-          .getByLabel(/^Jornada/)
-          .locator("option", { hasText: "Ruta Sur" })
-          .innerText(),
+      await p.getByLabel("¿De quién es el móvil?").selectOption({
+        label: await p.getByLabel("¿De quién es el móvil?").locator("option", { hasText: "Ruta Sur" }).first().innerText(),
       });
       await visita(A, "Muebles Rivera");
       ok((await orden(A, "R-2004").count()) === 1, "B reaparece una sola vez");
@@ -449,7 +446,7 @@ const { ok, fin } = contador();
       await cerrar();
       for (const plantilla of ["Esencial", "Personalizada", "Profesional"]) {
         await tab("Configurar");
-        await btn("Probar " + plantilla).click();
+        await btn("Elegir esta configuración " + plantilla).click();
         await inicio(A);
         ok(await A.getByRole("heading", { name: "Mi jornada" }).isVisible(), "plantilla " + plantilla);
       }

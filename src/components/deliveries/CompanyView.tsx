@@ -243,7 +243,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
                 const stop = server.stops.find((s) => s.id === i.stopId)!;
                 return (
                   <li key={i.id} className="flex items-start justify-between gap-2 rounded-xl bg-mist p-3">
-                    <span><b>{i.title}</b> · <button type="button" className="font-semibold text-brand-600 underline" onClick={() => setOpen(stop.id)}>{shop(stop).name}</button><br />{i.detail}</span>
+                    <span><b>{i.title}</b> · <button type="button" className="min-h-11 text-left font-semibold text-brand-600 underline" onClick={() => setOpen(stop.id)}>{shop(stop).name}</button><br />{i.detail}</span>
                     <button type="button" className={buttonClass("soft", "sm")} onClick={() => office((d) => closeIncident(d, i.id))}>Resolver</button>
                   </li>
                 );

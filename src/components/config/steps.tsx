@@ -78,7 +78,7 @@ function FolderExample() {
 /** Título y explicación de una lista propia, tomados del catálogo. */
 function ListHead({ id }: { id: string }) {
   const o = optionById(id);
-  return <div className="mb-2 flex items-start justify-between gap-2"><div><h3 className="text-base font-extrabold">{o.name}</h3><p className="text-sm text-ink-700">{o.text.short}</p></div><MoreInfo id={id} name={o.name} /></div>;
+  return <div className="mb-2 flex items-start justify-between gap-2"><div><h3 id={`${id}-nombre`} className="text-base font-extrabold">{o.name}</h3><p id={`${id}-texto`} className="text-sm text-ink-700">{o.text.short}</p></div><MoreInfo id={id} name={o.name} /></div>;
 }
 
 export function TagEditor({ id, label, placeholder, values, onChange }: { id: string; label: string; placeholder: string; values: string[]; onChange: (values: string[]) => void }) {

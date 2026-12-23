@@ -77,6 +77,8 @@ export function namedOptions(question: string, context: HelpContext): Option[] {
   // «Control por cantidades» no debe arrastrar otra opción llamada solo «Cantidades».
   return found.filter((n, i) => !found.slice(0, i).some((m) => n.words.every((w) => m.words.includes(w)))).map((n) => n.option);
 }
+/** Palabras con las que se señala lo que hay en pantalla. */
+const pointing = new Set(roots("que cual hay entre estas estos esas esos ellas ellos las otras opcion opciones alternativas diferencia diferencias diferencian distinguen distingue comparar compara se son una y otra unas todas aqui apartado pantalla me explicas puedes explicarme es"));
 const asks = {
   meaning: /\b(para que (sirve|es|vale)|que (es|son|hace|hacen|significa)|como funciona|explica\w*|en que consiste)\b/,
   difference: /\b(diferencia\w*|distingu\w*|comparar?|en que se (diferencia|parece)\w*)\b/,
@@ -90,6 +92,8 @@ export function resolveLive(question: string, context: HelpContext): LiveTurn | 
   const named = namedOptions(q, context);
   if (asks.difference.test(q)) {
     if (named.length > 1) return { text: named.slice(0, 3).map((o) => `${o.name}: ${o.text.short.replace(/^Permite /, "permite ")}`).concat(stateLines(named.slice(0, 3).map((o) => o.id), context.config)), choices: named.slice(0, 3).map((o) => ({ label: o.name, option: o.id })) };
+    // «¿Qué diferencia hay entre una orden y un intento?» no habla de opciones: lo contesta el buscador.
+    if (!named[0] && roots(q).some((w) => !pointing.has(w))) return undefined;
     return liveTurn("diferencia", named[0] ? { ...context, group: named[0].group } : context, named[0]?.id);
   }
   if (asks.several.test(q)) return liveTurn("varias", named[0] ? { ...context, group: named[0].group } : context);

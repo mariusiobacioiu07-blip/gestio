@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -49,7 +49,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           {row(unitName[unit], crew.name ?? "Sin asignar")}
           {uses(config, "conductor") && crew.members[0] && row("Conductor", name(crew.members[0]))}
           {unit !== "trabajador" && (uses(config, "conductor") ? crew.members.length > 1 && row(uses(config, "ayudante") ? "Ayudante" : "Más personas", crew.members.slice(1).map(name).join(", ")) : row("Personas", crew.members.map(name).join(", ") || "—"))}
-          {details(server, { id: "", name: "", ...crew }).map((d) => <div key={d.dim}>{row(d.label, d.value)}</div>)}
+          {details(server, { id: "", name: "", ...crew }).map((d) => <Fragment key={d.dim}>{row(d.label, d.value)}</Fragment>)}
           {row("Fecha", stop.date.split("-").reverse().join("/"))}
           {row("Importe", money(stop.docs.reduce((n, d) => n + docAmount(d), 0)))}
         </dl>

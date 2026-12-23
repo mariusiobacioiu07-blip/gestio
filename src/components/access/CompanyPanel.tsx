@@ -78,7 +78,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
 
   const tourDone = progress?.tours["configuracion.panel"];
   return (
-    <DemoShell name="Tu empresa" backHref="/" tabs={[...tabs]} tab={tab} onTab={show} onReset={() => setConfirming(true)}
+    <DemoShell name="Tu empresa" backHref="/" tabs={[...tabs]} tab={tab} onTab={show} onReset={() => setConfirming(true)} welcome={false}
       note="Datos ficticios. Este navegador recuerda tu configuración; las operaciones de ejemplo se pierden al recargar. No se envía nada.">
       {pending > 0 && (tab === "empresa" || tab === "almacen") && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Los móviles tienen {pending} operación(es) sin sincronizar: todavía no aparecen aquí.</p>}
       <div key={round} className="space-y-4">
@@ -86,8 +86,8 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
           <>
             <div data-tour="apartados"><Segmented label="Apartado del panel" value={section} onChange={setSection} options={[{ id: "inicio", label: "Inicio" }, ...shown.map((m) => ({ id: m, label: label(m) })), { id: "asignaciones", label: `Asignaciones${loose ? ` (${loose} sin asignar)` : ""}` }]} /></div>
             {loose > 0 && section !== "asignaciones" && (
-              <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose} visita(s) sin asignar: nadie las tiene en su móvil.
-                <button type="button" className="min-h-11 underline" onClick={() => setSection("asignaciones")}>Asignarlas</button></p>
+              <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose === 1 ? "1 visita sin asignar: nadie la tiene en su móvil." : `${loose} visitas sin asignar: nadie las tiene en su móvil.`}
+                <button type="button" className="min-h-11 underline" onClick={() => setSection("asignaciones")}>Asignar{loose === 1 ? "la" : "las"}</button></p>
             )}
             {section === "inicio" && <Home shown={shown} label={label} onOpen={setSection} onConfig={() => show("config")} onTour={() => setActive({ kind: "tour", id: "configuracion.panel", step: 0 })}
               invite={Boolean(progress) && !tourDone} onDismiss={() => updateProgress((p) => withTour(p, "configuracion.panel", { step: 0, state: "saltado" }))} />}
@@ -96,7 +96,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
             )}
             {section === "entregas" && <DeliveriesBridge><DeliveriesView embedded paused={!config.modules.entregas} /></DeliveriesBridge>}
             {section === "recogidas" && <><NextVisit /><PickupsView embedded paused={!config.modules.recogidas} /></>}
-            {section === "asignaciones" && <PickupAssignments />}
+            {section === "asignaciones" && <><h1 className="text-2xl font-extrabold tracking-tight">Asignaciones</h1><PickupAssignments /></>}
           </>
         )}
         {tab === "almacen" && (

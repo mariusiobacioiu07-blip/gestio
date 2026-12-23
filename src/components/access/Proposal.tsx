@@ -66,7 +66,7 @@ export function Proposal({ access, stale, onPropose, onChoose, onAdjust, onAccep
       <div className="flex flex-wrap gap-2" data-tour="decidir">
         <button type="button" onClick={onBack} className={buttonClass("outline", "md")}><ArrowLeft className="size-5" aria-hidden="true" /> Anterior</button>
         {answered && <button type="button" onClick={onAccept} className={buttonClass("soft", "md")}>Aceptar y ver el resumen</button>}
-        <button type="button" onClick={() => onAdjust()} className={buttonClass("primary", "md", "ml-auto")}>Revisar apartado por apartado <ArrowRight className="size-5" aria-hidden="true" /></button>
+        <button type="button" onClick={() => onAdjust()} className={buttonClass("primary", "md", "ml-auto max-sm:px-4 max-sm:whitespace-normal")}>Revisar apartado por apartado <ArrowRight className="size-5" aria-hidden="true" /></button>
       </div>
       <Panel title={answered ? "O parte de una plantilla" : "Plantillas"}><Templates config={access.config} onChoose={onChoose} onCustomize={onAdjust} /></Panel>
     </div>

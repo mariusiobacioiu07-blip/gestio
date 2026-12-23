@@ -68,7 +68,7 @@ export function WorkerPreview({ config, today }: { config: PickupConfig; today: 
   return (
     <Panel title="Así trabajará tu equipo">
       <ul className="mb-3 grid gap-1 text-sm sm:grid-cols-2">{workerCan(config).map((l) => <li key={l} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-green-800" aria-hidden="true" /> {l}</li>)}</ul>
-      <button type="button" data-tour="vista-previa" aria-expanded={open} onClick={() => setOpen(!open)} className={buttonClass("soft", "md")}><Smartphone className="size-5" aria-hidden="true" /> {open ? "Ocultar la aplicación" : "Probar la aplicación del trabajador"}</button>
+      <button type="button" data-tour="vista-previa" aria-expanded={open} onClick={() => setOpen(!open)} className={buttonClass("soft", "md", "max-sm:px-3 max-sm:whitespace-normal")}><Smartphone className="size-5 shrink-0" aria-hidden="true" /> {open ? "Ocultar la aplicación" : "Probar la aplicación del trabajador"}</button>
       {open && <div className="mt-4 rounded-2xl bg-mist p-2 sm:p-4"><p className="mb-2 text-sm text-ink-500">Vista previa con datos de ejemplo. Lo que hagas aquí no afecta a tu panel.</p><PickupsProvider key={JSON.stringify(config)} today={today} config={config} live><TeamApp /></PickupsProvider></div>}
     </Panel>
   );

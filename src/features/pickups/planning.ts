@@ -191,11 +191,18 @@ export function changeCrews(source: PickupData, config: PickupConfig, change: (d
   const unit = config.shared.assignBy;
   return { ...source, deliveries, visits: source.visits.map((v) => (v.status === "prevista" && v.assigned[unit] ? { ...v, assigned: { [unit]: v.assigned[unit] } } : v)) };
 }
+/** Queda algo por hacer. Una visita con todo registrado sigue «prevista» hasta que se cierra, pero ya no es trabajo pendiente. */
+export function hasWork(data: PickupData, visit: Visit) {
+  if (visit.status !== "prevista") return false;
+  const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
+  if (stop?.docs.some((d) => !stop.resolutions[d.id]) || data.orders.some((o) => o.task?.visitId === visit.id)) return true;
+  return !stop && !data.orders.some((o) => o.attempts.some((a) => a.visitId === visit.id));
+}
 /** Pasa el trabajo pendiente de una jornada a otra: las entregas y también las visitas que solo recogen. */
 export function moveVisits(source: PickupData, config: PickupConfig, from: string, to: string, at: string, date?: string, only?: string): PickupData {
   const unit = config.shared.assignBy;
   return edit({ ...source, deliveries: moveWork(source.deliveries, config.shared, from, to, at, date, only ? (visitById(source, only)?.stopId ?? "-") : undefined) }, (data) => {
-    const list = data.visits.filter((v) => (!only || v.id === only) && v.assigned[unit] === from && v.status === "prevista" && (date ? v.date === date : v.date >= data.today));
+    const list = data.visits.filter((v) => (!only || v.id === only) && v.assigned[unit] === from && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
     for (const visit of list) {
       place(visit, unit, to);
       const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
@@ -206,7 +213,7 @@ export function moveVisits(source: PickupData, config: PickupConfig, from: strin
 }
 /** Visitas por hacer de una jornada, o las que no tienen ninguna. */
 export const openVisits = (data: PickupData, config: PickupConfig, groupId?: string, date?: string) =>
-  data.visits.filter((v) => visitGroup(data, config, v)?.id === groupId && v.status === "prevista" && (date ? v.date === date : v.date >= data.today));
+  data.visits.filter((v) => visitGroup(data, config, v)?.id === groupId && hasWork(data, v) && (date ? v.date === date : v.date >= data.today));
 
 /** Las visitas siguen a sus entregas cuando la oficina crea, mueve o reasigna una. */
 export const withDeliveries = (source: PickupData, config: PickupConfig, deliveries: PickupData["deliveries"], at: string) =>

@@ -186,6 +186,50 @@ const TAMANOS = [
     }
     await p.context().close();
   };
+  // Los de configuración funcionan recién entrado, con el panel abierto y desde cualquier otra página.
+  for (const desde of ["primer acceso", "panel", "la web"])
+    casos["enlaces de configuración desde " + desde] = async () => {
+      const p = await abrir(desde === "la web" ? "/contacto" : "/primer-acceso", [428, 926]);
+      const entrar = async () => {
+        await p.getByRole("button", { name: "Entrar por primera vez" }).click();
+        await p.getByRole("button", { name: "Prefiero elegir una plantilla" }).click();
+        await p.getByRole("button", { name: "Elegir esta configuración Profesional" }).click();
+        await p.getByRole("button", { name: "Entrar en mi panel" }).click();
+      };
+      if (desde === "panel") await entrar();
+      const suyos = help.articles.filter((x) => x.module === "configuracion" && x.place);
+      // En el panel también se atienden los de Entregas y Recogidas, sin salir de la empresa.
+      const otros =
+        desde === "panel"
+          ? help.articles.filter((x) => /^(entregas|recogidas)$/.test(x.module) && x.place?.tab && !x.place.open?.length)
+          : [];
+      for (const a of [...(desde === "la web" ? suyos.slice(0, 4) : suyos), ...otros]) {
+        if (desde === "la web") await p.goto(BASE + "/contacto", { waitUntil: "networkidle" });
+        await pedirAyuda(p);
+        const nuevo = panel(p).getByRole("button", { name: "Empezar de nuevo" });
+        if (await nuevo.count()) await nuevo.click();
+        await pregunta(p, a.question);
+        const enlace = panel(p).getByRole("button", { name: llevame(a) });
+        if (!(await enlace.count())) {
+          const rapida = panel(p).getByRole("list", { name: "Respuestas rápidas" }).getByRole("button", { name: a.question, exact: true });
+          if (!(await rapida.count())) {
+            // Si la pregunta nombra una opción, configurando se explica la opción y cómo está ahora.
+            ok((await panel(p).getByRole("button", { name: "Explicación completa" }).count()) > 0, `${a.id} desde ${desde}: no se ofrece`);
+            await p.keyboard.press("Escape");
+            continue;
+          }
+          await rapida.click();
+        }
+        await enlace.last().click();
+        await p
+          .locator('[data-help="foco"]')
+          .waitFor({ timeout: 5000 })
+          .catch(() => {});
+        ok((await p.locator('[data-help="foco"]').count()) === 1, `${a.id} desde ${desde}: no llega a ${a.place.label}`);
+        ok(new URL(p.url()).pathname === "/primer-acceso", `${a.id} desde ${desde}: sale de la empresa`);
+      }
+      await p.context().close();
+    };
   casos["enlaces de Entregas y de la web"] = async () => {
     const p = await abrir("/funcionalidades/entregas/demo", [1440, 900]);
     for (const a of help.articles.filter((x) => x.module === "entregas" && x.place?.anchor)) {

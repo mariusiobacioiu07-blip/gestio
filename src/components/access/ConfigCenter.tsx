@@ -18,6 +18,7 @@ import type { Access, Saved } from "@/features/catalog/storage";
 import type { GroupId } from "@/features/catalog/types";
 import { normalize } from "@/features/help/search";
 import type { PickupConfig } from "@/features/pickups/config";
+import { hasWork } from "@/features/pickups/planning";
 import { usePickups } from "@/features/pickups/store";
 import { uid } from "@/features/deliveries/logic";
 import { Questions } from "./Questions";
@@ -47,23 +48,26 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
   const words = normalize(text).split(" ").filter(Boolean);
   const found = words.length ? options.filter((o) => { const all = normalize(`${o.name} ${o.question} ${o.text.short} ${groupOf(o.group).title}`); return words.every((w) => all.includes(w)); }).slice(0, 12) : [];
   const open = (id: GroupId) => { setGroup(id); setView("apartados"); setText(""); document.getElementById("apartado")?.scrollIntoView({ block: "start" }); };
-  const load = (config: PickupConfig, from: string) => { setDraft(structuredClone(config)); setMessage(`${from}: cargada como borrador. Revisa los cambios antes de aplicarlos.`); };
+  // El aviso está arriba: en un móvil no se vería desde el final de la página.
+  const top = () => window.scrollTo({ top: 0, behavior: "instant" });
+  const load = (config: PickupConfig, from: string) => { top(); setDraft(structuredClone(config)); setMessage(`${from}: cargada como borrador. Revisa los cambios antes de aplicarlos.`); };
   const at = new Date().toISOString().slice(0, 10);
   const apply = () => {
     // La que había se guarda sola: volver atrás nunca exige rehacerla.
     onApply(draft, [{ id: beforeId, name: "Configuración anterior", at, config: structuredClone(current) }, ...access.saved.filter((s) => s.id !== beforeId)]);
     setReviewing(false);
+    top();
     setMessage(`${list.length} cambio(s) aplicado(s). La anterior queda en «Guardadas» por si quieres volver.`);
   };
-  const pending = server.visits.filter((v) => v.status === "prevista").length;
+  const pending = server.visits.filter((v) => hasWork(server, v)).length;
 
   return (
     <OptionsProvider config={draft} change={(next) => { setDraft(next); setMessage(""); }} advice={advice} compact>
       <div className="mx-auto max-w-4xl space-y-4 pb-24">
-        <div>
+        <div data-tour="bienvenida">
           <div className="flex items-center gap-1"><h1 className="text-2xl font-extrabold tracking-tight">Configuración permanente</h1><InfoTip id="configuracion.permanente" /></div>
           <p className="mt-1 text-ink-700">Vale para todos los días hasta que la cambies. <button type="button" onClick={onToday} className="min-h-11 font-semibold text-brand-600 underline">Para decidir quién trabaja hoy, ve a Asignaciones</button></p>
-          <button type="button" data-tour="asistente" className={buttonClass("soft", "sm", "mt-1")} onClick={() => setView("preguntas")}><ListChecks className="size-4" aria-hidden="true" /> No sé qué elegir: repasar las preguntas</button>
+          <button type="button" data-tour="asistente" className={buttonClass("soft", "sm", "mt-1 max-sm:px-3 max-sm:whitespace-normal")} onClick={() => setView("preguntas")}><ListChecks className="size-4 shrink-0" aria-hidden="true" /> No sé qué elegir: repasar las preguntas</button>
         </div>
         {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
         <Panel>
@@ -134,7 +138,7 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
         {reviewing && (
           <div className="space-y-4">
             {impact(list).map((g) => <Impact key={g.id} group={g} list={list.filter((c) => c.group === g.id)} />)}
-            <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900"><b>Lo que no cambia:</b> las {pending} visita(s) pendientes siguen ahí, igual que los documentos, las firmas y el historial. Cada persona conserva en su móvil lo que ya registró.</p>
+            <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900"><b>Lo que no cambia:</b> {pending === 1 ? "la visita pendiente sigue" : `las ${pending} visitas pendientes siguen`} ahí, igual que los documentos, las firmas y el historial. Cada persona conserva en su móvil lo que ya registró.</p>
             <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass("primary", "md")} onClick={apply}><Check className="size-5" aria-hidden="true" /> Aplicar {list.length} cambio(s)</button><button type="button" className={buttonClass("outline", "md")} onClick={() => setReviewing(false)}>Seguir editando</button></div>
           </div>
         )}

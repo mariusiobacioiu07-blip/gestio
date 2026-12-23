@@ -4,7 +4,7 @@
 import { ArrowRight, Compass, LogIn, Settings2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DemoShell } from "@/components/demo/DemoShell";
-import { Panel, ProgressBar } from "@/components/demo/ui";
+import { Panel, ProgressBar, Sheet } from "@/components/demo/ui";
 import { templateConfig } from "@/components/config/Templates";
 import { useHelp, useHelpScreen } from "@/components/help/HelpProvider";
 import { buttonClass } from "@/components/ui/Button";
@@ -32,6 +32,7 @@ function Demo({ today }: { today: string }) {
   /** Propuesta que se hizo con unas respuestas: si nadie la ha tocado, se rehace sola al cambiarlas. */
   const [proposed, setProposed] = useState<PickupConfig>();
   const [round, setRound] = useState(0);
+  const [confirming, setConfirming] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const { setActive } = useHelp();
 
@@ -45,7 +46,7 @@ function Demo({ today }: { today: string }) {
   const setConfig = (config: PickupConfig) => save({ ...access, config });
   const propose = () => { const config = build(access.answers); setProposed(config); save({ ...access, config }); };
   const toProposal = () => { if (Object.keys(relevant(access.answers)).length && (!proposed ? !access.config.modified : same(proposed, access.config))) propose(); go("propuesta"); };
-  const forget = () => { try { localStorage.removeItem(configKey); } catch { /* sin almacenamiento */ } setAccess(fresh()); setFound(undefined); setProposed(undefined); setPhase("entrada"); };
+  const forget = () => { try { localStorage.removeItem(configKey); } catch { /* sin almacenamiento */ } setAccess(fresh()); setFound(undefined); setProposed(undefined); setConfirming(false); setPhase("entrada"); };
 
   const visit = (place: Partial<Place>) => {
     if (phase === "panel" || !place.href?.startsWith("/primer-acceso")) return false;
@@ -64,7 +65,7 @@ function Demo({ today }: { today: string }) {
     );
   const at = steps.findIndex((s) => s.id === phase);
   return (
-    <DemoShell name="Primer acceso" backHref="/" tabs={[]} tab="" onTab={() => {}} onReset={forget}
+    <DemoShell name="Primer acceso" backHref="/" tabs={[]} tab="" onTab={() => {}} onReset={() => setConfirming(true)} welcome={false}
       note="Demostración con datos ficticios. Este navegador recuerda tu configuración para que puedas seguir otro día. No se envía nada.">
       <ScreenHelp {...screen} />
       <div ref={top} className="mx-auto max-w-3xl space-y-4">
@@ -113,6 +114,10 @@ function Demo({ today }: { today: string }) {
         {phase === "ajustes" && <Adjust access={access} group={group} setGroup={(id) => { setGroup(id); go("ajustes"); }} change={setConfig} onBack={() => go("propuesta")} onDone={() => go("resumen")} />}
         {phase === "resumen" && <Review access={access} today={today} onEdit={(id) => { setGroup(id); go("ajustes"); }} onBack={() => go("ajustes")} onDone={() => { save({ ...access, done: true }); go("panel"); }} />}
       </div>
+      <Sheet open={confirming} onClose={() => setConfirming(false)} title="¿Empezar de nuevo?">
+        <p className="mb-4 text-ink-700">Se borran las respuestas y la configuración guardadas en este navegador.</p>
+        <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass("primary", "md")} onClick={forget}>Sí, empezar de nuevo</button><button type="button" className={buttonClass("soft", "md")} onClick={() => setConfirming(false)}>Cancelar</button></div>
+      </Sheet>
     </DemoShell>
   );
 }

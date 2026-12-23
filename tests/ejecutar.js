@@ -18,6 +18,8 @@ const PRUEBAS = {
   "catalogo-logica": { web: false },
   "asignacion-logica": { web: false },
   "ayuda-recorrido": { web: true, partes: 4 },
+  "acceso-recorrido": { web: true, partes: 4 },
+  "acceso-diseno": { web: true, partes: 4 },
   inicio: { web: true },
   "inicio-diseno": { web: true, partes: 2 },
   sitio: { web: true, partes: 2 },
@@ -28,6 +30,7 @@ const GRUPOS = {
   web: Object.keys(PRUEBAS).filter((n) => PRUEBAS[n].web),
   entregas: Object.keys(PRUEBAS).filter((n) => n.startsWith("entregas")),
   recogidas: Object.keys(PRUEBAS).filter((n) => n.startsWith("recogidas")),
+  acceso: Object.keys(PRUEBAS).filter((n) => /^(acceso|catalogo|asignacion)/.test(n)),
   ayuda: Object.keys(PRUEBAS).filter((n) => n.startsWith("ayuda")),
 };
 

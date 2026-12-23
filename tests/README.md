@@ -23,6 +23,7 @@ Para usar otro ejecutable de Chrome: `NAVEGADOR=/ruta/a/chrome npm test`.
 | `npm test -- entregas` | Todas las de Entregas | 1-2 minutos |
 | `npm test -- recogidas` | Todas las de Recogidas | 2 minutos |
 | `npm test -- ayuda` | Todas las de la ayuda | 2 minutos |
+| `npm test -- acceso` | Primer acceso, configuración y asignaciones | 2 minutos |
 | `npm test -- web` | Todas las de navegador | 5 minutos |
 | `npm test -- sitio inicio` | Solo las que se nombren | |
 | `CAPTURAS=1 npm test -- entregas-diseno` | Guarda capturas en `.pruebas/capturas/` (no se suben) | 1 minuto |
@@ -41,6 +42,10 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 | `recogidas-logica.js` | Lógica: órdenes, intentos, saldos, reprogramación, anulación, imprevistas, almacén, dos móviles, envíos, plantillas, sectores y cada opción |
 | `recogidas-recorrido.js` | **Escenarios A a F** en el navegador, alta, importación, visitas, configuración y reinicio |
 | `recogidas-diseno.js` | **Responsive** en 14 tamaños, zonas táctiles y accesibilidad con axe |
+| `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, recomendaciones, resumen y guardado |
+| `asignacion-logica.js` | **Asignación combinable:** todas las combinaciones, cambios de persona, vehículo o ruta sin perder ni duplicar trabajo, habituales e historial |
+| `acceso-recorrido.js` | **Primer acceso** completo, Configuración, asignaciones de cada día y diferencias entre configuración y móvil del trabajador |
+| `acceso-diseno.js` | **Responsive** del primer acceso y del panel en 14 tamaños, zonas táctiles y accesibilidad con axe |
 | `ayuda-logica.js` | Buscador (sinónimos, faltas, desconocidas), árbol, contexto, progreso, recomendaciones y que todos los enlaces, anclas y contenidos existan |
 | `ayuda-recorrido.js` | Cada recorrido guiado de principio a fin en 4 tamaños, práctica, pausa y repetición; chat; «Llévame allí»; explicaciones; configuración recomendada; que el botón no tape nada |
 | `inicio.js` | **Regresión** de la página de inicio: menú, avisos, funciones, precios, preguntas |
@@ -61,6 +66,9 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 5. **Cada funcionalidad nueva trae su ayuda** y se comprueba aquí. `ayuda-logica.js` y
    `ayuda-recorrido.js` recorren todo lo que haya en `src/content/help/`: los contenidos nuevos se
    prueban solos. Hay que añadir a mano sus preguntas reales con sinónimos y faltas.
+
+6. **Cada opción nueva va en el catálogo central.** `catalogo-logica.js` las recorre todas: falla si falta
+   la explicación o si marcarla no cambia nada.
 
 ## Límites
 

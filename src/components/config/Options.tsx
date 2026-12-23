@@ -31,7 +31,7 @@ export function useOptions() {
 }
 
 const adviceText = { recomendado: "Recomendado para tu empresa", opcional: "Opcional", despues: "Configurable más adelante" } as const;
-export const AdviceBadge = ({ status }: { status: Advice["status"] }) => <Badge tone={status === "recomendado" ? "green" : status === "opcional" ? "blue" : "neutral"}>{adviceText[status]}</Badge>;
+export const AdviceBadge = ({ status }: { status: Advice["status"] }) => <span className={`inline-block rounded-xl px-2.5 py-1 text-xs font-bold ${status === "recomendado" ? "bg-green-100 text-green-900" : status === "opcional" ? "bg-brand-50 text-brand-700" : "bg-mist text-ink-700"}`}>{adviceText[status]}</span>;
 
 /** Abre la explicación ampliada. */
 export function MoreInfo({ id, name }: { id: string; name: string }) {
@@ -65,7 +65,7 @@ export function OptionRow({ option, scope, onEffects }: { option: Option; scope?
     </>
   );
   const describedBy = `${id}-texto${reason ? ` ${id}-motivo` : ""}`;
-  const frame = `flex items-start gap-1 rounded-xl border p-1 pl-3 transition-colors ${on && !locked ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : locked ? "border-line bg-mist" : "border-line bg-white"}`;
+  const frame = `flex items-start gap-1 rounded-xl border p-1 pl-3 transition-colors ${on ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : locked ? "border-dashed border-ink-500/40 bg-white" : "border-line bg-white"}`;
 
   if (option.kind === "nivel" || option.kind === "numero") {
     return (
