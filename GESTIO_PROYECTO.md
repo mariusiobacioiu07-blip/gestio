@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.1 (Entregas) aprobada y cerrada; a la espera de instrucciones de la fase 2.2
+Última actualización: 23-12-2026 · Fase 2.2 (Recogidas y sistema de ayuda) terminada; pendiente de que el propietario la apruebe
 
 ## Normas de trabajo
 
@@ -12,6 +12,8 @@
 - No se contratan servicios de pago.
 - No se inventan testimonios, clientes, cifras, certificaciones ni colaboradores.
 - No se presenta como disponible nada que no esté desarrollado.
+- **Toda funcionalidad nueva incluye tutorial interactivo, ayuda contextual, preguntas frecuentes y
+  conocimientos para el chat.** Requisito permanente del propietario: sin eso no está terminada.
 
 ## Objetivo
 
@@ -34,17 +36,18 @@ Componentes previstos:
 - **Fase 1:** terminada y aprobada.
 - **Fase 2.1 (Entregas):** terminada, publicada en `main` y **aprobada por el propietario** como
   demostración interactiva (23-12-2026). No modificar sin que lo pida.
-- **Fase 2.2:** sin instrucciones todavía. **No empezar.**
-- **Publicaciones:** cada una se autoriza aparte. Las autorizaciones de la fase 2.1 no valen para
-  las siguientes.
+- **Fase 2.2 (Recogidas y sistema universal de ayuda):** terminada como demostración, con
+  publicación directa autorizada para esta fase. **Pendiente de aprobación para cerrarla.**
+- **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
+  siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **Revisión externa:** el propietario quiere un enlace compartido de la vista previa para que
   ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
   link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
-- **Siguiente funcionalidad:** **no autorizada**. No empezar Recogidas ni ninguna de las otras 17.
+- **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
-  paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas son
-  una demostración.
+  paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas y
+  Recogidas son demostraciones.
 
 ## Metodología
 
@@ -76,8 +79,10 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 - Sin publicidad, analítica, cookies, base de datos ni servicios externos.
 - Textos y listas separados de la presentación (`src/content/`).
 - Lo que aún no existe abre un único diálogo "En preparación".
-- La demostración de Entregas se ejecuta entera en el navegador y guarda el estado solo en
-  memoria: ni cookies ni almacenamiento local, y se pierde al recargar.
+- Las demostraciones se ejecutan enteras en el navegador y guardan su estado solo en memoria: se
+  pierde al recargar.
+- Único almacenamiento local: `gestio-ayuda`, con el avance de los recorridos guiados. Se escribe
+  solo cuando la persona usa la ayuda y no contiene datos operativos. Está explicado en `/cookies`.
 
 ## Estructura de archivos
 
@@ -86,9 +91,15 @@ GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
 src/app/                  Inicio, contacto, aviso-legal, privacidad, cookies, terminos y 404
 src/app/funcionalidades/  Página comercial de cada módulo y su demostración (/demo, noindex)
+src/features/common/      Dos móviles, colas y sincronización (común a los módulos)
 src/features/deliveries/  Entregas sin interfaz: tipos, opciones, datos de ejemplo y lógica
+src/features/pickups/     Recogidas sin interfaz
+src/features/help/        Motor de la ayuda: buscador, conversación, progreso y recomendaciones
+src/content/help/es/      Contenidos de la ayuda en español, un archivo por módulo
 src/components/demo/      Piezas reutilizables para cualquier demostración
 src/components/deliveries/ Pantallas de Entregas: asistente, empresa, trabajador y almacén
+src/components/pickups/   Pantallas de Recogidas
+src/components/help/      Botón de ayuda, chat, recorridos, explicaciones y configuración recomendada
 src/assets/               Fotografía principal
 src/components/layout/    Armazón común, cabecera y pie
 src/components/sections/  Una sección de la portada por archivo
@@ -126,14 +137,15 @@ Conservar por decisión del propietario. No borrar ni rehacer sin motivo.
 |---|---|---|
 | Armazón de demostración, paneles, campos, ventanas, fotos y firma | `components/demo/` | Genérico, se usa tal cual |
 | Estructura de página comercial | `app/funcionalidades/entregas/`, `content/modules/` | Copiar el patrón |
-| Asistente y plantillas | `SetupWizard.tsx`, `config.ts` | Ligado a Entregas |
-| Dos móviles, trabajo sin cobertura y cola | `store.tsx` | Ligado a Entregas |
-| Reglas, archivos con nombre y envíos | `logic.ts`, `Sends.tsx` | Ligado a Entregas |
+| Dos móviles, trabajo sin cobertura y cola | `features/common/`, `components/demo/Phone.tsx` | Genérico desde la fase 2.2 |
+| Editor de reglas y lista de envíos | `components/demo/RulesEditor.tsx`, `SendList.tsx` | Genérico desde la fase 2.2 |
+| Tutoriales, chat, ayuda contextual y configuración recomendada | `features/help/`, `components/help/` | Genérico: solo se añaden contenidos |
+| Asistente y plantillas | `SetupWizard.tsx`, `config.ts` | Cada módulo tiene el suyo |
 | Coincidencias y discrepancias | `discrepancies.ts`, `Discrepancies.tsx` | Ligado a Entregas |
 | Importación y escaneo | `ImportSimulator.tsx`, `ScanSimulator.tsx` | Ligado a Entregas |
 
-Lo «ligado a Entregas» usa sus tipos de datos (visitas, facturas, líneas). Al llegar la siguiente
-funcionalidad hay que extraer la parte común en lugar de copiarla, y repetir las pruebas de Entregas.
+Lo «ligado a Entregas» usa sus tipos de datos (visitas, facturas, líneas). Si otra
+funcionalidad lo necesita, hay que extraer la parte común en lugar de copiarla, y repetir las pruebas de Entregas.
 
 La separación facilita el cambio, pero no lo hace automático: las pantallas dan por hecho que los
 datos están disponibles al instante y habrá que añadirles estados de carga y de error.
@@ -214,6 +226,90 @@ Resto:
 - [ ] Textos legales sobre fotos, firmas, ubicación y datos de clientes antes de usar datos reales.
 - [ ] Contrastar el flujo con empresas de reparto antes de construir el servidor.
 
+## Módulo Recogidas (fase 2.2)
+
+Rutas: `/funcionalidades/recogidas` y `/funcionalidades/recogidas/demo`. Comparte con Entregas
+tiendas, equipos, visitas del día, móviles y envíos; no cambia su funcionamiento.
+
+### Conceptos
+
+- **Orden:** el encargo. Conserva su número hasta que se cierra o se anula.
+- **Visita:** ir a una tienda un día. Puede tener entregas y varias órdenes.
+- **Intento:** lo que pasó con una orden en una visita: recogida, parcial o constancia de visita.
+- **Movimiento:** unidades que cambian de sitio. Cada unidad está en un solo estado: en tienda, en
+  tránsito, recibida, verificada, anulada o en una diferencia resuelta.
+
+### Decisiones
+
+- **Nunca se anula sola:** ni por tiempo, intentos, silencio o fin de ruta. Hace falta que alguien lo
+  pida y que la oficina lo valide. Mientras decide, la orden se pausa. No se anula lo que ya viaja.
+- **Reprogramación:** por defecto decide la oficina (próxima visita, fecha, sin fecha o esperar
+  confirmación). Se puede activar la próxima visita automática. Una fecha sin visita queda en espera:
+  Gestio no crea viajes. Los avisos por días o intentos no cancelan nada.
+- **Terminar la visita sin intentar una orden** no cuenta como intento; vuelve a la oficina.
+- **Condiciones:** norma de la empresa → norma del producto → lo indicado en la orden; manda la más concreta. Si no se cumplen: bloquear,
+  pedir autorización o recoger con incidencia. Autorizar no las da por cumplidas.
+- **Sectores** (reparto y logística, paquetería, muebles, reparación y maquinaria, palés y lavandería):
+  cambian las condiciones y unidades de partida. Son ejemplos: no garantizan cumplir ninguna normativa. Residuos, fuera de alcance.
+- **Dos documentos distintos:** justificante si se retira mercancía y constancia si no. La copia de la
+  tienda no lleva notas internas. Sin firma se registra una excepción que la oficina revisa.
+- **Imprevistas:** prohibidas, permitidas o con autorización previa (por defecto). Aprobar no acredita
+  la recogida; repetir la aprobación no duplica; si ya se fueron, queda pendiente de otra visita.
+- **Almacén:** comprobación simple o doble. Faltante, sobrante, serie incorrecta y daño abren una diferencia que
+  resuelve la oficina con motivo. Una orden no se cierra con algo pendiente.
+- **Dos móviles:** el mismo intento cuenta una vez; si se contradicen, decide la oficina. Un intento en
+  otra visita es otro intento.
+- No se suman unidades de distinto tipo (palés, sacos, piezas…).
+- «Simular próxima visita» avanza la fecha de la demostración y cambia el equipo.
+
+### Qué es solo demostración
+
+Todo: escáner, fotos, firmas, impresión, QR, PDF, correo, WhatsApp, importación, permisos y paso del
+tiempo. Los usuarios se eligen de una lista: no hay identidades ni permisos reales.
+
+### Mejoras pendientes para la versión real
+
+- [ ] Las cuatro prioritarias de Entregas valen también aquí (corrección, reapertura, permisos y Safari).
+- [ ] Base de datos con saldos calculados en el servidor y claves que impidan duplicar operaciones.
+- [ ] Avisos reales a la oficina cuando se pide una autorización.
+- [ ] Contrastar condiciones y documentos con empresas de cada sector y con asesoría legal.
+
+## Sistema universal de ayuda (fase 2.2)
+
+Funciona **sin inteligencia artificial, API ni servicios externos**, en toda la web.
+
+| Pieza | Qué hace |
+|---|---|
+| Recorridos guiados | Sobre la interfaz real, por perfil. Practicar, anterior, siguiente, pausar, saltar, repetir |
+| Chat | Preguntas guiadas y texto libre con sinónimos y faltas. «Llévame allí» y «Enséñame paso a paso» |
+| Ayuda contextual | Icono junto a cada opción: qué hace, qué cambia, ejemplos y cuándo conviene |
+| Configuración recomendada | Preguntas y reglas fijas. Explica cada cambio y pide permiso para sobrescribir |
+
+### Cómo se amplía (obligatorio en cada funcionalidad)
+
+1. `src/content/help/es/<módulo>.ts`: preguntas, con otras formas de decirlo, estado (disponible,
+   simulado o futuro) y lugar al que lleva. La página comercial reutiliza esas mismas respuestas.
+2. `tours.ts`: un recorrido por perfil. En la pantalla, `data-tour="…"` en lo que se resalta.
+3. `tips.ts`: una explicación por opción, con `<InfoTip id="…" />` al lado.
+4. `tree.ts` y `synonyms.ts`: preguntas guiadas y vocabulario.
+5. `features/help/recommendations.ts`: reglas de recomendación, si tiene asistente.
+6. En la pantalla, `useHelpScreen` para que la ayuda sepa dónde está la persona.
+
+### Decisiones
+
+- Si no sabe algo, lo dice y ofrece temas. Nunca inventa ni aparenta ser una persona o una IA.
+- Un recorrido nunca se bloquea: si falta un elemento, lo avisa y se puede seguir.
+- La bienvenida no es una ventana que interrumpa: es un aviso que se cierra.
+- El botón se aparta al bajar por la página y vuelve al parar o al subir.
+- Para traducir: otra carpeta junto a `es/`. Los textos de los propios botones de la ayuda y de las
+  pantallas siguen en el código: habrá que extraerlos cuando se decida otro idioma.
+
+### Límites
+
+- Solo responde lo que está escrito. Las preguntas que falla no se registran en ningún sitio: hay que
+  recogerlas preguntando a usuarios reales.
+- El avance se guarda en cada navegador; no pasa de un dispositivo a otro.
+
 ## Pruebas automáticas
 
 Están en `tests/`; instrucciones y cobertura en [`tests/README.md`](tests/README.md).
@@ -251,7 +347,7 @@ con "Gestio" en Inter extranegrita.
 
 ## Las 18 funcionalidades previstas
 
-Ninguna está operativa. Entregas tiene página propia y demostración. Las seis primeras se muestran de
+Ninguna está operativa. Entregas y Recogidas tienen página propia y demostración. Las seis primeras se muestran de
 entrada.
 
 1. Entregas — estado y confirmación de cada entrega.
@@ -279,6 +375,7 @@ entrada.
 |---|---|---|
 | 1 | Web comercial y páginas legales | Publicada |
 | 2.1 | Entregas: página comercial y demostración con datos ficticios | Aprobada y cerrada (23-12-2026) |
+| 2.2 | Recogidas: página comercial y demostración. Sistema universal de ayuda | Terminada; pendiente de aprobación |
 | 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 

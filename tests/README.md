@@ -18,10 +18,12 @@ Para usar otro ejecutable de Chrome: `NAVEGADOR=/ruta/a/chrome npm test`.
 
 | Orden | Qué hace | Duración aproximada |
 |---|---|---|
-| `npm test` | Compila la web, la arranca en un puerto libre, ejecuta todo y la cierra | 2 minutos |
+| `npm test` | Compila la web, la arranca en un puerto libre, ejecuta todo y la cierra | 5 minutos |
 | `npm run test:logica` | Solo la lógica, sin navegador ni compilación | 5 segundos |
 | `npm test -- entregas` | Todas las de Entregas | 1-2 minutos |
-| `npm test -- web` | Todas las de navegador | 2 minutos |
+| `npm test -- recogidas` | Todas las de Recogidas | 2 minutos |
+| `npm test -- ayuda` | Todas las de la ayuda | 2 minutos |
+| `npm test -- web` | Todas las de navegador | 5 minutos |
 | `npm test -- sitio inicio` | Solo las que se nombren | |
 | `CAPTURAS=1 npm test -- entregas-diseno` | Guarda capturas en `.pruebas/capturas/` (no se suben) | 1 minuto |
 | `BASE=https://www.gestio.com.es npm test -- entregas-recorrido` | Prueba la web publicada, sin compilar | 1 minuto |
@@ -36,6 +38,11 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 | `entregas-discrepancias.js` | **Discrepancias:** coincidencias, contradicciones, decisión, devoluciones, envíos bloqueados y rectificados, historial |
 | `entregas-recorrido.js` | **Navegación** por la demostración: asistente, dos móviles, sin cobertura, discrepancia, almacén, reglas, reinicio |
 | `entregas-diseno.js` | **Responsive** en 14 tamaños (320 a 1920 px, incluido 428×926) y accesibilidad con axe |
+| `recogidas-logica.js` | Lógica: órdenes, intentos, saldos, reprogramación, anulación, imprevistas, almacén, dos móviles, envíos, plantillas, sectores y cada opción |
+| `recogidas-recorrido.js` | **Escenarios A a F** en el navegador, alta, importación, visitas, configuración y reinicio |
+| `recogidas-diseno.js` | **Responsive** en 14 tamaños, zonas táctiles y accesibilidad con axe |
+| `ayuda-logica.js` | Buscador (sinónimos, faltas, desconocidas), árbol, contexto, progreso, recomendaciones y que todos los enlaces, anclas y contenidos existan |
+| `ayuda-recorrido.js` | Cada recorrido guiado de principio a fin en 4 tamaños, práctica, pausa y repetición; chat; «Llévame allí»; explicaciones; configuración recomendada; que el botón no tape nada |
 | `inicio.js` | **Regresión** de la página de inicio: menú, avisos, funciones, precios, preguntas |
 | `inicio-diseno.js` | **Responsive** de la página de inicio en 25 tamaños |
 | `sitio.js` | **Regresión** de todas las páginas: enlaces, cabecera y pie, sin cookies ni peticiones externas, formulario que no envía, 404, tamaños y accesibilidad |
@@ -50,6 +57,10 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 3. Cada funcionalidad añade sus archivos (`recogidas-logica.js`, etc.) y se registra en `PRUEBAS`,
    dentro de `ejecutar.js`. Las páginas nuevas se añaden a `PAGES` en `sitio.js`.
 4. Cada error corregido añade una comprobación que lo habría detectado.
+
+5. **Cada funcionalidad nueva trae su ayuda** y se comprueba aquí. `ayuda-logica.js` y
+   `ayuda-recorrido.js` recorren todo lo que haya en `src/content/help/`: los contenidos nuevos se
+   prueban solos. Hay que añadir a mano sus preguntas reales con sinónimos y faltas.
 
 ## Límites
 
