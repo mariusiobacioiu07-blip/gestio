@@ -3,7 +3,7 @@ import * as common from "../../content/catalog/es/comunes";
 import * as deliveryText from "../../content/catalog/es/entregas";
 import { groups } from "../../content/catalog/es/grupos";
 import * as pickupText from "../../content/catalog/es/recogidas";
-import { dims, peopleDims, setAssign } from "../deliveries/assign";
+import { canBeSolo, crowdDims, dims, peopleDims, setAssign } from "../deliveries/assign";
 import * as D from "../deliveries/config";
 import type { Dim } from "../deliveries/types";
 import * as P from "../pickups/config";
@@ -20,7 +20,7 @@ const toggled = <T,>(list: readonly T[], item: T, on: unknown, order?: readonly 
   const next = on ? (list.includes(item) ? [...list] : [...list, item]) : list.filter((x) => x !== item);
   return order ? order.map((x) => x.id).filter((id) => next.includes(id)) : next;
 };
-type Extra = Partial<Pick<Option, "levels" | "scopes" | "simulated" | "requires" | "blocked" | "article" | "tour" | "advanced">>;
+type Extra = Partial<Pick<Option, "levels" | "scopes" | "simulated" | "requires" | "blocked" | "later" | "article" | "tour" | "advanced">>;
 const option = (id: string, group: GroupId, question: string, name: string, text: Text, kind: Kind, modules: Module[], effect: string, read: Option["read"], write: Option["write"], extra: Extra = {}): Option => ({ id, group, question, name, text, kind, modules, effect, read, write, ...extra });
 type Keys<C, V> = { [K in keyof C]: C[K] extends V ? K : never }[keyof C];
 
@@ -55,27 +55,33 @@ const entry = [
 /* ---------- Asignación ---------- */
 
 const dimNames: Record<Dim, string> = {
-  ruta: "Rutas", zona: "Zonas geográficas", trabajador: "Trabajadores individuales", conductor: "Conductores", ayudante: "Ayudantes", equipo: "Equipos", vehiculo: "Vehículos", fecha: "Planificación por fechas", turno: "Turnos", almacen: "Almacenes", delegacion: "Delegaciones",
+  ruta: "Rutas", zona: "Zonas geográficas", trabajador: "Trabajadores individuales", conductor: "Conductores", ayudante: "Ayudantes", equipo: "Equipos", vehiculo: "Vehículos", fecha: "Planificación por fechas", turno: "Turnos", almacen: "Almacenes", delegacion: "Delegaciones", transportista: "Transportistas subcontratados",
 };
 const dimQuestion: Record<Dim, string> = {
   ruta: "¿Cómo organiza la empresa sus operaciones?", zona: "¿Cómo organiza la empresa sus operaciones?",
   trabajador: "¿Quién realiza las operaciones?", conductor: "¿Quién realiza las operaciones?", ayudante: "¿Quién realiza las operaciones?", equipo: "¿Quién realiza las operaciones?",
-  vehiculo: "¿Qué vehículos utiliza?", fecha: "¿Cómo planifica las jornadas?", turno: "¿Cómo planifica las jornadas?", almacen: "¿Desde dónde se realizan las operaciones?", delegacion: "¿Desde dónde se realizan las operaciones?",
+  vehiculo: "¿Qué vehículos utiliza?", fecha: "¿Cómo planifica las jornadas?", turno: "¿Cómo planifica las jornadas?", almacen: "¿Desde dónde se realizan las operaciones?", delegacion: "¿Desde dónde se realizan las operaciones?", transportista: "¿Quién realiza las operaciones?",
 };
 export const assignQuestions = [...new Set((["ruta", "trabajador", "vehiculo", "fecha", "almacen"] as Dim[]).map((d) => dimQuestion[d]))];
+const notAlone = "Has indicado que trabajas solo. Si va a trabajar más gente, desactiva antes «Trabajo solo».";
 /** Por qué no se puede marcar o quitar algo ahora. */
 function dimBlocked(id: Dim, c: Config) {
   const on = c.shared.assign.includes(id);
+  if (!on && c.shared.solo && crowdDims.includes(id)) return notAlone;
   if (!on) return id === "ayudante" && !c.shared.assign.includes("conductor") ? "Un ayudante acompaña a un conductor. Activa antes «Conductores»." : undefined;
+  if (id === "trabajador" && c.shared.solo) return "Es quien hace todo el trabajo cuando trabajas solo.";
   if (id === "conductor" && c.shared.assign.includes("ayudante")) return "Los ayudantes acompañan a un conductor. Para quitarlo, quita antes «Ayudantes».";
   if (peopleDims.includes(id) && !c.shared.assign.some((d) => d !== id && peopleDims.includes(d))) return "Hace falta al menos una forma de saber quién trabaja. Para quitarla, activa antes otra de esta pregunta.";
 }
 const assignment = [
   ...dims.map((id) => option(`asignacion.${id}`, "asignacion", dimQuestion[id], dimNames[id], common.dims[id], "varias", both, "Campo propio en Asignaciones, en el móvil y en los filtros del panel.",
     (c) => c.shared.assign.includes(id), (c, v) => ({ ...c, modified: true, shared: { ...setAssign(c.shared, toggled(c.shared.assign, id, v)), modified: true } }),
-    { blocked: (c) => dimBlocked(id, c), requires: id === "ayudante" ? [{ id: "asignacion.conductor", why: "Un ayudante acompaña a un conductor." }] : undefined, article: "configuracion.asignacion" })),
-  option("asignacion.automatica", "asignacion", dimQuestion.ruta, "Asignación automática por zona", common.assignOwn.autoAssign, "varias", both, "Las altas nuevas llegan ya asignadas y aparece «Asignar pendientes por zona».", (c) => c.shared.autoAssign, (c, v) => editShared(c, { autoAssign: Boolean(v) })),
-  option("asignacion.libres", "asignacion", dimQuestion.trabajador, "Coger trabajo sin asignar", common.assignOwn.allowUnassigned, "varias", both, "Lista «sin asignar» en el móvil.", (c) => c.shared.allowUnassigned, (c, v) => editShared(c, { allowUnassigned: Boolean(v) })),
+    { blocked: (c) => dimBlocked(id, c), later: crowdDims.includes(id) ? (c: Config) => c.shared.solo : undefined, requires: id === "ayudante" ? [{ id: "asignacion.conductor", why: "Un ayudante acompaña a un conductor." }] : undefined, article: "configuracion.asignacion" })),
+  // Va después de las demás: solo vale si no hay ninguna que pida un equipo.
+  option("asignacion.solo", "asignacion", dimQuestion.trabajador, "Trabajo solo", common.assignOwn.solo, "varias", both, "Lo nuevo es suyo sin elegir a nadie, y desaparecen las jornadas y los móviles vacíos.", (c) => c.shared.solo, (c, v) => editShared(c, { solo: Boolean(v) }),
+    { article: "configuracion.autonomo", blocked: (c) => (c.shared.solo || canBeSolo(c.shared.assign) ? undefined : `Es para una sola persona. ${c.shared.assign.includes("trabajador") ? "" : "Activa «Trabajadores individuales». "}${c.shared.assign.some((d) => crowdDims.includes(d)) ? `Quita antes: ${c.shared.assign.filter((d) => crowdDims.includes(d)).map((d) => dimNames[d]).join(", ")}.` : ""}`.trim()) }),
+  option("asignacion.automatica", "asignacion", dimQuestion.ruta, "Asignación automática por zona", common.assignOwn.autoAssign, "varias", both, "Las altas nuevas llegan ya asignadas y aparece «Asignar pendientes por zona».", (c) => c.shared.autoAssign, (c, v) => editShared(c, { autoAssign: Boolean(v) }), { later: (c) => c.shared.solo }),
+  option("asignacion.libres", "asignacion", dimQuestion.trabajador, "Coger trabajo sin asignar", common.assignOwn.allowUnassigned, "varias", both, "Lista «sin asignar» en el móvil.", (c) => c.shared.allowUnassigned, (c, v) => editShared(c, { allowUnassigned: Boolean(v) }), { later: (c) => c.shared.solo }),
   option("asignacion.orden", "asignacion", dimQuestion.fecha, "Orden de paradas libre", common.assignOwn.freeOrder, "varias", both, "Flechas para mover paradas en el móvil.", (c) => c.shared.freeOrder, (c, v) => editShared(c, { freeOrder: Boolean(v) })),
 ];
 

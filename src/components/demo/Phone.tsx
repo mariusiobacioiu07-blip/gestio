@@ -39,14 +39,14 @@ export function CrewPhones({ people, groups, roles, hint, render }: {
       <h1 className="sr-only">Aplicación del trabajador</h1>
       <Panel>
         <div data-tour="jornada">
-          <Field label="¿De quién es el móvil?">
+          {people.length === 1 ? <p className="font-semibold">Móvil de {people[0].name}</p> : <Field label="¿De quién es el móvil?">
             <select className={inputClass} value={first} onChange={(e) => setPicked({ a: e.target.value })}>
               {people.map((p) => { const mine = groups.filter((g) => g.members.includes(p.id) && g.name !== p.name).map((g) => g.name); return <option key={p.id} value={p.id}>{p.name}{mine.length ? ` · ${mine.join(", ")}` : groups.some((g) => g.members.includes(p.id)) ? "" : " · sin jornada hoy"}</option>; })}
             </select>
-          </Field>
+          </Field>}
         </div>
         <p className="mt-2 text-sm text-ink-500">
-          {phones.length > 1 ? hint : group ? "Esta persona no comparte la jornada con nadie: usa un móvil." : "Hoy no está en ninguna jornada. Puede entrar igualmente y consultar lo que ha registrado."}
+          {phones.length > 1 ? hint : group ? people.length === 1 ? "Trabajas solo: todo el trabajo llega a este móvil." : "Esta persona no comparte la jornada con nadie: usa un móvil." : "Hoy no está en ninguna jornada. Puede entrar igualmente y consultar lo que ha registrado."}
         </p>
         {phones.length > 1 && (
           <div className="mt-2 lg:hidden">

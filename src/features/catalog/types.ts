@@ -40,6 +40,8 @@ export type Option = {
   modules: Module[];
   /** Poco frecuente: se muestra plegada para no saturar. */
   advanced?: boolean;
+  /** No hace falta con la configuración actual: se pliega aparte, sin quitarla. */
+  later?: (config: PickupConfig) => boolean;
   /** La demostración la simula: no hay conexión real. */
   simulated?: string;
   read: (config: PickupConfig, scope?: string) => Value;

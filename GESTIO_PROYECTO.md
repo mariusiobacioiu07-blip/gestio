@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.2 (Recogidas, ayuda y configuración inicial) terminada; pendiente de que el propietario la apruebe
+Última actualización: 23-12-2026 · Gestio se especializa en transporte y logística. Fase 2.2 terminada; pendiente de que el propietario la apruebe
 
 ## Normas de trabajo
 
@@ -19,9 +19,23 @@
 
 ## Objetivo
 
-Plataforma SaaS multiempresa, por suscripción, para digitalizar y automatizar las operaciones de
-empresas. Dominio: **gestio.com.es**. Cada empresa activará las funciones que necesiten sus
-trabajadores.
+Plataforma SaaS multiempresa, por suscripción, para la gestión diaria de empresas de **transporte,
+distribución y logística de mercancías**. Conecta conductores, almacén y oficina, reduce el papeleo y
+digitaliza las operaciones. Dominio: **gestio.com.es**. Cada empresa activará solo lo que necesite.
+
+### Especialización permanente (decisión del propietario, 23-12-2026)
+
+Gestio **ya no se dirige a cualquier empresa con empleados fuera de la oficina**. Todo texto, ejemplo, pregunta,
+ayuda y funcionalidad nueva se piensa para quien mueve mercancías:
+
+- Transportistas autónomos, empresas de transporte y conductores subcontratados.
+- Distribución con flota propia, mayoristas y fabricantes.
+- Mensajería, paquetería y última milla. Mudanzas. Operadores logísticos.
+- Transporte frigorífico, logística inversa y devoluciones.
+
+Desde un autónomo con una furgoneta hasta cientos de vehículos. Mensaje principal: «La gestión diaria de tu
+empresa de transporte, en un solo lugar». Si una empresa necesita algo que no existe, se dice: no se simula ni
+se da a entender que está.
 
 Componentes previstos:
 
@@ -31,7 +45,7 @@ Componentes previstos:
 4. Panel de gestión de almacén.
 5. Panel privado del propietario de Gestio.
 6. Base de datos centralizada y sincronización.
-7. Módulos configurables por sector.
+7. Módulos configurables según la actividad, la mercancía y la organización.
 
 ## Estado actual
 
@@ -40,7 +54,8 @@ Componentes previstos:
   demostración interactiva (23-12-2026). No modificar sin que lo pida.
 - **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada como demostración, con
   publicación directa autorizada para esta fase. Correcciones del propietario aplicadas (23-12-2026):
-  asignaciones, recomendaciones y textos. **Sigue abierta: pendiente de aprobación para cerrarla.**
+  asignaciones, recomendaciones y textos. Añadido el cambio estratégico: web, asistente inicial y ayuda
+  especializados en transporte. **Sigue abierta: pendiente de aprobación para cerrarla.**
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -48,6 +63,8 @@ Componentes previstos:
   ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
   link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
 - **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
+- **Pendiente de decisión:** [`PROPUESTA_FUNCIONALIDADES.md`](PROPUESTA_FUNCIONALIDADES.md), con el inventario de las 18 y
+  los cambios propuestos. No aplicar nada sin aprobación.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas y
   Recogidas son demostraciones.
@@ -258,7 +275,7 @@ tiendas, equipos, visitas del día, móviles y envíos; no cambia su funcionamie
 - **Terminar la visita sin intentar una orden** no cuenta como intento; vuelve a la oficina.
 - **Condiciones:** norma de la empresa → norma del producto → lo indicado en la orden; manda la más concreta. Si no se cumplen: bloquear,
   pedir autorización o recoger con incidencia. Autorizar no las da por cumplidas.
-- **Sectores** (reparto y logística, electrodomésticos, paquetería, muebles, reparación y maquinaria, palés y lavandería):
+- **Tipos de recogida** (mercancía general, electrodomésticos, paquetería, muebles, maquinaria, palés y envases, textil en sacos):
   cambian las condiciones y unidades de partida. Son ejemplos: no garantizan cumplir ninguna normativa. Residuos, fuera de alcance.
 - **Dos documentos distintos:** justificante si se retira mercancía y constancia si no. La copia de la
   tienda no lleva notas internas. Sin firma se registra una excepción que la oficina revisa.
@@ -281,7 +298,7 @@ tiempo. Los usuarios se eligen de una lista: no hay identidades ni permisos real
 - [ ] Las cuatro prioritarias de Entregas valen también aquí (corrección, reapertura, permisos y Safari).
 - [ ] Base de datos con saldos calculados en el servidor y claves que impidan duplicar operaciones.
 - [ ] Avisos reales a la oficina cuando se pide una autorización.
-- [ ] Contrastar condiciones y documentos con empresas de cada sector y con asesoría legal.
+- [ ] Contrastar condiciones y documentos con empresas de transporte de distinto tipo y con asesoría legal.
 
 ## Configuración de la empresa (ampliación de la fase 2.2)
 
@@ -296,6 +313,26 @@ y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
    configuración, que no se toca a diario. Se pueden guardar como habituales y reutilizar.
 3. **Aplicación del trabajador.** Cada persona recibe sus operaciones, sea cual sea la forma de repartir.
    Activar o quitar una forma de asignar no hace desaparecer operaciones ni el historial.
+
+### Preguntas iniciales (decisión del propietario)
+
+1. **Actividad** (varias), 2. **mercancías** (varias) y, aparte, **trato especial**: frágil, de valor, con cita o peligrosa,
+   porque puede darse con cualquier mercancía.
+3. **Organización**, separando el tipo de empresa, los vehículos (propios, alquilados, subcontratados o ninguno;
+   varios a la vez) y el número de personas y vehículos.
+4. **Qué gestionar.** Explica Entregas y Recogidas, enseña las 16 previstas sin poder marcarlas y admite «Ninguna de las
+   dos cubre lo que necesito»: deja explorar y no recomienda nada.
+
+- Cada pregunta posterior depende de estas. **A quien trabaja solo** no se le pregunta por personas, equipos, ayudantes,
+  delegaciones, permisos ni dobles comprobaciones.
+- **«Trabajo solo»** (`shared.solo`) es una opción más: lo nuevo es suyo y no se ven jornadas ni móviles vacíos. No reasigna ni
+  esconde lo que ya tuviera otra persona. Lo que pide un equipo queda junto, plegado y con el motivo.
+- **«Transportistas subcontratados»** es una forma más de asignar, combinable: dice quién hace cada jornada, siempre o
+  un día, y queda en el historial.
+- **«Lo que Gestio aún no hace por ti»** (`coverage.ts`) avisa junto a la propuesta de cada necesidad sin cubrir:
+  temperatura, ADR, documento de control, saldo de envases, liquidación de subcontratas… Al desarrollar una, se quita de ahí.
+- Los ejemplos por mercancía o actividad son recomendaciones iniciales editables, nunca obligatorias.
+- Las respuestas guardadas con las preguntas antiguas se aprovechan solo si significan lo mismo.
 
 ### Cómo funciona
 
@@ -316,7 +353,7 @@ y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
   La automática asigna solo lo nuevo. «Asignar pendientes por zona» solo toca lo que no tiene a nadie.
 - **Recomendado o sugerencia general.** Un motivo solo habla de la empresa si sale de una respuesta (`by` en
   `recommend.ts`). Lo demás se marca «Sugerencia general», dice de qué pregunta depende y ofrece contestarla.
-- **El número de serie no se exige por el sector.** Solo si la empresa lo pide. En electrodomésticos se
+- **El número de serie no se exige por la mercancía.** Solo si la empresa lo pide. En electrodomésticos se
   propone comprobación visual y foto. Lo que lee el almacén se pregunta y se configura aparte.
 - **Asignaciones habituales:** se recuerdan en el navegador y sobreviven a la recarga y a reiniciar los
   ejemplos. Se eliminan una a una, todas a la vez o con «Borrar todo lo guardado».
@@ -345,6 +382,9 @@ y el panel de una empresa de ejemplo con Entregas y Recogidas juntas.
   carga, y usa las personas que esa jornada tenga en Asignaciones: avisa cuando cambian.
 - La entrada es simulada: no hay cuentas, contraseñas, permisos ni varias empresas.
 - Las empresas, personas, vehículos y delegaciones son ficticios y fijos: no se dan de alta los propios.
+  La demostración tiene 6 trabajadores aunque se responda «Más de 100»: con flotas grandes se prueba la forma de
+  organizarse, no el rendimiento ni la comodidad con cientos de jornadas.
+- Los transportistas externos no tienen acceso propio como empresa ni liquidaciones.
 
 ## Sistema universal de ayuda (fase 2.2)
 
@@ -452,10 +492,10 @@ entrada.
 | 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 
-- Se mantienen las 18 funcionalidades.
-- Gestio es una plataforma modular y configurable para distintos sectores.
-- El reparto se desarrolla primero, pero no puede condicionar el núcleo común.
-- Conviene contrastar los primeros módulos con varias empresas de reparto reales.
+- Se mantienen las 18 funcionalidades mientras el propietario no apruebe la propuesta.
+- Gestio se especializa en transporte y logística. Sustituye a la decisión anterior de servir a distintos sectores.
+- La arquitectura sigue siendo reutilizable: el núcleo común no depende de una mercancía ni de una actividad.
+- Conviene contrastar los primeros módulos con varias empresas de transporte reales.
 
 ## Decisiones tomadas
 
@@ -496,6 +536,9 @@ se desactivan, y la web ya no entrega el archivo.
 
 ### Producto y diseño
 
+- [ ] **Documento de control digital (DeCA):** obligatorio en transporte público de mercancías y sin desarrollar. Confirmar
+      excepciones con un profesional.
+- [ ] Validar la especialización con empresas de transporte reales: todavía no se ha hecho.
 - [ ] Activar el envío del formulario de contacto.
 - [ ] Foto definitiva: mínimo 1600 px de ancho y uso comercial confirmado. La actual es un recorte
       retocado de la imagen de referencia (795 × 490 px).

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { InfoTip } from "@/components/help/InfoTip";
 import { Badge, Choice, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { addGroup, applyPreset, canAddGroup, crewConflicts, dayOptions, details, jornada, makePreset, addPreset, shifts, storedCrew, updateCrew, uses, type Reassign } from "@/features/deliveries/assign";
+import { addGroup, applyPreset, canAddGroup, crewConflicts, dayOptions, details, jornada, makePreset, addPreset, shifts, shownGroups, storedCrew, updateCrew, uses, type Reassign } from "@/features/deliveries/assign";
 import { unitName, type DeliveryConfig } from "@/features/deliveries/config";
 import { nowIso, time, uid, workerName, zones } from "@/features/deliveries/logic";
 import { savePresets, usePresets } from "@/features/deliveries/presets";
@@ -44,7 +44,7 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const date = dated ? day : undefined;
-  const groups = data.groups[unit];
+  const groups = shownGroups(data, config, (id) => work(id).length > 0);
   const all = usePresets();
   const presets = all.filter((p) => p.unit === unit);
   const kept = all.filter((p) => p.unit !== unit);
@@ -171,6 +171,7 @@ function CrewForm({ data, config, groupId, day, dated, onSave }: { data: Data; c
         {uses(config, "turno") && <Field label="Turno"><select className={inputClass} value={crew.shift ?? "manana"} onChange={(e) => set({ shift: e.target.value as Shift })}>{shifts.map((s) => <option key={s.id} value={s.id}>{s.name}, {s.hours}</option>)}</select></Field>}
         {uses(config, "almacen") && picker("Almacén de salida", crew.warehouseId, data.warehouses, (warehouseId) => set({ warehouseId }))}
         {uses(config, "delegacion") && picker("Delegación", crew.branchId, data.branches, (branchId) => set({ branchId }))}
+        {uses(config, "transportista") && picker("Quién hace la jornada", crew.carrierId, data.carriers, (carrierId) => set({ carrierId }), "Equipo propio")}
       </div>
       {loose && unit !== "trabajador" && (
         <fieldset>

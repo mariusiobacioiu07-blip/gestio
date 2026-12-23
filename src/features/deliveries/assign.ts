@@ -6,7 +6,10 @@ import type { Crew, Data, Dim, Group, Preset, Shift, Stamp, Stop, Unit } from ".
 import { count } from "../common/text";
 import type { DeliveryConfig } from "./config";
 
-export const dims: Dim[] = ["trabajador", "conductor", "ayudante", "equipo", "vehiculo", "ruta", "zona", "fecha", "turno", "almacen", "delegacion"];
+export const dims: Dim[] = ["trabajador", "conductor", "ayudante", "equipo", "vehiculo", "ruta", "zona", "fecha", "turno", "almacen", "delegacion", "transportista"];
+/** Lo que una sola persona no necesita. */
+export const crowdDims: Dim[] = ["conductor", "ayudante", "equipo", "vehiculo", "ruta", "zona", "delegacion", "transportista"];
+export const canBeSolo = (assign: Dim[]) => assign.includes("trabajador") && !assign.some((d) => crowdDims.includes(d));
 /** Alguna de estas tiene que estar: sin personas no hay quien haga el trabajo. */
 export const peopleDims: Dim[] = ["trabajador", "conductor", "ayudante", "equipo"];
 export const shifts: { id: Shift; name: string; hours: string }[] = [
@@ -23,10 +26,10 @@ export function leadUnit(assign: Dim[]): Unit {
 export const dimsOf: Record<Unit, Dim[]> = {
   trabajador: ["trabajador"], pareja: ["conductor", "ayudante"], equipo: ["equipo"], vehiculo: ["vehiculo", "conductor", "ayudante"], ruta: ["ruta", "vehiculo", "conductor", "ayudante"], zona: ["zona", "trabajador"],
 };
-export const setAssign = <C extends DeliveryConfig>(config: C, assign: Dim[]): C => ({ ...config, assign: dims.filter((d) => assign.includes(d)), assignBy: leadUnit(assign), planByDate: assign.includes("fecha") });
+export const setAssign = <C extends DeliveryConfig>(config: C, assign: Dim[]): C => ({ ...config, assign: dims.filter((d) => assign.includes(d)), assignBy: leadUnit(assign), planByDate: assign.includes("fecha"), solo: config.solo && canBeSolo(assign) });
 export const uses = (config: Pick<DeliveryConfig, "assign">, dim: Dim) => config.assign.includes(dim);
 
-const crewKeys = ["members", "vehicleId", "teamId", "zones", "shift", "warehouseId", "branchId"] as const;
+const crewKeys = ["members", "vehicleId", "teamId", "zones", "shift", "warehouseId", "branchId", "carrierId"] as const;
 const planned = (config: DeliveryConfig, group: Group, date?: string): Group => ({ ...group, ...(config.planByDate && date ? group.byDate?.[date] : undefined) });
 
 /** Personas de una jornada según lo que usa la empresa. El primero es el conductor si hay conductores. */
@@ -56,9 +59,15 @@ export function jornada(data: Data, config: DeliveryConfig, id?: string, date = 
     shift: uses(config, "turno") ? plan.shift : undefined,
     warehouseId: uses(config, "almacen") ? plan.warehouseId : undefined,
     branchId: uses(config, "delegacion") ? plan.branchId : undefined,
+    carrierId: uses(config, "transportista") ? plan.carrierId : undefined,
     byDate: undefined,
   };
 }
+/** Jornadas que se enseñan. Quien trabaja solo ve la suya y las que aún tengan trabajo: nada queda escondido. */
+export const shownGroups = (data: Data, config: DeliveryConfig, busy: (groupId: string) => boolean) =>
+  data.groups[config.assignBy].filter((g, i) => !config.solo || i === 0 || busy(g.id));
+/** A quién va lo nuevo si nadie lo dice. */
+export const soloGroup = (data: Data, config: DeliveryConfig) => (config.solo ? data.groups[config.assignBy][0].id : undefined);
 export const jornadas = (data: Data, config: DeliveryConfig, date?: string) => data.groups[config.assignBy].map((g) => jornada(data, config, g.id, date)!);
 
 const nameIn = (list: { id: string; name: string }[], id?: string) => list.find((x) => x.id === id)?.name;
@@ -73,6 +82,7 @@ export function details(data: Data, group: Group): { dim: Dim; label: string; va
     ["turno", "Turno", shiftText(group.shift)],
     ["almacen", "Salida", nameIn(data.warehouses, group.warehouseId)],
     ["delegacion", "Delegación", nameIn(data.branches, group.branchId)],
+    ["transportista", "Transportista", nameIn(data.carriers, group.carrierId)],
   ];
   return list.flatMap(([dim, label, value]) => (value ? [{ dim, label, value }] : []));
 }
@@ -120,6 +130,7 @@ export function crewChanges(data: Data, config: DeliveryConfig, before: Group, a
   compare("turno", "Turno", nameIn(shifts, before.shift), nameIn(shifts, after.shift));
   compare("almacen", "Almacén", nameIn(data.warehouses, before.warehouseId), nameIn(data.warehouses, after.warehouseId));
   compare("delegacion", "Delegación", nameIn(data.branches, before.branchId), nameIn(data.branches, after.branchId));
+  compare("transportista", "Transportista", nameIn(data.carriers, before.carrierId) ?? "equipo propio", nameIn(data.carriers, after.carrierId) ?? "equipo propio");
   return out;
 }
 
@@ -223,7 +234,7 @@ export function applyPreset(source: Data, config: DeliveryConfig, preset: Preset
 /** Quién, con qué y desde dónde, tal como estaba al registrar. Los cambios posteriores no lo alteran. */
 export function stampOf(data: Data, config: DeliveryConfig, stop: Pick<Stop, "assigned" | "date" | "org">): Stamp {
   const group = itemJornada(data, config, stop);
-  return { level: config.confirmLevel, group: group?.name, members: group?.members ?? [], vehicleId: group?.vehicleId, shift: group?.shift, warehouseId: group?.warehouseId, branchId: group?.branchId };
+  return { level: config.confirmLevel, group: group?.name, members: group?.members ?? [], vehicleId: group?.vehicleId, shift: group?.shift, warehouseId: group?.warehouseId, branchId: group?.branchId, carrierId: group?.carrierId };
 }
 
 /* ---------- Cambio de forma de organizarse ---------- */
@@ -242,7 +253,7 @@ export function itemJornada(data: Data, config: DeliveryConfig, item: Assignable
   return jornada(data, org, item.assigned[org.assignBy], date);
 }
 
-const essentials = (g?: Group) => JSON.stringify(g && [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId]);
+const essentials = (g?: Group) => JSON.stringify(g && [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId, g.carrierId]);
 /**
  * Al cambiar la configuración, lo asignado sigue con su persona, vehículo y ruta: cada operación recuerda
  * con qué organización se repartió. La nueva vale para lo nuevo. Solo la oficina puede reorganizar lo demás.
@@ -308,7 +319,7 @@ export function landing(data: Data, config: DeliveryConfig, unit: Unit, groupId?
 }
 
 /** Quién y con qué consta: lo registrado si ya está hecho; si no, lo previsto ahora. */
-export function crewOf(data: Data, config: DeliveryConfig, stop: Stop): Pick<Group, "members" | "vehicleId" | "shift" | "warehouseId" | "branchId"> & { name?: string } {
+export function crewOf(data: Data, config: DeliveryConfig, stop: Stop): Pick<Group, "members" | "vehicleId" | "shift" | "warehouseId" | "branchId" | "carrierId"> & { name?: string } {
   const stamp = !isOpen(stop) && stop.docs.length ? stop.resolutions[stop.docs[0].id]?.stamp : undefined;
   return stamp ? { ...stamp, name: stamp.group } : (itemJornada(data, config, stop, stop.date < data.today ? data.today : stop.date) ?? { members: [] });
 }
@@ -339,6 +350,9 @@ export function phoneCrews(data: Data, config: DeliveryConfig, crews: Group[], i
   const now = crews.filter((g) => !before.size || items.some((i) => !i.org && i.assigned[config.assignBy] === g.id));
   return [...before.values(), ...now.map((group) => ({ group, unit: config.assignBy, driver: uses(config, "conductor") }))];
 }
+/** Móviles que se enseñan. Quien trabaja solo ve el suyo y los de quien todavía tenga trabajo o historial. */
+export const shownWorkers = (data: Data, config: DeliveryConfig, items: Assignable[], registered: (id: string) => boolean) =>
+  data.workers.filter((w, i) => !config.solo || i === 0 || registered(w.id) || items.some((x) => itemJornada(data, config, x)?.members.includes(w.id)));
 /** Lo atrasado sigue a la vista el día de hoy: planificar por fechas no puede esconderlo. */
 export const isDue = (today: string, day: string, date: string, open: boolean) => date === day || (day === today && open && date < today);
 /** Días con trabajo a partir de hoy; hoy y mañana aparecen siempre. */

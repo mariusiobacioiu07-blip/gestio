@@ -32,7 +32,12 @@ const URL_ACCESO = BASE + "/primer-acceso";
   /** Contesta la pregunta en pantalla y pasa a la siguiente. */
   const contestar = async (p, texto, ...opciones) => {
     await p.h1(texto);
-    for (const o of opciones) await p.getByLabel(o, { exact: true }).check();
+    // Algunas respuestas llevan debajo una explicación: se busca la que empieza así.
+    for (const o of opciones)
+      await p
+        .locator('[data-tour="pregunta"]')
+        .getByLabel(new RegExp(`^${o.replace(/[()?]/g, "\\$&")}`))
+        .check();
     await p
       .locator('[data-tour="pregunta"] button')
       .filter({ hasText: /Siguiente|seguir|Seguir|Ver mi propuesta/ })
@@ -74,7 +79,13 @@ const URL_ACCESO = BASE + "/primer-acceso";
       );
       ok(saludo.includes("Se configura una vez y vale para todos los días"), "separa lo permanente de lo diario");
       await p.btn("Empezar", true).click();
-      await contestar(p, "¿A qué se dedica tu empresa?", "Muebles");
+      await contestar(p, "¿Qué actividad realiza tu empresa?", "Transporte de mercancías para terceros", "Reparto de última milla");
+      await contestar(p, "¿Qué mercancías transportáis?", "Muebles y artículos del hogar", "Electrodomésticos y electrónica");
+      await contestar(p, "¿Algo de lo que lleváis necesita un trato especial?", "Es frágil");
+      await contestar(p, "¿Cómo está organizada vuestra empresa?", "Empresa con empleados");
+      await contestar(p, "¿Con qué vehículos trabajáis?", "Vehículos propios", "Vehículos alquilados");
+      await contestar(p, "¿Cuántas personas trabajan en la calle?", "De 6 a 20");
+      await contestar(p, "¿Cuántos vehículos gestionáis?", "De 2 a 5");
       // Las preguntas dependen de lo anterior: sin recogidas no se pregunta por embalajes.
       await p.h1("¿Qué necesitas gestionar?");
       const total = async () => Number((await p.locator('[data-tour="pregunta"] p').first().innerText()).match(/de (\d+)/)[1]);
@@ -84,14 +95,14 @@ const URL_ACCESO = BASE + "/primer-acceso";
       ok((await total()) > solo, "con recogidas hay más preguntas");
       ok((await p.getByText("Por qué te lo preguntamos:").count()) === 1, "cada pregunta dice por qué");
       await p.btn("Anterior").click();
-      ok(await p.getByLabel("Muebles", { exact: true }).isChecked(), "al volver se conserva la respuesta");
+      ok(await p.getByLabel("De 2 a 5", { exact: true }).isChecked(), "al volver se conserva la respuesta");
       await p.btn("Siguiente").click();
       ok(await p.locator('[data-tour="pregunta"] input').nth(1).isChecked(), "y la siguiente también");
       await p.btn("Siguiente").click();
       // Recargar a mitad: se sigue donde se dejó.
       await p.reload();
       await p.btn("Seguir donde lo dejé").click();
-      await p.h1("¿Cuántas personas trabajan en la calle?");
+      await p.h1("¿Cuántas personas van en cada vehículo?");
       await saltar(p);
       await p.h1("Esta es la propuesta para tu empresa");
       for (const t of ["Recomendado para tu empresa", "Opcional", "Configurable más adelante"])
@@ -551,7 +562,16 @@ const URL_ACCESO = BASE + "/primer-acceso";
       /* ---------- Electrodomésticos y preguntas sin contestar ---------- */
       await p.btn("Entrar por primera vez").click();
       await p.btn("Empezar", true).click();
-      await contestar(p, "¿A qué se dedica tu empresa?", "Electrodomésticos y electrónica");
+      await contestar(p, "¿Qué actividad realiza tu empresa?");
+      await contestar(p, "¿Qué mercancías transportáis?", "Electrodomésticos y electrónica");
+      for (const t of [
+        "¿Algo de lo que lleváis necesita un trato especial?",
+        "¿Cómo está organizada vuestra empresa?",
+        "¿Con qué vehículos trabajáis?",
+        "¿Cuántas personas trabajan en la calle?",
+        "¿Cuántos vehículos gestionáis?",
+      ])
+        await contestar(p, t);
       await contestar(p, "¿Qué necesitas gestionar?", "Entregas de mercancía", "Recogidas y devoluciones");
       await p.btn("Terminar aquí y ver la propuesta").click();
       await p.h1("Esta es la propuesta para tu empresa");
@@ -567,10 +587,136 @@ const URL_ACCESO = BASE + "/primer-acceso";
       const faltan = Number(await p.locator("[data-falta]").getAttribute("data-falta"));
       ok(faltan > 3, "avisa de las preguntas que faltan");
       await p.btn("Contestar lo que falta").click();
-      await contestar(p, "¿Cuántas personas trabajan en la calle?", "De 2 a 5");
+      for (const t of ["¿Qué actividad realiza tu empresa?", "¿Algo de lo que lleváis necesita un trato especial?"])
+        if (await p.getByRole("heading", { name: t }).count()) await contestar(p, t);
       await p.btn("Terminar aquí y ver la propuesta").click();
       ok(Number(await p.locator("[data-falta]").getAttribute("data-falta")) >= faltan - 1, "y se actualiza");
       limpio(p, "reorganizar");
+    }
+    if (parte === 5) {
+      /* ---------- Un autónomo con una furgoneta ---------- */
+      const p = await abrir();
+      const empezar = async () => {
+        await p.btn("Entrar por primera vez").click();
+        await p.btn("Empezar", true).click();
+      };
+      const borrar = async () => {
+        await p.goto(URL_ACCESO);
+        await p.evaluate(() => localStorage.clear());
+        await p.reload();
+      };
+      await empezar();
+      await contestar(p, "¿Qué actividad realiza tu empresa?", "Transporte de mercancías para terceros");
+      await contestar(p, "¿Qué mercancías transportáis?", "Mercancía general");
+      await contestar(p, "¿Algo de lo que lleváis necesita un trato especial?", "Es frágil", "Nada de esto");
+      await p.btn("Anterior").click();
+      ok(
+        !(await p.getByLabel("Es frágil").isChecked()) && (await p.getByLabel("Nada de esto").isChecked()),
+        "«Nada de esto» quita lo demás",
+      );
+      await contestar(p, "¿Algo de lo que lleváis necesita un trato especial?");
+      await contestar(p, "¿Cómo está organizada vuestra empresa?", "Autónomo que trabaja solo");
+      await contestar(p, "¿Con qué vehículos trabajáis?", "Vehículos propios");
+      await p.h1("¿Qué necesitas gestionar?");
+      ok((await p.getByText(/fotos, firma y documentos/).count()) === 1, "se explica qué aporta Entregas");
+      await p.locator('[data-tour="previstas"] summary').click();
+      ok(
+        (await p.locator('[data-tour="previstas"] li').count()) === 16 && !(await p.locator('[data-tour="previstas"] input').count()),
+        "las 16 previstas se ven y no se pueden marcar",
+      );
+      await contestar(p, "¿Qué necesitas gestionar?", "Entregas de mercancía", "Recogidas y devoluciones");
+      const vistas = [];
+      while (await p.locator('[data-tour="pregunta"]').count()) {
+        vistas.push(await p.locator("h1").filter({ visible: true }).innerText());
+        await contestar(p, vistas.at(-1));
+      }
+      ok(
+        !vistas.some((t) => /equipos|personas|delegaciones|vehículo|organizáis|trabajador|alguien/i.test(t)),
+        "al autónomo no se le pregunta por otras personas: " + vistas.join(" | "),
+      );
+      ok(
+        /Trabajo solo/.test(await p.locator("details").filter({ hasText: "Recomendado para tu empresa" }).first().innerText()),
+        "propone «Trabajo solo»",
+      );
+      await p.btn("Revisar apartado por apartado").click();
+      await p.getByLabel("Ir a otro apartado").selectOption({ label: "Organización y asignación" });
+      ok(!(await p.opcion("asignacion.ayudante").count()), "los ayudantes no estorban");
+      ok(
+        await p
+          .locator("main fieldset")
+          .evaluateAll((l) => l.filter((e) => e.checkVisibility()).every((e) => e.querySelector("input, button"))),
+        "ninguna pregunta se queda sin opciones",
+      );
+      await p.locator('[data-tour="mas-gente"] summary').click();
+      ok(/Trabajo solo/.test(await p.opcion("asignacion.ayudante").innerText()), "pero están, con su motivo");
+      await p.getByLabel("Ir a otro apartado").selectOption({ label: "Resumen final" });
+      await p.btn("Entrar en mi panel").click();
+      await p.h1("Tu empresa, hoy");
+      await p.sec(/^Asignaciones/);
+      ok((await p.locator('[data-tour="jornadas"] li[aria-label]').count()) === 1, "una sola jornada");
+      await p.sec("Entregas");
+      await p.btn("Nueva entrega").click();
+      ok(!(await p.ventana.getByLabel(/Asignar a/).count()), "una entrega nueva no pregunta a quién va");
+      await p.ventana.getByRole("button", { name: "Cerrar", exact: true }).click();
+      await p.tab("Trabajador");
+      ok(
+        (await p.getByText(/Trabajas solo: todo el trabajo llega a este móvil/).count()) === 1 &&
+          !(await p.getByLabel("¿De quién es el móvil?").count()),
+        "un solo móvil",
+      );
+
+      /* ---------- Con transportistas subcontratados ---------- */
+      await borrar();
+      await empezar();
+      await contestar(p, "¿Qué actividad realiza tu empresa?", "Distribución de mercancía propia");
+      await contestar(p, "¿Qué mercancías transportáis?", "Alimentación y bebidas", "Mercancía refrigerada o congelada");
+      await contestar(p, "¿Algo de lo que lleváis necesita un trato especial?");
+      await contestar(p, "¿Os lleváis envases o palés vacíos?", "Envases retornables");
+      await contestar(p, "¿Cómo está organizada vuestra empresa?", "Empresa con empleados");
+      await contestar(p, "¿Con qué vehículos trabajáis?", "Vehículos propios", "Transportistas subcontratados");
+      await contestar(p, "¿Cuándo trabajan para vosotros los transportistas externos?", "Solo algunos días");
+      await contestar(p, "¿Cuántas personas trabajan en la calle?", "Más de 100");
+      await contestar(p, "¿Cuántos vehículos gestionáis?", "De 21 a 100");
+      await contestar(p, "¿Qué necesitas gestionar?", "Entregas de mercancía", "Recogidas y devoluciones");
+      await p.btn("Terminar aquí y ver la propuesta").click();
+      const huecos = await p.locator("[data-hueco]").evaluateAll((l) => l.map((e) => e.dataset.hueco));
+      ok(huecos.sort().join() === "retornos,subcontratas,temperatura", "dice lo que aún no hace: " + huecos);
+      await p.btn("Aceptar y ver el resumen").click();
+      await p.btn("Entrar en mi panel").click();
+      await p.sec(/^Asignaciones/);
+      const externa = p.locator('[data-tour="jornadas"] li[aria-label]').filter({ hasText: "Transportes Demo Sur" });
+      ok((await externa.count()) > 0, "una jornada la hace un transportista externo");
+      const propia = p.locator('[data-tour="jornadas"] li[aria-label]').filter({ hasNotText: "Transportista" }).first();
+      const nombre = await propia.getAttribute("aria-label");
+      await propia
+        .getByRole("button", { name: /^Cambiar/ })
+        .first()
+        .click();
+      await p.getByLabel("Quién hace la jornada").selectOption({ label: "Autónomo de ejemplo" });
+      await p.ventana.getByRole("button", { name: "Guardar cambios" }).click();
+      ok(
+        /Autónomo de ejemplo/.test(await p.locator(`[data-tour="jornadas"] li[aria-label="${nombre}"]`).innerText()),
+        "se cambia de transportista",
+      );
+      await p.sec("Entregas");
+      if (!(await p.getByLabel("Transportista", { exact: true }).filter({ visible: true }).count()))
+        await p.locator("summary, button").filter({ hasText: /Filtr/ }).first().click();
+      const filtro = p.getByLabel("Transportista", { exact: true }).filter({ visible: true });
+      ok((await filtro.locator("option").allInnerTexts()).includes("Equipo propio"), "se filtra por equipo propio o externo");
+
+      /* ---------- Ninguna funcionalidad le sirve ---------- */
+      await borrar();
+      await empezar();
+      await contestar(p, "¿Qué actividad realiza tu empresa?", "Transporte especializado");
+      while (!(await p.getByRole("heading", { name: "¿Qué necesitas gestionar?" }).count()))
+        await contestar(p, await p.locator("h1").filter({ visible: true }).innerText());
+      await contestar(p, "¿Qué necesitas gestionar?", "Entregas de mercancía", "Ninguna de las dos cubre lo que necesito");
+      await p.h1("Gestio todavía no cubre lo que necesitas");
+      ok((await p.locator('[data-hueco="ninguna"]').count()) === 1, "lo dice sin rodeos");
+      await p.btn("Aceptar y ver el resumen").click();
+      await p.btn("Entrar en mi panel").click();
+      await p.h1("Tu empresa, hoy");
+      limpio(p, "perfiles de transporte");
     }
     await b.close();
     fin();

@@ -78,7 +78,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
   // Lo demás que puede llevar una jornada. Solo se ve si la empresa lo usa.
   for (const [unit, list] of Object.entries(groups) as [Unit, Group[]][])
     list.forEach((g, i) => Object.assign(g, {
-      zones: zones.filter((_, z) => z % list.length === i), shift: i % 3 === 2 ? "tarde" : "manana", warehouseId: i % 2 ? "al2" : "al1", branchId: i % 2 ? "dg2" : "dg1",
+      zones: zones.filter((_, z) => z % list.length === i), shift: i % 3 === 2 ? "tarde" : "manana", warehouseId: i % 2 ? "al2" : "al1", branchId: i % 2 ? "dg2" : "dg1", carrierId: i % 3 === 2 ? "tr1" : undefined,
       teamId: unit !== "equipo" && uses(config, "equipo") && i < 3 ? `t${i + 1}` : undefined,
     }));
 
@@ -91,7 +91,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
     ruta: i === 1 || (i >= 6 && i < 10) ? "rt2" : i < 6 ? "rt1" : "rt3",
     zona: `z-${establishments[i].zone}`,
   });
-  const assignment = (i: number): Stop["assigned"] => (i === 14 ? {} : { [config.assignBy]: example(i)[config.assignBy] });
+  const assignment = (i: number): Stop["assigned"] => (config.solo ? { [config.assignBy]: groups[config.assignBy][0].id } : i === 14 ? {} : { [config.assignBy]: example(i)[config.assignBy] });
 
   const stops: Stop[] = establishments.map((shop, i) => {
     const id = `s${i + 1}`;
@@ -121,6 +121,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
     groups,
     warehouses: [{ id: "al1", name: "Almacén Central" }, { id: "al2", name: "Almacén Norte" }],
     branches: [{ id: "dg1", name: "Delegación Centro" }, { id: "dg2", name: "Delegación Norte" }],
+    carriers: [{ id: "tr1", name: "Transportes Demo Sur" }, { id: "tr2", name: "Autónomo de ejemplo" }],
     stops, incidents: [], returns: [], alerts: [], log: [], sends: [], reports: [], runs: [],
   };
 

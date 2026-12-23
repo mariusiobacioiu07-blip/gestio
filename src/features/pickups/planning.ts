@@ -1,5 +1,5 @@
 /** Planificación: a qué visita va cada orden. Una orden tiene como mucho una tarea pendiente. */
-import { keepAssignments, itemJornada, moveWork, place, wouldMove, type Reassign } from "../deliveries/assign";
+import { keepAssignments, itemJornada, moveWork, place, soloGroup, wouldMove, type Reassign } from "../deliveries/assign";
 import { addDays } from "../deliveries/seed";
 import { addDeliveries } from "../deliveries/service";
 import { ruleGroup } from "../deliveries/logic";
@@ -70,7 +70,7 @@ export function followStop(visit: Visit, stop: Pick<Visit, "assigned" | "org">) 
 /** Visita solo para recoger. La crea la oficina: el sistema no genera viajes por su cuenta. */
 export function addVisit(data: PickupData, config: PickupConfig, input: { shopId: string; date: string; groupId?: string; stopId?: string }, at: string): Visit {
   const unit = config.shared.assignBy;
-  const groupId = input.groupId ?? (config.shared.autoAssign ? ruleGroup(data.deliveries, unit, shopById(data, input.shopId).zone).id : undefined);
+  const groupId = input.groupId ?? soloGroup(data.deliveries, config.shared) ?? (config.shared.autoAssign ? ruleGroup(data.deliveries, unit, shopById(data, input.shopId).zone).id : undefined);
   const existing = data.visits.find((v) => v.shopId === input.shopId && v.date === input.date && v.status === "prevista" && (!input.stopId || !v.stopId || v.stopId === input.stopId) && (!groupId || (!v.org && (!v.assigned[unit] || v.assigned[unit] === groupId))));
   if (existing) {
     if (!existing.org) existing.assigned[unit] ??= groupId;

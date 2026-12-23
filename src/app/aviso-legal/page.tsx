@@ -26,7 +26,7 @@ const sections: LegalSection[] = [
     title: "2. Estado del proyecto",
     content: (
       <p>
-        Gestio es una plataforma en desarrollo. Todavía no se puede contratar, no admite registros y no hay pagos. Las funciones y pantallas que se muestran son las previstas y pueden cambiar; los datos que aparecen en las maquetas son ficticios.
+        Gestio es una plataforma en desarrollo para empresas de transporte y logística. Todavía no se puede contratar, no admite registros y no hay pagos. Las funciones y pantallas que se muestran son las previstas y pueden cambiar; los datos que aparecen en las maquetas son ficticios.
       </p>
     ),
   },

@@ -6,6 +6,7 @@ import { Check, ListChecks, Save, Search, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MoreInfo, OptionsProvider } from "@/components/config/Options";
 import { GroupStep } from "@/components/config/steps";
+import { Gaps } from "@/components/config/Gaps";
 import { ConfigSummary } from "@/components/config/Summary";
 import { Templates } from "@/components/config/Templates";
 import { Badge, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
@@ -118,7 +119,7 @@ export function ConfigCenter({ visible, view, setView, access, current, group, s
             </section>
           </>
         )}
-        {view === "activas" && <><ConfigSummary config={draft} onEdit={open} title="Tu empresa trabaja con:" /><WorkerPreview config={draft} today={server.today} /></>}
+        {view === "activas" && <><Gaps answers={access.answers} /><ConfigSummary config={draft} onEdit={open} title="Tu empresa trabaja con:" /><WorkerPreview config={draft} today={server.today} /></>}
         {view === "guardadas" && (
           <>
             <Panel title="Configuraciones guardadas">

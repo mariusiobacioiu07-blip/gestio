@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 };
 
 const hints = [
-  { icon: Building2, title: "Tu sector", text: "A qué se dedica tu empresa." },
-  { icon: Users, title: "Tu equipo", text: "Cuántas personas trabajan en ruta o en almacén." },
+  { icon: Building2, title: "Tu actividad", text: "Qué transportas y para quién." },
+  { icon: Users, title: "Tu equipo", text: "Conductores, almacén, vehículos propios y subcontratados." },
   { icon: ListChecks, title: "Tus necesidades", text: "Qué tareas quieres dejar de hacer en papel." },
 ];
 
@@ -28,7 +28,7 @@ export default function Page() {
               <span className="block text-brand-600">trabaja tu equipo.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-700">
-              Gestio está en desarrollo. Desde aquí podrás contarnos qué necesita tu empresa.
+              Gestio está en desarrollo. Desde aquí podrás contarnos qué necesita tu empresa de transporte.
             </p>
             <ul className="mt-9 space-y-5">
               {hints.map(({ icon: Icon, title, text }) => (

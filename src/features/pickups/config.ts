@@ -5,13 +5,13 @@ import type { CheckMode, FailReason, Measure, ProofId } from "./types";
 type Option<K extends string> = { id: K; label: string; hint?: string };
 
 export const profiles = [
-  { id: "reparto", label: "Reparto y logística", hint: "Una orden por producto, con serie si la tiene." },
+  { id: "reparto", label: "Mercancía general", hint: "Una orden por producto, con serie si la tiene." },
   { id: "paqueteria", label: "Paquetería", hint: "Exige el código de devolución." },
   { id: "electro", label: "Electrodomésticos y electrónica", hint: "Revisión a la vista y foto. La serie, solo si la pides." },
   { id: "muebles", label: "Muebles", hint: "Pide que estén preparados para retirar." },
-  { id: "reparacion", label: "Reparación y maquinaria", hint: "Accesorios y estado, con destino a taller." },
-  { id: "pales", label: "Distribución por palés", hint: "Por cantidad, sin series." },
-  { id: "lavanderia", label: "Lavandería", hint: "Por sacos, con peso confirmado en destino." },
+  { id: "reparacion", label: "Maquinaria y equipos", hint: "Accesorios y estado, también con destino a taller." },
+  { id: "pales", label: "Palés y envases", hint: "Por cantidad, sin series." },
+  { id: "lavanderia", label: "Textil en sacos", hint: "Por sacos, con peso confirmado en destino." },
 ] as const satisfies readonly Option<string>[];
 export type ProfileId = (typeof profiles)[number]["id"];
 

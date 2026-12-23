@@ -3,9 +3,9 @@ import type { Notice } from "@/components/ui/ComingSoon";
 export const site = {
   name: "Gestio",
   url: "https://gestio.com.es",
-  title: "Gestio — Gestión de reparto y operaciones para empresas",
+  title: "Gestio — Gestión diaria para empresas de transporte y logística",
   description:
-    "Plataforma en desarrollo para gestionar entregas, recogidas, incidencias y documentación de equipos en ruta.",
+    "Plataforma en desarrollo para empresas de transporte, distribución y logística: conductores, almacén y oficina en un solo lugar.",
   contactHref: "/contacto",
 };
 

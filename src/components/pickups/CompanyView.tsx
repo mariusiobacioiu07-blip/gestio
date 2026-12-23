@@ -165,7 +165,7 @@ function VisitsSection() {
         <p className="mb-3 text-sm text-ink-500">Las órdenes que esperan la próxima visita a esa tienda se añaden solas. Si ya hay una visita ese día, se usa la misma.</p>
         <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_10rem_auto]" onSubmit={(e) => { e.preventDefault(); office((d) => createVisit(d, config, { ...form, groupId: form.groupId || undefined }, nowIso(d.today))); }}>
           <Field label="Tienda de la visita"><select className={inputClass} value={form.shopId} onChange={(e) => setForm({ ...form, shopId: e.target.value })}>{server.deliveries.establishments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-          <Field label="Quién va"><select className={inputClass} value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="">{config.shared.autoAssign ? "Según la zona" : "Sin asignar"}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
+          {!config.shared.solo && <Field label="Quién va"><select className={inputClass} value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="">{config.shared.autoAssign ? "Según la zona" : "Sin asignar"}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
           <Field label="Día de la visita"><input type="date" min={server.today} required className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
           <button type="submit" className={buttonClass("primary", "md")}>Añadir</button>
         </form>

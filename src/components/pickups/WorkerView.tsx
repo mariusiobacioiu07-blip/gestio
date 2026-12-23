@@ -9,7 +9,7 @@ import { Badge, Field, inputClass, NumberStepper, Panel, ProgressBar, Segmented 
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
 import { CrewInfo, History, NewFromPhone } from "@/components/deliveries/WorkerView";
-import { dayOptions, jornadas, memberJornadas, phoneCrews, uses } from "@/features/deliveries/assign";
+import { dayOptions, jornadas, memberJornadas, phoneCrews, registeredBy, shownWorkers, uses } from "@/features/deliveries/assign";
 import { addDays } from "@/features/deliveries/seed";
 import { DeviceProvider } from "@/features/deliveries/store";
 import { attemptTitle } from "@/features/pickups/files";
@@ -26,7 +26,7 @@ export function WorkerView({ combined = false }: { combined?: boolean }) {
   const { server, config } = usePickups();
   return (
     <DeliveriesBridge>
-      <CrewPhones people={server.deliveries.workers} groups={jornadas(server.deliveries, config.shared)} roles={{ driver: uses(config.shared, "conductor"), helper: uses(config.shared, "ayudante") }}
+      <CrewPhones people={shownWorkers(server.deliveries, config.shared, server.visits, (id) => server.orders.some((o) => o.attempts.some((a) => a.by === id)) || server.deliveries.stops.some((s) => registeredBy(s, id)))} groups={jornadas(server.deliveries, config.shared)} roles={{ driver: uses(config.shared, "conductor"), helper: uses(config.shared, "ayudante") }}
         hint="Dos móviles comparten la jornada. Deja uno sin cobertura, registra la misma recogida en los dos y recupera la conexión: si coinciden cuenta una vez; si no, decide la oficina."
         render={(phone) => (
           <PickupDevice value={phone.id}>

@@ -16,7 +16,7 @@ import { folderPath, uid, workerName } from "@/features/deliveries/logic";
 import { createSeed } from "@/features/deliveries/seed";
 import * as P from "@/features/pickups/config";
 import type { CheckMode } from "@/features/pickups/types";
-import { MoreInfo, Question, useOptions } from "./Options";
+import { LaterOptions, MoreInfo, Question, useOptions } from "./Options";
 
 const deliveryRule: D.Rule = { id: "", trigger: "completada", condition: "siempre", value: "", action: "archivar", active: true };
 const pickupRule: P.Rule = { id: "", trigger: "recogida", condition: "siempre", value: "", action: "archivar", active: true };
@@ -40,6 +40,7 @@ export function GroupStep({ group, extra }: { group: GroupId; extra?: React.Reac
   return (
     <>
       {questions.map((q) => (q === "¿Quién la recibe?" ? null : <Question key={q} group={group} question={q}>{q === "¿Cómo se ordenan las carpetas?" && <FolderExample />}{q === "¿Dónde quieres recibir la información?" && <Recipients />}</Question>))}
+      <LaterOptions group={group} />
       {group === "asignacion" && <DayExample />}
       {group === "pruebas" && <OwnRequirements />}
       {group === "condiciones" && <OwnConditions />}

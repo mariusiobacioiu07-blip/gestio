@@ -27,9 +27,10 @@ export function summary(config: PickupConfig): SummaryLine[] {
       ...on("entrada").filter((o) => o.modules.length === 1 && o.modules[0] === "recogidas").map((o) => o.name),
     ],
     asignacion: () => [
-      `Asignación por ${listText([has("ruta") && "ruta", has("zona") && "zona", has("vehiculo") && "vehículo", has("equipo") && "equipo", has("conductor") && "conductor", has("ayudante") && "ayudante", has("trabajador") && "trabajador"].filter(Boolean) as string[])}`,
+      config.shared.solo ? "Trabaja una sola persona: todo es suyo" : `Asignación por ${listText([has("ruta") && "ruta", has("zona") && "zona", has("vehiculo") && "vehículo", has("equipo") && "equipo", has("conductor") && "conductor", has("ayudante") && "ayudante", has("trabajador") && "trabajador"].filter(Boolean) as string[])}`,
       [has("fecha") && "por fechas", has("turno") && "por turnos"].some(Boolean) ? `Jornadas planificadas ${listText([has("fecha") && "por fechas", has("turno") && "por turnos"].filter(Boolean) as string[])}` : "",
       has("almacen") || has("delegacion") ? `Con ${listText([has("almacen") && "almacén de salida", has("delegacion") && "delegación"].filter(Boolean) as string[])}` : "",
+      has("transportista") ? "Con jornadas de transportistas subcontratados" : "",
       ...on("asignacion").filter((o) => ["asignacion.automatica", "asignacion.libres", "asignacion.orden"].includes(o.id)).map((o) => o.name),
     ],
     control: () => [

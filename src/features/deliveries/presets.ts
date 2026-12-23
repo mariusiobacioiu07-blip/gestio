@@ -18,7 +18,7 @@ const texts = (x: unknown) => (Array.isArray(x) ? x.slice(0, 30).map(text) : [])
 const readCrew = (raw: unknown): Crew => {
   const c = record(raw);
   const crew: Crew = { members: texts(c.members) };
-  for (const key of ["vehicleId", "teamId", "warehouseId", "branchId"] as const) if (text(c[key])) crew[key] = text(c[key]);
+  for (const key of ["vehicleId", "teamId", "warehouseId", "branchId", "carrierId"] as const) if (text(c[key])) crew[key] = text(c[key]);
   const shift = shifts.find((s) => s.id === c.shift)?.id;
   if (shift) crew.shift = shift;
   if (Array.isArray(c.zones)) crew.zones = texts(c.zones).filter(Boolean);

@@ -13,7 +13,7 @@ import { usePickups } from "@/features/pickups/store";
 export function NextVisit() {
   const { server, config, office } = usePickups();
   const unit = config.shared.assignBy;
-  const groups = server.deliveries.groups[unit];
+  const groups = config.shared.solo ? server.deliveries.groups[unit].slice(0, 1) : server.deliveries.groups[unit];
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const waiting = tray(server).filter((o) => o.attempts.length && !o.closedAt);
@@ -31,7 +31,7 @@ export function NextVisit() {
         <p className="mb-3 text-sm text-ink-700">Crea otra entrega de ejemplo en la tienda y pasa a ese día. Solo existe en la demostración: Gestio no genera viajes por su cuenta.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Tienda"><select className={inputClass} value={values.shopId} onChange={(e) => setForm({ ...form, shopId: e.target.value })}>{server.deliveries.establishments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-          <Field label="Quién va esta vez"><select className={inputClass} value={values.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
+          {groups.length > 1 && <Field label="Quién va esta vez"><select className={inputClass} value={values.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
           <Field label="Día"><input type="date" className={inputClass} min={addDays(server.today, 1)} value={values.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">

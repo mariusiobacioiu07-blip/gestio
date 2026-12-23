@@ -7,7 +7,7 @@ import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { dayOptions, details, isDue, isUnassigned, jornadas, memberJornadas, phoneCrews, registeredBy, uses, workGroups, worksOn } from "@/features/deliveries/assign";
+import { dayOptions, details, isDue, isUnassigned, jornadas, memberJornadas, phoneCrews, registeredBy, shownWorkers, uses, workGroups, worksOn } from "@/features/deliveries/assign";
 import { outcomes, type ConfirmLevel } from "@/features/deliveries/config";
 import { hasRecordBy, openDiscrepancies } from "@/features/deliveries/discrepancies";
 import { addDays } from "@/features/deliveries/seed";
@@ -25,7 +25,7 @@ const byDocument: ConfirmLevel[] = ["pedido", "factura", "albaran"];
 export function WorkerView() {
   const { server, config } = useDeliveries();
   return (
-    <CrewPhones people={server.workers} groups={jornadas(server, config)} roles={{ driver: uses(config, "conductor"), helper: uses(config, "ayudante") }}
+    <CrewPhones people={shownWorkers(server, config, server.stops, (id) => server.stops.some((s) => registeredBy(s, id)))} groups={jornadas(server, config)} roles={{ driver: uses(config, "conductor"), helper: uses(config, "ayudante") }}
       hint="Dos móviles independientes comparten la jornada. Para probarlo: deja uno sin cobertura, registra la misma entrega en los dos y recupera la conexión. Si coinciden, se suman las pruebas; si no, decide administración."
       render={(phone) => (
         <DeviceProvider value={phone.id}>

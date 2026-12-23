@@ -42,9 +42,9 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 | `recogidas-logica.js` | Lógica: órdenes, intentos, saldos, reprogramación, anulación, imprevistas, almacén, dos móviles, envíos, plantillas, sectores y cada opción |
 | `recogidas-recorrido.js` | **Escenarios A a F** en el navegador, alta, importación, visitas, configuración y reinicio |
 | `recogidas-diseno.js` | **Responsive** en 14 tamaños, zonas táctiles y accesibilidad con axe |
-| `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, resumen y guardado. **Recomendaciones:** ningún motivo afirma algo sin contestar, y la serie solo se exige si se pide |
+| `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, resumen y guardado. **Recomendaciones:** ningún motivo afirma algo sin contestar, y la serie solo se exige si se pide. **Perfiles de transporte:** autónomo, pequeña distribución, palés, gran empresa, subcontratas y ninguna funcionalidad útil |
 | `asignacion-logica.js` | **Asignación combinable:** todas las combinaciones. **Cambiar la configuración no modifica ninguna operación existente**; reorganizar solo toca lo elegido. Habituales e historial |
-| `acceso-recorrido.js` | **Primer acceso** completo, Configuración, asignaciones de cada día, reorganización con vista previa, habituales tras recargar y diferencias entre configuración y móvil del trabajador |
+| `acceso-recorrido.js` | **Primer acceso** completo, Configuración, asignaciones de cada día, reorganización con vista previa, habituales tras recargar y diferencias entre configuración y móvil del trabajador. Tres perfiles completos: autónomo, empresa con subcontratas y empresa a la que nada le sirve |
 | `acceso-diseno.js` | **Responsive** del primer acceso y del panel en 14 tamaños, zonas táctiles y accesibilidad con axe |
 | `ayuda-logica.js` | Buscador (sinónimos, faltas, desconocidas), árbol, contexto, progreso, recomendaciones y que todos los enlaces, anclas y contenidos existan |
 | `ayuda-recorrido.js` | Cada recorrido guiado de principio a fin en 4 tamaños, práctica, pausa y repetición; chat; «Llévame allí»; explicaciones; configuración recomendada; que el botón no tape nada |

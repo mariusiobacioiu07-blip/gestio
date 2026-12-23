@@ -48,7 +48,7 @@ export function MobileApp() {
       <div className="container-page grid items-center gap-14 lg:grid-cols-[1.25fr_1fr]">
         <div>
           <div id="app-title">
-            <SectionHeading align="left" eyebrow="Aplicación móvil · Prevista" title="El día de tus trabajadores, en su móvil" description="Una aplicación web instalable (PWA) que todavía no está desarrollada. Estas son las ventajas que se quieren ofrecer." />
+            <SectionHeading align="left" eyebrow="Aplicación móvil · Prevista" title="La jornada de tus conductores, en su móvil" description="Una aplicación web instalable (PWA) que todavía no está desarrollada. Estas son las ventajas que se quieren ofrecer." />
           </div>
           <ul className="mt-10 grid gap-x-8 gap-y-7 sm:grid-cols-2">
             {benefits.map(({ icon: Icon, title, text }) => (

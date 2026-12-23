@@ -2,7 +2,7 @@
  * Configuración recomendada: reglas fijas, sin inteligencia artificial. Las mismas respuestas dan
  * siempre la misma propuesta, cada una con su motivo, y nada se aplica hasta que la persona lo decide.
  */
-export type Question = { id: string; text: string; options: { id: string; label: string }[]; multiple?: boolean };
+export type Question = { id: string; text: string; options: { id: string; label: string; hint?: string }[]; multiple?: boolean };
 export type Answers = Record<string, string[]>;
 export type Rule<C> = {
   id: string;

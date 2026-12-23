@@ -9,7 +9,7 @@ export const tours: Tour[] = [
   {
     id: "general.web", module: "general", view: "visitante", title: "Conoce Gestio", summary: "Qué hay en la web y qué se puede probar.", href: "/",
     steps: [
-      { title: "Bienvenida", text: "Gestio está en desarrollo. Esta web explica qué hará y te deja probar las partes ya preparadas." },
+      { title: "Bienvenida", text: "Gestio está en desarrollo para empresas de transporte, distribución y logística. Esta web explica qué hará y te deja probar las partes ya preparadas." },
       { title: "Funcionalidades", text: "Entregas y Recogidas tienen página y demostración. El resto está previsto, pero no desarrollado.", anchor: "funcionalidades" },
       { title: "Ayuda siempre a mano", text: "El botón «Ayuda» está en todas las pantallas. Dentro de cada demostración, las respuestas se adaptan a lo que estés viendo." },
     ],
@@ -18,11 +18,11 @@ export const tours: Tour[] = [
     id: "configuracion.inicio", module: "configuracion", view: "config", title: "Configurar tu empresa", summary: "Te acompaña desde el primer acceso hasta tu panel.", href: "/primer-acceso",
     steps: [
       { title: "Bienvenida", text: "Configuras tu empresa una sola vez. Después podrás cambiar cualquier cosa sin empezar de nuevo.", tab: "config", phase: "bienvenida", anchor: "bienvenida" },
-      { title: "Cuéntanos cómo trabajas", text: "Contesta a tu ritmo: las preguntas siguientes dependen de lo que respondas. Si no sabes algo, sigue adelante.", tab: "config", phase: "preguntas", anchor: "pregunta" },
-      { title: "Tu propuesta", text: "Cada opción dice si sale de tus respuestas o es una sugerencia general. Puedes aceptarla, cambiarla o partir de una plantilla.", tab: "config", phase: "propuesta", anchor: "propuesta" },
+      { title: "Cuéntanos cómo trabajas", text: "Contesta a tu ritmo: las preguntas siguientes dependen de lo que respondas. Si trabajas solo, hay bastantes menos. Si no sabes algo, sigue adelante.", tab: "config", phase: "preguntas", anchor: "pregunta" },
+      { title: "Tu propuesta", text: "Cada opción dice si sale de tus respuestas o es una sugerencia general, y se avisa de lo que Gestio aún no hace. Puedes aceptarla, cambiarla o partir de una plantilla.", tab: "config", phase: "propuesta", anchor: "propuesta" },
       { title: "Tres plantillas", text: "Son puntos de partida, no planes de pago. Mira qué incluye cada una o compáralas.", tab: "config", phase: "propuesta", anchor: "plantillas" },
       { title: "Qué quieres gestionar", text: "Debajo de cada opción se explica qué consigues. El icono de información da ejemplos y requisitos.", tab: "config", phase: "ajustes", group: "funciones", anchor: "apartado" },
-      { title: "Cómo organizas el trabajo", text: "Puedes combinar rutas, vehículos, conductores y ayudantes. Aquí decides qué usas, no quién trabaja hoy.", tab: "config", phase: "ajustes", group: "asignacion", anchor: "apartado" },
+      { title: "Cómo organizas el trabajo", text: "Puedes combinar rutas, vehículos, conductores, ayudantes y transportistas subcontratados. Aquí decides qué usas, no quién trabaja hoy.", tab: "config", phase: "ajustes", group: "asignacion", anchor: "apartado" },
       { title: "El resumen", text: "Comprueba qué has elegido y edita lo que quieras. Debajo puedes probar la aplicación de tu equipo.", tab: "config", phase: "resumen", anchor: "resumen" },
     ],
   },

@@ -11,18 +11,17 @@ export function Hero() {
       <div className="container-page grid items-start gap-9 pt-8 pb-10 lg:items-center min-[90rem]:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,55.4%)] lg:gap-7 lg:pt-9 lg:pb-9">
         <div className="enter lg:pt-6">
           <p className="text-sm font-bold tracking-[0.08em] text-brand-600 uppercase sm:text-base nav:text-xl">
-            Gestión de reparto
+            Transporte y logística
           </p>
           <h1
             id="hero-title"
-            className="mt-4 text-[clamp(2.4rem,11vw,3.75rem)] leading-[1.03] font-extrabold tracking-[-0.045em] lg:text-[clamp(2.9rem,4.95vw,4.75rem)]"
+            className="mt-4 text-[clamp(2.2rem,10vw,3.5rem)] leading-[1.05] font-extrabold tracking-[-0.045em] lg:text-[clamp(2.6rem,4.2vw,4rem)]"
           >
-            <span className="block">Tu equipo en ruta.</span>{" "}
-            <span className="block">Tu oficina</span>{" "}
-            <span className="block text-brand-600">al día.</span>
+            <span className="block text-balance">La gestión diaria de tu empresa de transporte,</span>{" "}
+            <span className="block text-brand-600">en un solo lugar.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-pretty text-ink-700 lg:text-balance xl:text-[1.4rem] xl:leading-normal">
-            Entregas, recogidas, incidencias y documentación. Todo conectado en una sola plataforma.
+            Conductores, almacén y oficina conectados. Menos papeleo y todas tus operaciones de transporte en digital.
           </p>
           <div className="mt-7 flex flex-col gap-3 min-[26rem]:flex-row min-[26rem]:gap-5">
             <a href="/funcionalidades/entregas/demo" className={buttonClass("primary", "lg")}>

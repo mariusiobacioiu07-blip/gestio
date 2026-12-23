@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, ChevronDown, HelpCircle, RefreshCw } from "lucide-react";
+import { Gaps } from "@/components/config/Gaps";
 import { AdviceBadge, MoreInfo } from "@/components/config/Options";
 import { Templates } from "@/components/config/Templates";
 import { Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { activeModules, isOn } from "@/features/catalog/catalog";
-import { accessQuestions, advise, adviceIn, pendingQuestions, relevant, type Advice } from "@/features/catalog/recommend";
+import { accessQuestions, advise, adviceIn, pendingQuestions, relevant, uncovered, type Advice } from "@/features/catalog/recommend";
 import type { Access } from "@/features/catalog/storage";
 import type { PickupConfig } from "@/features/pickups/config";
 import { Title } from "./Access";
@@ -23,12 +24,13 @@ export function Proposal({ access, stale, onPropose, onChoose, onAdjust, onAccep
 }) {
   const answered = Object.keys(relevant(access.answers)).length > 0;
   const pending = answered ? pendingQuestions(access.answers) : [];
+  const none = uncovered(access.answers);
   const groups = answered ? adviceIn(advise(access.answers), activeModules(access.config)) : [];
   return (
     <div className="space-y-4">
       <div data-tour="propuesta">
-        <Title>{answered ? "Esta es la propuesta para tu empresa" : "Elige un punto de partida"}</Title>
-        <p className="mt-1 text-ink-700">{answered ? "Se ha preparado con reglas fijas. Cada opción dice si sale de tus respuestas o es una sugerencia general. Nada es definitivo: decides tú." : "Las tres plantillas se pueden cambiar por completo."}</p>
+        <Title>{none ? "Gestio todavía no cubre lo que necesitas" : answered ? "Esta es la propuesta para tu empresa" : "Elige un punto de partida"}</Title>
+        <p className="mt-1 text-ink-700">{none ? "Puedes explorar la demostración con Entregas y Recogidas activadas como ejemplo. No es una recomendación para tu empresa." : answered ? "Se ha preparado con reglas fijas. Cada opción dice si sale de tus respuestas o es una sugerencia general. Nada es definitivo: decides tú." : "Las tres plantillas se pueden cambiar por completo."}</p>
       </div>
       {answered && (
         <>
@@ -45,6 +47,7 @@ export function Proposal({ access, stale, onPropose, onChoose, onAdjust, onAccep
               <button type="button" onClick={onQuestions} className={buttonClass("soft", "sm", "mt-2")}><HelpCircle className="size-4" aria-hidden="true" /> Contestar lo que falta</button>
             </div>
           )}
+          <Gaps answers={access.answers} />
           {parts.map((part) => {
             const list = groups.map((g) => ({ ...g, options: g.options.filter((o) => o.status === part.status) })).filter((g) => g.options.length);
             const count = list.reduce((n, g) => n + g.options.length, 0);

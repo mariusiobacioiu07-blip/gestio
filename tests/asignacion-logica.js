@@ -27,7 +27,7 @@ const pendientes = (d) => d.stops.filter((s) => s.docs.some((x) => !s.resolution
 /** Todo lo que no puede cambiar solo: jornada, personas en su orden, vehículo, turno y punto de salida. */
 const como = (d, c, x) => {
   const g = A.itemJornada(d, c, x);
-  return g ? [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId] : "sin asignar";
+  return g ? [g.name, g.members, g.vehicleId, g.shift, g.warehouseId, g.branchId, g.carrierId] : "sin asignar";
 };
 const reparto = (d, c) => json(d.stops.map((s) => [s.id, s.date, s.order, como(d, c, s)]));
 const deQuien = (d, c) => Object.fromEntries(pendientes(d).map((s) => [s.id, [...A.crewOf(d, c, s).members].sort().join()]));
@@ -156,7 +156,7 @@ for (let i = 1; i < 2 ** A.dims.length; i++) {
   const dims = A.dims.filter((_, n) => i & (1 << n));
   if (dims.some((x) => A.peopleDims.includes(x))) combinaciones.push(dims);
 }
-ok(combinaciones.length === 1920, `combinaciones con personas: ${combinaciones.length}`);
+ok(combinaciones.length === 3840, `combinaciones con personas: ${combinaciones.length}`);
 {
   const c = con(RUTA);
   let d = cargarDatos(c);
@@ -650,5 +650,82 @@ ok(
   };
   const z = PV.applyPickup(d, base, { type: "entrega", id: "y", label: "", status: "enviando", op }, true, at);
   ok(z.visits.length === d.visits.length, "factura repetida sin visita fantasma");
+}
+/* ---------- Transportistas subcontratados ---------- */
+{
+  const base = con(["ruta", "conductor", "transportista", "fecha"]);
+  const d = cargarDatos(base);
+  ok(
+    d.carriers.length > 1 && d.groups.ruta.some((g) => g.carrierId) && d.groups.ruta.some((g) => !g.carrierId),
+    "conviven equipo propio y externo",
+  );
+  const ajena = d.groups.ruta.find((g) => g.carrierId),
+    propia = d.groups.ruta.find((g) => !g.carrierId);
+  const nombre = d.carriers.find((c) => c.id === ajena.carrierId).name;
+  ok(
+    A.details(d, A.jornada(d, base, ajena.id)).some((x) => x.dim === "transportista" && x.value === nombre),
+    "la jornada dice quién la hace",
+  );
+  // Desactivar la opción no cambia lo ya asignado; volver a activarla lo conserva.
+  const sin = A.setAssign(clone(base), ["ruta", "conductor", "fecha"]);
+  const x = A.reconfigure(d, base, sin);
+  ok(reparto(x, base) === reparto(d, base), "desactivar transportistas no cambia de manos nada");
+  // Un cambio en la jornada queda en el historial y no mueve entregas.
+  const cambiado = A.updateCrew(d, base, propia.id, { ...A.storedCrew(base, propia, HOY), carrierId: "tr2" }, at, HOY);
+  ok(
+    cambiado.stops.every((s, n) => s.assigned.ruta === d.stops[n].assigned.ruta),
+    "cambiar de transportista no mueve entregas",
+  );
+  ok(
+    A.jornada(cambiado, base, propia.id, HOY).carrierId === "tr2" && !A.jornada(cambiado, base, propia.id, MANANA).carrierId,
+    "solo por un día",
+  );
+  ok(json(cambiado).includes("equipo propio") && json(cambiado).includes("Autónomo de ejemplo"), "queda en el historial");
+}
+/* ---------- Trabajo solo ---------- */
+{
+  const solo = { ...con(["trabajador"]), solo: true };
+  const d = cargarDatos(solo);
+  const [yo] = d.groups.trabajador;
+  ok(d.stops.length > 5 && d.stops.every((s) => s.assigned.trabajador === yo.id), "todo es suyo");
+  ok(
+    A.shownGroups(d, solo, () => false).length === 1 && A.shownWorkers(d, solo, d.stops, () => false).length === 1,
+    "una jornada y un móvil",
+  );
+  const conRecogidas = PS.createPickupSeed(HOY, { ...clone(P.defaultConfig), shared: solo });
+  ok(
+    conRecogidas.orders.some((o) => o.attempts.length) && conRecogidas.orders.every((o) => o.attempts.every((x) => x.by === yo.members[0])),
+    "sin historial de otras personas en los ejemplos",
+  );
+  const alta = {
+    client: "Bar Sol",
+    invoiceRef: "Z-1",
+    lines: [{ name: "Caja", qty: 1, price: 0 }],
+    address: "",
+    phone: "",
+    notes: "",
+    date: HOY,
+  };
+  const nueva = S.addDeliveries(d, solo, [alta], at, "Alta").data;
+  ok(
+    nueva.stops.length === d.stops.length + 1 && nueva.stops.every((s) => s.assigned.trabajador === yo.id),
+    "lo nuevo también, sin elegir",
+  );
+  // Marcarlo cuando ya hay trabajo de otras personas ni lo mueve ni lo esconde.
+  const equipo = con(["trabajador"]);
+  const antes = cargarDatos(equipo);
+  const luego = A.reconfigure(antes, equipo, solo);
+  ok(reparto(luego, solo) === reparto(antes, equipo), "marcar «Trabajo solo» no reasigna nada");
+  const ocupados = new Set(luego.stops.map((s) => s.assigned.trabajador).filter(Boolean));
+  const visibles = A.shownGroups(luego, solo, (id) => ocupados.has(id)).map((g) => g.id);
+  ok(ocupados.size > 1 && [...ocupados].every((id) => visibles.includes(id)), "lo que tiene trabajo se sigue viendo");
+  ok(A.shownWorkers(luego, solo, luego.stops, () => false).length > 1, "y su móvil también");
+  // Crecer: cualquier forma de organizarse que pida equipo lo desactiva; el resto no.
+  ok(
+    !A.setAssign(clone(solo), ["trabajador", "vehiculo"]).solo && A.setAssign(clone(solo), ["trabajador", "turno"]).solo,
+    "deja de estar solo al sumar vehículos",
+  );
+  const crece = A.setAssign(clone(solo), ["ruta", "conductor"]);
+  ok(reparto(A.reconfigure(d, solo, crece), crece) === reparto(d, solo), "contratar a alguien no cambia de manos lo pendiente");
 }
 fin();

@@ -66,13 +66,29 @@ const sizes = repartir([
       await btn("Empezar", true).click();
       for (let i = 0; await p.locator('[data-tour="pregunta"]').count(); i++) {
         await p.locator('[data-tour="pregunta"] input').first().check();
-        if (i === 1) await p.locator('[data-tour="pregunta"] input').nth(1).check();
+        // Las respuestas que abren más preguntas y más avisos: así se miden todas las pantallas.
+        for (const t of [
+          /^Alimentación y bebidas/,
+          /^Empresa con empleados/,
+          /^Transportistas subcontratados/,
+          /^Se entrega con cita/,
+          /^De 6 a 20/,
+          /^Recogidas y devoluciones/,
+          /^Distribución de mercancía propia/,
+          /^Papel$/,
+        ]) {
+          const otra = p.locator('[data-tour="pregunta"]').getByLabel(t);
+          if (await otra.count()) await otra.check();
+        }
+        const previstas = p.locator('[data-tour="previstas"] summary');
+        if (await previstas.count()) await previstas.click();
         await check("pregunta" + i);
         await p
           .locator('[data-tour="pregunta"] button')
           .filter({ hasText: /Siguiente|Ver mi propuesta/ })
           .click();
       }
+      ok((await p.locator("[data-hueco]").count()) > 2, `${w} avisa de lo que falta`);
       await check("propuesta");
       while (await p.locator("details:not([open]) > summary").count()) await p.locator("details:not([open]) > summary").first().click();
       await check("propuesta-abierta");

@@ -12,6 +12,8 @@ const line = (product: string, qty = 1, extra: Partial<DraftLine> = {}): DraftLi
 
 export function createPickupSeed(today: string, config: PickupConfig): PickupData {
   const deliveries = createDeliveries(today, config.shared);
+  /** Quien trabaja solo no tiene historial de otras personas. */
+  const who = (id: string) => (config.shared.solo ? deliveries.workers[0].id : id);
   const at = (day: string, time: string) => `${day}T${time}:00`;
   const visits: Visit[] = deliveries.stops.map((stop, i) => ({
     id: `v-${stop.id}`, shopId: stop.establishmentId, date: stop.date, assigned: { ...stop.assigned }, order: i, stopId: stop.id, status: "prevista", history: [{ at: at(today, "06:30"), text: "Visita creada con la entrega (datos de ejemplo)" }],
@@ -55,7 +57,7 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
   if (config.unplanned === "autorizacion")
     data.requests.push({
       id: "req-demo1", kind: "imprevista", shopId: "e14", visitId: "v-s14", product: "Expositor de vinos", model: "EXP-4", qty: 1, measure: "ud", serial: false, reason: "La tienda dice que el proveedor lo retira hoy.", photo: true,
-      by: "w5", at: at(today, "09:55"), status: "pendiente", messages: [],
+      by: who("w5"), at: at(today, "09:55"), status: "pendiente", messages: [],
     });
 
   linkWaiting(data, at(today, "07:30"));
@@ -84,7 +86,7 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
       const when = at(addDays(today, -n * every), "10:30");
       const visit = pastVisit(stopId, when);
       order.attempts.push({
-        id: `${order.id}-a${times - n + 1}`, orderId: order.id, taskId: `${order.id}-t${times - n + 1}`, visitId: visit.id, at: when, by: "w5", outcome: "no_recogida", reason, detail, lines: [], checks: reason === "embalaje" ? { embalaje: "no" } : {}, unitIds: [],
+        id: `${order.id}-a${times - n + 1}`, orderId: order.id, taskId: `${order.id}-t${times - n + 1}`, visitId: visit.id, at: when, by: who("w5"), outcome: "no_recogida", reason, detail, lines: [], checks: reason === "embalaje" ? { embalaje: "no" } : {}, unitIds: [],
         evidence: reason === "cerrado" ? { photos: ["extra"], exception: { missing: ["firma_comercio", "receptor"], reason: "Comercio cerrado" } } : { photos: ["sello"], shopSignature: "demo", receiver: "Encargado de tienda", shopNotes: detail },
       });
       order.history.push({ at: when, text: `No recogido: ${reason === "embalaje" ? "falta el embalaje exigido" : "comercio cerrado"} · Nuria Cano` });
@@ -94,7 +96,7 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
   /** Recogida completa que ya va en el vehículo. */
   function collect(order: Order, stopId: string, when: string) {
     const visit = when.slice(0, 10) === today ? visits.find((v) => v.stopId === stopId)! : pastVisit(stopId, when);
-    const by = stopId === "s7" ? "w3" : "w5";
+    const by = who(stopId === "s7" ? "w3" : "w5");
     const attempt: Attempt = {
       id: `${order.id}-a1`, orderId: order.id, taskId: `${order.id}-t1`, visitId: visit.id, at: when, by, outcome: "completa", lines: order.lines.map((l) => ({ lineId: l.id, qty: l.qty, serials: [] })), checks: {}, unitIds: order.units.map((u) => u.id),
       evidence: { photos: ["mercancia"], driverSignature: "demo" },

@@ -5,7 +5,7 @@
 import { count } from "../common/text";
 import type { DeliveryConfig, IntroMethod } from "./config";
 import { isDisputed } from "./discrepancies";
-import { itemJornada, place } from "./assign";
+import { itemJornada, place, soloGroup } from "./assign";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { createSeed, emptyEvidence } from "./seed";
 import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
@@ -62,8 +62,8 @@ export function addDeliveries(source: Data, config: DeliveryConfig, drafts: Draf
     const stopId = uid("s");
     const doc = newDoc(stopId, draft.invoiceRef, draft.lines);
     const existing = openVisit(data, unit, shop.id, draft.date, draft.groupId);
-    const groupId = draft.groupId ?? existing?.assigned[unit] ?? (config.autoAssign ? ruleGroup(data, unit, shop.zone).id : undefined);
-    const text = `${origin}: ${doc.invoiceRef}${groupId && !draft.groupId && !existing ? ` · asignada por regla de zona a ${groupById(data, unit, groupId)!.name}` : ""}`;
+    const groupId = draft.groupId ?? existing?.assigned[unit] ?? soloGroup(data, config) ?? (config.autoAssign ? ruleGroup(data, unit, shop.zone).id : undefined);
+    const text = `${origin}: ${doc.invoiceRef}${groupId && !draft.groupId && !existing && !config.solo ? ` · asignada por regla de zona a ${groupById(data, unit, groupId)!.name}` : ""}`;
     if (existing) {
       if (!existing.org) existing.assigned[unit] ??= groupId;
       existing.docs.push(doc);

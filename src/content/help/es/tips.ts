@@ -8,7 +8,7 @@ export const tips: Tip[] = [
   {
     id: "comun.entrada", title: "Entrada de trabajo", what: "Cómo llegan los encargos a Gestio. Puedes activar varios métodos.",
     effects: [e("Activar un método", "Aparece su botón en Empresa y puedes probar la importación."), e("Quitarlo", "Desaparece de Empresa. Lo que ya entró se conserva."), e("Correo, ERP y API", "Aquí se simulan. Todavía no hay conexiones reales.")],
-    examples: [s("Electrodomésticos", "un Excel diario de la marca y alguna orden a mano."), s("Lavandería", "servicios periódicos que se crean solos.")], when: "Empieza con el que ya uses y añade otros cuando los necesites.",
+    examples: [s("Electrodomésticos", "un Excel diario de la marca y alguna orden a mano."), s("Distribución de bebidas", "retirada periódica de envases, que se crea sola.")], when: "Empieza con el que ya uses y añade otros cuando los necesites.",
   },
   {
     id: "comun.asignacion", title: "Organización del trabajo", what: "Dice con qué trabaja tu empresa: personas, vehículos, rutas, zonas, turnos o sedes. Puedes combinar varias. Es permanente: no se configura cada día.",
@@ -46,9 +46,9 @@ export const tips: Tip[] = [
     examples: [s("Muebles", "si algo llega dañado, avisar al responsable."), s("Reparto", "al acabar el día, generar un informe.")], when: "Cuando una persona haga siempre lo mismo ante la misma situación.",
   },
   {
-    id: "recogidas.perfil", title: "Tu actividad", what: "Prepara las condiciones habituales de cada tipo de recogida.",
-    effects: [e("Elegir una actividad", "Cambia solo las condiciones de este paso, no lo que comprueba el almacén. Puedes retocarlas una a una."), e("Residuos", "No está incluido: necesita documentación propia.")],
-    examples: [s("Electrodomésticos", "revisión visual y foto."), s("Reparación", "accesorios y estado del equipo."), s("Lavandería", "sacos, con el peso confirmado en destino.")], when: "Al empezar, antes de tocar las condiciones.",
+    id: "recogidas.perfil", title: "Qué recoges", what: "Prepara las condiciones habituales de cada tipo de recogida.",
+    effects: [e("Elegir un tipo", "Cambia solo las condiciones de este paso, no lo que comprueba el almacén. Puedes retocarlas una a una."), e("Residuos", "No está incluido: necesita documentación propia.")],
+    examples: [s("Electrodomésticos", "revisión visual y foto."), s("Maquinaria", "accesorios y estado del equipo."), s("Bebidas", "envases vacíos, por cantidad.")], when: "Al empezar, antes de tocar las condiciones.",
   },
   {
     id: "recogidas.condiciones", title: "Condiciones de recogida", what: "Lo que el trabajador comprueba antes de cargar. Se aplica a toda la empresa, salvo que un producto o una orden digan otra cosa.",

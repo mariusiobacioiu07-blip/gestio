@@ -42,7 +42,7 @@ export function Footer() {
         <div className="sm:col-span-3 lg:col-span-1">
           <Logo />
           <p className="mt-4 max-w-xs leading-relaxed text-ink-500">
-            Plataforma en desarrollo para digitalizar las operaciones de empresas con equipos en ruta.
+            Plataforma en desarrollo para digitalizar las operaciones de empresas de transporte, distribución y logística.
           </p>
         </div>
         {columns.map((column) => (

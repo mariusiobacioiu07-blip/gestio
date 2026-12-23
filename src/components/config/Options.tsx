@@ -5,7 +5,7 @@
  * opción puede aparecer sin su explicación, su estado simulado o el motivo por el que no se puede tocar.
  */
 import { ChevronDown, Info, Lock } from "lucide-react";
-import { createContext, useContext, useId, useState } from "react";
+import { Children, createContext, useContext, useId, useState } from "react";
 import { InfoTip } from "@/components/help/InfoTip";
 import { useHelp } from "@/components/help/HelpProvider";
 import { Badge, inputClass, Panel, Segmented } from "@/components/demo/ui";
@@ -105,6 +105,21 @@ const hintOf: Record<string, string> = {
 };
 const how = (list: Option[]) => (list.every((o) => o.kind === "una") ? "Elige una" : list.every((o) => o.kind === "varias") ? "Puedes elegir varias" : list.some((o) => o.kind === "una") ? "Elige una y, si quieres, añade lo demás" : undefined);
 
+/** Con la configuración actual no hace falta: se enseña aparte. */
+const waits = (o: Option, config: PickupConfig) => Boolean(o.later?.(config)) && !isOn(o, config);
+/** Lo que ahora no hace falta de un apartado, junto y plegado, con el motivo de cada opción. */
+export function LaterOptions({ group }: { group: GroupId }) {
+  const { config } = useOptions();
+  const list = optionsIn(group, activeModules(config)).filter((o) => waits(o, config));
+  if (!list.length) return null;
+  return (
+    <details className="group rounded-2xl bg-white shadow-card" data-tour="mas-gente">
+      <summary className="flex min-h-14 cursor-pointer items-center gap-2 px-4 font-extrabold">Para cuando trabaje más gente ({list.length})<ChevronDown className="ml-auto size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+      <ul className="grid gap-2 p-3 pt-0 sm:grid-cols-2">{list.map((o) => <OptionRow key={o.id} option={o} />)}</ul>
+    </details>
+  );
+}
+
 /** Una pregunta con todas sus opciones. */
 export function Question({ group, question, children, only }: { group: GroupId; question: string; children?: React.ReactNode; only?: Option["kind"][] }) {
   const { config, compact } = useOptions();
@@ -112,9 +127,10 @@ export function Question({ group, question, children, only }: { group: GroupId; 
   const scopes = list.find((o) => o.scopes)?.scopes;
   const [scope, setScope] = useState(scopes?.[0].id);
   const [effects, setEffects] = useState<string[]>([]);
-  if (!list.length && !children) return null;
-  const main = compact ? list.filter((o) => !o.advanced) : list;
-  const rest = compact ? list.filter((o) => o.advanced) : [];
+  const now = list.filter((o) => !waits(o, config));
+  if (!now.length && !Children.toArray(children).length) return null;
+  const main = compact ? now.filter((o) => !o.advanced) : now;
+  const rest = compact ? now.filter((o) => o.advanced) : [];
   const rows = (items: Option[]) => <ul className={`grid gap-2 ${items.some((o) => o.kind === "nivel") ? "" : "sm:grid-cols-2"}`}>{items.map((o) => <OptionRow key={o.id} option={o} scope={o.scopes ? scope : undefined} onEffects={setEffects} />)}</ul>;
   const tip = tipOf[question];
   return (

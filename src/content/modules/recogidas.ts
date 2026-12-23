@@ -42,9 +42,9 @@ export const sectors = [
   ["Electrodomésticos", "Serie y embalaje original"],
   ["Paquetería", "Código de devolución"],
   ["Muebles", "Preparados para retirar"],
-  ["Reparación y maquinaria", "Accesorios y estado"],
-  ["Palés", "Por cantidad, sin serie"],
-  ["Lavandería", "Sacos, con peso en destino"],
+  ["Maquinaria", "Accesorios y estado"],
+  ["Palés y envases", "Por cantidad, sin serie"],
+  ["Textil en sacos", "Con peso en destino"],
 ];
 
 export const inDemo = [

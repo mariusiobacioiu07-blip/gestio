@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { crewOf, details, orgOf, uses } from "@/features/deliveries/assign";
+import { crewOf, details, orgOf, shownGroups, uses } from "@/features/deliveries/assign";
 import { outcomes, rejectReasons, unitName } from "@/features/deliveries/config";
 import { isDisputed } from "@/features/deliveries/discrepancies";
 import { docAmount, docStatus, filePath, money, nowIso, quantities, shopOf, stopFiles, stopStatus, time, workerName, type FileItem } from "@/features/deliveries/logic";
@@ -140,7 +140,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
             <select className={inputClass} value={form.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value || undefined })}>
               <option value="">Sin asignar</option>
               {stop.org && <option value={keepGroup}>{crew.name} (como estaba)</option>}
-              {server.groups[config.assignBy].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              {shownGroups(server, config, (id) => id === form.groupId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </Field>
           <Field label="Teléfono"><input className={inputClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>

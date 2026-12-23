@@ -3,8 +3,8 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const steps = [
   { icon: Building2, title: "Registra tu empresa", text: "Crearás el espacio de tu empresa con sus datos básicos." },
-  { icon: SlidersHorizontal, title: "Configura tus funcionalidades", text: "Activarás solo los módulos que tu equipo necesita." },
-  { icon: UserPlus, title: "Invita a tus trabajadores", text: "Cada persona accederá desde un enlace con sus permisos." },
+  { icon: SlidersHorizontal, title: "Configura tus funcionalidades", text: "Activarás solo lo que necesiten tus conductores, tu almacén y tu oficina." },
+  { icon: UserPlus, title: "Invita a tus conductores", text: "Cada persona accederá desde un enlace con sus permisos." },
   { icon: LayoutDashboard, title: "Gestiona toda tu actividad desde un único lugar", text: "La oficina verá lo que ocurre en ruta según se registra." },
 ];
 

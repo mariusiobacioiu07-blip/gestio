@@ -22,7 +22,7 @@ import { DocBadge, StatusBadge } from "./StatusBadge";
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
 type Section = "entregas" | "asignaciones" | "discrepancias" | "envios" | "archivos" | "automatizaciones";
 type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado";
-const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "", shift: "", warehouse: "", branch: "", zone: "" };
+const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "", shift: "", warehouse: "", branch: "", carrier: "", zone: "" };
 
 /** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
 export function CompanyView({ embedded = false, paused = false }: { embedded?: boolean; /** Funcionalidad desactivada: se consulta y se termina lo que hay, sin crear nada nuevo. */ paused?: boolean }) {
@@ -78,6 +78,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
     .filter((s) => !filters.shift || group(s)?.shift === filters.shift)
     .filter((s) => !filters.warehouse || group(s)?.warehouseId === filters.warehouse)
     .filter((s) => !filters.branch || group(s)?.branchId === filters.branch)
+    .filter((s) => !filters.carrier || (group(s)?.carrierId ?? "propio") === filters.carrier)
     .filter((s) => !filters.zone || shop(s).zone === filters.zone)
     // En el envío rápido, lo recién recibido va primero.
     .sort((a, b) => (config.quickOnly ? Number(hasQuickDoc(b)) - Number(hasQuickDoc(a)) : 0) || sortKey(a).localeCompare(sortKey(b), "es"));
@@ -187,13 +188,14 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
                 <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-ink-500" aria-hidden="true" />
                 <input className={`${inputClass} pl-9`} placeholder="Buscar cliente o factura" value={filters.text} onChange={(e) => setFilters({ ...filters, text: e.target.value })} />
               </label>
-              {select("Trabajador", "worker", server.workers)}
+              {!config.solo && select("Trabajador", "worker", server.workers)}
               {hasVehicles && select("Vehículo", "vehicle", server.vehicles)}
               {unit !== "trabajador" && unit !== "vehiculo" && select(unitName[unit], "group", [...groups, { id: "ninguno", name: "Sin asignar" }, ...(server.stops.some((s) => s.org) ? [{ id: "anterior", name: "Organización anterior" }] : [])])}
               {uses(config, "zona") && unit !== "zona" && select("Zona", "zone", zones.map((z) => ({ id: z, name: z })))}
               {uses(config, "turno") && select("Turno", "shift", shifts)}
               {uses(config, "almacen") && select("Almacén", "warehouse", server.warehouses)}
               {uses(config, "delegacion") && select("Delegación", "branch", server.branches)}
+              {uses(config, "transportista") && select("Transportista", "carrier", [{ id: "propio", name: "Equipo propio" }, ...server.carriers])}
               <input type="date" className={inputClass} aria-label="Filtrar por fecha" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -444,12 +446,12 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
       </fieldset>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Fecha"><input type="date" required className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
+        {!config.solo && <Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
           <select className={inputClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">{config.autoAssign ? "Según las reglas de zona" : "Sin asignar"}</option>
             {server.groups[unit].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
-        </Field>
+        </Field>}
       </div>
       <button type="submit" disabled={repeated} className={buttonClass("primary", "md", "w-full disabled:opacity-50")}>Crear entrega</button>
     </form>

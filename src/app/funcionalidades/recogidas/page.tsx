@@ -105,9 +105,9 @@ export default function Page() {
         </div>
       </section>
 
-      <section aria-label="Sectores" className="py-16">
+      <section aria-label="Tipos de mercancía" className="py-16">
         <div className="container-page">
-          <SectionHeading eyebrow="Según lo que recojas" title="Cada sector comprueba cosas distintas" />
+          <SectionHeading eyebrow="Según lo que recojas" title="Cada mercancía se comprueba de una forma" />
           <ul className="mx-auto mt-10 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {sectors.map(([name, text]) => <li key={name} className="reveal rounded-2xl border border-line bg-white p-4 shadow-card"><b className="block">{name}</b><span className="text-ink-500">{text}</span></li>)}
           </ul>

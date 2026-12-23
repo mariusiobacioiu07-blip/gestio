@@ -35,5 +35,6 @@ export const synonyms: string[][] = [
   ["excel", "csv", "hoja"],
   ["pendiente", "atrasada", "atrasado", "abierta"],
   ["reiniciar", "resetear", "restablecer", "restaurar"],
+  ["subcontratado", "subcontratados", "subcontrata", "subcontratar", "externo", "externos", "tercero"],
   ["asignar", "asignacion", "reasignar", "adjudicar"],
 ];

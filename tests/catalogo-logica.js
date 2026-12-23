@@ -213,7 +213,7 @@ ok(
   "Con una persona no se pregunta por ayudantes",
 );
 ok(
-  !ver({ trabajadores: ["2"] }).includes("equipos") && ver({ trabajadores: ["3"] }).includes("equipos"),
+  !ver({ trabajadores: ["2"] }).includes("equipos") && ["3", "21", "100"].every((n) => ver({ trabajadores: [n] }).includes("equipos")),
   "Equipos solo con plantilla suficiente",
 );
 ok(
@@ -241,7 +241,7 @@ const responder = () => {
               .filter(() => dado(2))
               .map((x) => x.id)
               .concat(q.options[dado(q.options.length)].id)
-              .filter((x, n, l) => l.indexOf(x) === n)
+              .reduce((l, x) => R.answer(q, l, x, true), []) // como en la pantalla: lo contradictorio se quita
           : [q.options[dado(q.options.length)].id];
   return a;
 };
@@ -253,7 +253,7 @@ for (let i = 0; i < 400; i++) {
     m = `(caso ${i})`;
   igual(
     activos.length === 2 ? ["entregas", "recogidas"] : activos,
-    ["entregas", "recogidas"].filter((x) => a.gestionar.includes(x)),
+    ["entregas", "recogidas"].filter((x) => a.gestionar.includes(x) || a.gestionar.includes("ninguna")),
     `Funcionalidades ${m}`,
   );
   for (const o of C.options.filter((o) => C.applies(o.modules, activos))) {
@@ -317,7 +317,7 @@ for (let i = 0; i < 1500; i++) {
 }
 /* Electrodomésticos: a la vista y con foto. La serie, solo si se pide. */
 {
-  const base = { sector: ["electro"], gestionar: ["entregas", "recogidas"] };
+  const base = { mercancias: ["electro"], gestionar: ["entregas", "recogidas"] };
   const c = R.build(base),
     consejo = R.advise(base);
   ok(c.shared.control.includes("visual") && !c.shared.control.includes("serie"), "comprobación visual sin serie");
@@ -341,11 +341,219 @@ for (let i = 0; i < 1500; i++) {
     for (const verifySerial of [true, false])
       igual(P.applyProfile({ ...P.defaultConfig, verifySerial }, p.id).verifySerial, verifySerial, `${p.id} no toca el almacén`);
 }
+/* ---------- Perfiles de transporte ---------- */
+const V = cargar("coverage");
+const huecos = (a) => V.coverage(a).map((g) => g.id);
+const pregunta = (id, a = {}) => R.visibleQuestions(a).find((q) => q.id === id);
+{
+  // El orden pedido: actividad, mercancía, organización y qué gestionar.
+  const orden = ver({});
+  const sitio = ["actividad", "mercancias", "tipo", "flota", "gestionar"].map((x) => orden.indexOf(x));
+  ok(orden[0] === "actividad" && sitio.every((n, i) => n >= 0 && (!i || n > sitio[i - 1])), "orden de las preguntas: " + orden);
+  igual([pregunta("actividad").options.length, pregunta("mercancias").options.length], [9, 12], "nueve actividades y doce mercancías");
+  ok(
+    ["actividad", "mercancias", "requisitos", "flota", "gestionar"].every((x) => pregunta(x).multiple) && !pregunta("tipo").multiple,
+    "selección múltiple",
+  );
+  ok(
+    ["entregas", "recogidas", "ninguna"].every((x) => pregunta("gestionar").options.find((o) => o.id === x)?.hint),
+    "se explica qué aporta cada funcionalidad",
+  );
+  for (const q of R.accessQuestions)
+    for (const [id, otros] of Object.entries(q.excludes ?? {}))
+      ok(
+        [id, ...(otros === "todas" ? [] : otros)].every((x) => q.options.some((o) => o.id === x)),
+        `${q.id}: incompatibilidad con una respuesta que no existe`,
+      );
+}
+{
+  // Autónomo solo: ni una pregunta sobre otras personas.
+  const a = {
+    actividad: ["terceros"],
+    mercancias: ["general"],
+    tipo: ["autonomo"],
+    flota: ["propios"],
+    gestionar: ["entregas", "recogidas"],
+  };
+  const c = R.build(a);
+  for (const q of [
+    "trabajadores",
+    "vehiculos",
+    "dotacion",
+    "equipos",
+    "sitios",
+    "organiza",
+    "almacen",
+    "seriealmacen",
+    "imprevistas",
+    "revision",
+    "externos",
+  ])
+    ok(!ver(a).includes(q), `al autónomo no se le pregunta por ${q}`);
+  ok(ver(a).length < ver({ ...a, tipo: ["empresa"], trabajadores: ["3"] }).length - 6, "bastantes menos preguntas");
+  ok(!pregunta("automatizar", a).options.some((o) => ["avisar", "repartir"].includes(o.id)), "ni se le ofrece repartir entre nadie");
+  ok(c.shared.solo && c.shared.assign.join() === "trabajador" && !c.shared.autoAssign, "trabajo solo");
+  ok(c.unplanned === "permitido" && !c.verifySerial, "no espera el permiso de nadie: " + c.unplanned);
+  for (const d of ["conductor", "ayudante", "equipo", "vehiculo", "ruta", "zona", "delegacion", "transportista"]) {
+    ok(/Trabajo solo/.test(opcion(`asignacion.${d}`).blocked(c)) && opcion(`asignacion.${d}`).later(c), `${d}: aparte y explicado`);
+    ok(!opcion(`asignacion.${d}`).later({ ...c, shared: { ...c.shared, solo: false } }), `${d}: vuelve al crecer`);
+  }
+  ok(!opcion("asignacion.solo").blocked(c), "se puede desactivar");
+  ok(/Quita antes/.test(opcion("asignacion.solo").blocked(plantillas[2]) ?? ""), "con equipo no se puede marcar, y se explica");
+  ok(
+    S.summary(c).some((x) => x.lines.some((l) => /una sola persona/.test(l))),
+    "el resumen lo dice",
+  );
+  // Con subcontratas ya hay a quien coordinar.
+  const externos = { ...a, flota: ["propios", "subcontratados"] };
+  ok(
+    !R.build(externos).shared.solo && R.build(externos).shared.assign.includes("transportista") && ver(externos).includes("trabajadores"),
+    "autónomo con subcontratas",
+  );
+}
+{
+  // Pequeña flota de distribución de bebidas: pedidos, clientes fijos y envases que vuelven.
+  const a = {
+    actividad: ["propia"],
+    mercancias: ["alimentacion"],
+    retornos: ["envases"],
+    tipo: ["empresa"],
+    flota: ["propios"],
+    trabajadores: ["2"],
+    vehiculos: ["2"],
+    gestionar: ["entregas", "recogidas"],
+    fijos: ["si"],
+  };
+  const c = R.build(a);
+  ok(
+    /pedidos que repartís/.test(pregunta("documentos", a).text) &&
+      !/pedidos que repartís/.test(pregunta("documentos", { actividad: ["terceros"] }).text),
+    "la pregunta habla de sus operaciones",
+  );
+  ok(ver(a).includes("fijos") && !ver({ ...a, actividad: ["terceros"] }).includes("fijos"), "clientes fijos: solo en distribución");
+  ok(
+    c.profile === "pales" && c.recurring && c.shared.assign.includes("ruta") && c.shared.assign.includes("vehiculo"),
+    "envases por cantidad, servicios periódicos y rutas",
+  );
+  ok(huecos(a).includes("retornos"), "se avisa de que no hay saldo de envases");
+  ok(
+    !huecos({ ...a, retornos: ["no"] }).includes("retornos") && !R.build({ ...a, retornos: ["no"] }).recurring,
+    "sin retornos no se propone",
+  );
+}
+{
+  // Palés: cantidades y retornos. Se preguntan solo si procede.
+  ok(
+    ver({ mercancias: ["pales"] }).includes("retornos") && !ver({ mercancias: ["electro"] }).includes("retornos"),
+    "retornos solo con bebidas o palés",
+  );
+  igual(R.build({ mercancias: ["pales"], gestionar: ["recogidas"] }).profile, "pales", "palés por cantidad");
+  igual(
+    R.build({ mercancias: ["pales", "electro"], gestionar: ["recogidas"] }).profile,
+    "reparto",
+    "mercancías distintas: ninguna condición vale para todas",
+  );
+  igual(R.build({ mercancias: ["alimentacion", "frio"], gestionar: ["recogidas"] }).profile, "pales", "el frío no cambia cómo se recoge");
+}
+{
+  // Gran empresa con flota propia y transporte subcontratado.
+  const a = {
+    actividad: ["terceros", "operador"],
+    mercancias: ["general", "pales"],
+    requisitos: ["cita"],
+    tipo: ["empresa"],
+    flota: ["propios", "alquilados", "subcontratados"],
+    externos: ["puntual"],
+    trabajadores: ["100"],
+    vehiculos: ["100"],
+    gestionar: ["entregas", "recogidas"],
+    sitios: ["ambos"],
+    organiza: ["rutas", "turnos"],
+  };
+  const c = R.build(a);
+  for (const d of ["transportista", "ruta", "turno", "almacen", "delegacion", "vehiculo", "fecha"])
+    ok(c.shared.assign.includes(d), `gran empresa: ${d}`);
+  ok(!c.shared.freeOrder && c.reprogram === "automatica", "con cita no se propone cambiar el orden, y reprogramar no va caso a caso");
+  igual(c.shared.requirements.completa.foto_albaran, "obligatorio", "albarán firmado para quien contrata");
+  for (const h of ["subcontratas", "horario", "existencias"]) ok(huecos(a).includes(h), `gran empresa: se avisa de ${h}`);
+  // Solo subcontratas: no se pregunta por vehículos propios.
+  const ajena = { tipo: ["empresa"], flota: ["subcontratados", "ninguno"] };
+  ok(!ver(ajena).includes("vehiculos") && !ver(ajena).includes("dotacion") && ver(ajena).includes("externos"), "sin flota propia");
+  ok(
+    R.build(ajena).shared.assign.includes("transportista") && !R.build(ajena).shared.assign.includes("vehiculo"),
+    "transportistas sin vehículos",
+  );
+}
+{
+  // Requisitos aparte de la mercancía: se combinan con cualquiera.
+  for (const m of ["muebles", "paqueteria", "construccion"]) {
+    const fragil = R.build({ mercancias: [m], requisitos: ["fragil"], gestionar: ["entregas"] });
+    ok(
+      fragil.shared.requirements.completa.foto_mercancia === "obligatorio" &&
+        (m === "paqueteria" || fragil.shared.control.includes("estado")),
+      `${m} frágil: foto y estado`,
+    );
+    const valor = R.build({ mercancias: [m], requisitos: ["valor"], gestionar: ["entregas"] }).shared.requirements.completa;
+    ok(valor.firma === "obligatorio" && valor.receptor === "obligatorio", `${m} de valor: firma y receptor`);
+  }
+  igual(
+    huecos({ mercancias: ["frio", "vehiculos"], requisitos: ["peligrosa"], actividad: ["mudanzas", "especializado"] }).sort(),
+    ["control", "especial", "mudanza", "peligrosa", "temperatura", "vehiculos"],
+    "lo que falta se dice",
+  );
+  igual(huecos({ actividad: ["propia"], mercancias: ["general"], gestionar: ["entregas"] }), [], "sin huecos no se avisa");
+  ok(
+    ["terceros", "operador", "especializado"].every((x) => huecos({ actividad: [x] }).includes("control")),
+    "a quien transporta para otros se le avisa del documento de control",
+  );
+  ok(
+    huecos({ actividad: ["inversa"], gestionar: ["entregas"] }).includes("recogidas") &&
+      !huecos({ actividad: ["inversa"], gestionar: ["recogidas"] }).includes("recogidas"),
+    "logística inversa sin Recogidas",
+  );
+}
+{
+  // Ninguna funcionalidad le sirve: explora sin que se le recomiende nada.
+  const a = { actividad: ["especializado"], gestionar: ["ninguna"] };
+  const c = R.build(a),
+    consejo = R.advise(a);
+  ok(c.modules.entregas && c.modules.recogidas, "puede explorar las dos");
+  ok(
+    ["funcion.entregas", "funcion.recogidas"].every((x) => consejo[x].status === "general" && /ejemplo/.test(consejo[x].why)),
+    "como ejemplo, no como recomendación",
+  );
+  ok(huecos(a)[0] === "ninguna" && ver(a).at(-1) === "gestionar", "se dice claro y no se sigue preguntando");
+  igual(R.answer(pregunta("gestionar"), ["entregas", "recogidas"], "ninguna", true), ["ninguna"], "ninguna va sola");
+  igual(R.answer(pregunta("gestionar"), ["ninguna"], "entregas", true), ["entregas"], "y se quita al elegir otra");
+  igual(
+    R.answer(pregunta("flota"), ["propios", "subcontratados"], "ninguno", true),
+    ["subcontratados", "ninguno"],
+    "sin vehículos, pero con subcontratas",
+  );
+  igual(R.answer(pregunta("flota"), ["propios"], "alquilados", true), ["propios", "alquilados"], "combinación de varios");
+}
+{
+  // Respuestas guardadas con las preguntas anteriores.
+  igual(
+    R.knownAnswers({ sector: ["electro"], trabajadores: ["4"], gestionar: ["entregas"] }),
+    { mercancias: ["electro"], gestionar: ["entregas"] },
+    "se aprovecha lo que sigue valiendo",
+  );
+  igual(R.knownAnswers({ sector: ["lavanderia"] }), {}, "lo que ya no existe no se adivina");
+  igual(
+    R.knownAnswers({ gestionar: ["entregas", "ninguna"], requisitos: ["ninguno", "fragil"] }),
+    { requisitos: ["ninguno"], gestionar: ["ninguna"] },
+    "sin respuestas contradictorias",
+  );
+}
 const ejemplo = R.build({
-  sector: ["reparto"],
+  actividad: ["terceros"],
+  mercancias: ["general"],
+  tipo: ["empresa"],
+  flota: ["propios"],
   gestionar: ["entregas", "recogidas"],
   trabajadores: ["3"],
-  vehiculos: ["3"],
+  vehiculos: ["6"],
   dotacion: ["2"],
   equipos: ["no"],
   sitios: ["uno"],
@@ -382,7 +590,7 @@ for (const t of [
 ])
   ok(frases.toLowerCase().includes(t.toLowerCase()), `El resumen no menciona «${t}»: ${frases}`);
 const rapido = R.build({
-  sector: ["reparto"],
+  actividad: ["terceros"],
   gestionar: ["entregas"],
   trabajadores: ["1"],
   vehiculos: ["1"],
@@ -454,7 +662,7 @@ for (const base of [...plantillas, otra])
     `Guardar y leer ${base.template}`,
   );
 const guardada = {
-  answers: { sector: ["muebles"] },
+  answers: { mercancias: ["muebles"] },
   config: otra,
   saved: [{ id: "x", name: "Verano", at: "2027-01-15", config: plantillas[0] }],
   done: true,

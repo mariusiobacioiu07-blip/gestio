@@ -1,30 +1,16 @@
-import {
-  Armchair,
-  Car,
-  Forklift,
-  HardHat,
-  Package,
-  PlugZap,
-  Shapes,
-  SprayCan,
-  Truck,
-  UtensilsCrossed,
-  WashingMachine,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
+import { Armchair, Factory, Handshake, Package, Route, Snowflake, Truck, Undo2, UserRound, Van, Warehouse, type LucideIcon } from "lucide-react";
 
+/** A quién se dirige Gestio: transporte, distribución y logística de mercancías. */
 export const sectors: { name: string; icon: LucideIcon }[] = [
-  { name: "Transporte y distribución", icon: Truck },
-  { name: "Electrodomésticos", icon: WashingMachine },
-  { name: "Muebles", icon: Armchair },
-  { name: "Alimentación y bebidas", icon: UtensilsCrossed },
-  { name: "Paquetería", icon: Package },
-  { name: "Construcción", icon: HardHat },
-  { name: "Recambios de automoción", icon: Car },
-  { name: "Instalaciones", icon: PlugZap },
-  { name: "Mantenimiento", icon: Wrench },
-  { name: "Alquiler de maquinaria", icon: Forklift },
-  { name: "Limpieza", icon: SprayCan },
-  { name: "Otros sectores", icon: Shapes },
+  { name: "Transportistas autónomos", icon: UserRound },
+  { name: "Transporte de mercancías", icon: Truck },
+  { name: "Distribución con flota propia", icon: Van },
+  { name: "Mensajería y paquetería", icon: Package },
+  { name: "Reparto de última milla", icon: Route },
+  { name: "Mayoristas y fabricantes", icon: Factory },
+  { name: "Mudanzas", icon: Armchair },
+  { name: "Operadores logísticos", icon: Warehouse },
+  { name: "Transporte frigorífico", icon: Snowflake },
+  { name: "Logística inversa y devoluciones", icon: Undo2 },
+  { name: "Conductores subcontratados", icon: Handshake },
 ];

@@ -194,6 +194,8 @@ export type DeliveryConfig = {
   quickOnly: boolean;
   /** Todo lo que usa la empresa para organizarse. Se combina. */
   assign: Dim[];
+  /** Trabaja una sola persona: lo nuevo es suyo y no se le enseñan otras jornadas vacías. */
+  solo: boolean;
   /** Lo que da nombre a cada jornada. Se deduce de `assign`: ver `leadUnit`. */
   assignBy: Unit;
   planByDate: boolean;
@@ -228,6 +230,7 @@ const essential: DeliveryConfig = {
   intro: ["manual", "foto", "movil"],
   quickOnly: false,
   assign: ["trabajador", "fecha"],
+  solo: false,
   assignBy: "trabajador",
   planByDate: true,
   autoAssign: false,
@@ -260,6 +263,7 @@ const professional: DeliveryConfig = {
   intro: ["manual", "pdf", "excel", "foto"],
   quickOnly: false,
   assign: ["conductor", "ayudante", "vehiculo", "ruta", "fecha"],
+  solo: false,
   assignBy: "ruta",
   planByDate: true,
   autoAssign: false,

@@ -6,14 +6,14 @@ import { has, type Question, type Rule } from "./recommend";
 
 const yesNo = [{ id: "si", label: "Sí" }, { id: "no", label: "No" }];
 const sector: Question = {
-  id: "sector", text: "¿A qué se dedica tu empresa?",
+  id: "sector", text: "¿Qué transportáis sobre todo?",
   options: [
-    { id: "reparto", label: "Reparto y logística" }, { id: "paqueteria", label: "Paquetería" }, { id: "electro", label: "Electrodomésticos" }, { id: "muebles", label: "Muebles" },
-    { id: "alimentacion", label: "Alimentación y bebidas" }, { id: "reparacion", label: "Reparación o maquinaria" }, { id: "lavanderia", label: "Lavandería" },
+    { id: "reparto", label: "Mercancía general o variada" }, { id: "paqueteria", label: "Paquetería" }, { id: "electro", label: "Electrodomésticos y electrónica" }, { id: "muebles", label: "Muebles y artículos del hogar" },
+    { id: "alimentacion", label: "Alimentación y bebidas" }, { id: "pales", label: "Palés y mercancía industrial" }, { id: "reparacion", label: "Maquinaria" }, { id: "lavanderia", label: "Textil en sacos" },
   ],
 };
 const size: Question = { id: "tamano", text: "¿Cuántas personas salen a la calle?", options: [{ id: "1", label: "1 o 2" }, { id: "2", label: "De 3 a 10" }, { id: "3", label: "Más de 10" }] };
-const crew: Question = { id: "equipo", text: "¿Cómo se organiza la jornada?", options: [{ id: "solo", label: "Cada persona por su cuenta" }, { id: "pareja", label: "Conductor y ayudante" }, { id: "ruta", label: "Por rutas" }, { id: "vehiculo", label: "Por vehículos" }] };
+const crew: Question = { id: "equipo", text: "¿Cómo se organiza la jornada?", options: [{ id: "solo", label: "Trabajo solo, o cada persona por su cuenta" }, { id: "pareja", label: "Conductor y ayudante" }, { id: "ruta", label: "Por rutas" }, { id: "vehiculo", label: "Por vehículos" }] };
 const papers: Question = { id: "papeles", text: "¿Alguien de la oficina revisa los documentos antes de enviarlos?", options: yesNo };
 const value: Question = { id: "valor", text: "¿Necesitas identificar cada unidad por su número de serie?", options: yesNo };
 
@@ -112,7 +112,7 @@ export const deliveryRules: Rule<DeliveryConfig>[] = [
 
 /* ---------- Recogidas ---------- */
 
-const profileOf: Record<string, ProfileId> = { reparto: "reparto", electro: "electro", paqueteria: "paqueteria", muebles: "muebles", alimentacion: "pales", reparacion: "reparacion", lavanderia: "lavanderia" };
+const profileOf: Record<string, ProfileId> = { reparto: "reparto", electro: "electro", paqueteria: "paqueteria", muebles: "muebles", alimentacion: "pales", pales: "pales", reparacion: "reparacion", lavanderia: "lavanderia" };
 const profileReason: Record<ProfileId, string> = {
   reparto: "Una orden por producto y foto antes de cargar.", electro: "Se mira el modelo y el estado, y se hace una foto. Sin exigir la serie.", paqueteria: "Lo que identifica una devolución es su código.", muebles: "Hace falta que la tienda los tenga preparados para retirar.",
   reparacion: "Importan los accesorios y el estado en que se recoge.", pales: "Se cuentan por cantidad, sin series.", lavanderia: "Se cuentan sacos y el peso se confirma en destino.",
@@ -121,7 +121,7 @@ const shared = (c: PickupConfig) => c.shared;
 const setShared = (c: PickupConfig, d: DeliveryConfig): PickupConfig => ({ ...c, shared: d, modified: true });
 export const pickupRules: Rule<PickupConfig>[] = [
   {
-    id: "perfil", title: "Condiciones según tu actividad", options: profiles.map((p) => ({ id: p.id, label: p.label })),
+    id: "perfil", title: "Condiciones según la mercancía", options: profiles.map((p) => ({ id: p.id, label: p.label })),
     recommend: (a) => { const id = profileOf[a.sector?.[0]] ?? "reparto"; return { value: id, reason: profileReason[id] }; },
     read: (c) => c.profile,
     write: (c, v) => applyProfile(c, v as ProfileId),
