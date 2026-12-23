@@ -8,10 +8,10 @@ const columns: { title: string; items: Item[] }[] = [
   {
     title: "Producto",
     items: [
-      { label: "Funcionalidades", href: "#funcionalidades" },
-      { label: "Sectores", href: "#sectores" },
-      { label: "Cómo funciona", href: "#como-funciona" },
-      { label: "Precios", href: "#precios" },
+      { label: "Funcionalidades", href: "/#funcionalidades" },
+      { label: "Sectores", href: "/#sectores" },
+      { label: "Cómo funciona", href: "/#como-funciona" },
+      { label: "Precios", href: "/#precios" },
     ],
   },
   {
@@ -19,16 +19,16 @@ const columns: { title: string; items: Item[] }[] = [
     items: [
       { label: "Contacto", href: site.contactHref },
       { label: "Ayuda", notice: notices.help },
-      { label: "Preguntas frecuentes", href: "#preguntas" },
+      { label: "Preguntas frecuentes", href: "/#preguntas" },
       { label: "Herramientas gratuitas", href: site.freeToolsHref },
     ],
   },
   {
     title: "Legal",
     items: [
-      { label: "Aviso legal", href: "/aviso-legal.html" },
-      { label: "Política de privacidad", href: "/privacidad.html" },
-      { label: "Política de cookies", notice: notices.cookies },
+      { label: "Aviso legal", href: "/aviso-legal" },
+      { label: "Política de privacidad", href: "/privacidad" },
+      { label: "Política de cookies", href: "/cookies" },
       { label: "Términos y condiciones", notice: notices.terms },
     ],
   },

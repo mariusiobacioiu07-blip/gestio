@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 1
+Última actualización: 23-12-2026 · Fase 1 completada, pendiente de aprobación
 
 ## Normas de trabajo
 
@@ -31,8 +31,9 @@ Componentes previstos:
 
 ## Estado actual
 
-- **Fase 1 (página de inicio):** construida. Diseño general aprobado por el propietario desde
-  iPhone; ajustes posteriores aplicados y pendientes de su revisión.
+- **Fase 1:** completada y pendiente de revisión del propietario. Incluye inicio, contacto, aviso
+  legal, privacidad y cookies con la misma identidad. El diseño de la portada ya está aprobado.
+- **Fase 2:** definida a grandes rasgos, **no autorizada**.
 - **Rama de trabajo:** `claude/focused-mayer-4fkokx`. **Este documento y la web nueva solo están
   en esa rama**, no en `main`.
 - **Producción:** sin cambios. Sirve `main` (commit `f6c459a`, la web anterior).
@@ -52,11 +53,13 @@ Componentes previstos:
 | Alojamiento | Vercel (`vercel.json` fija `framework: nextjs`) |
 | Node | 20.9 o superior |
 
-- La portada se genera como HTML estático. Solo la cabecera, las funciones y los avisos ejecutan
-  JavaScript en el navegador.
+- Las cinco páginas públicas se generan como HTML estático y comparten armazón
+  (`components/layout/SiteShell.tsx`): mismo encabezado, navegación y pie.
+- El formulario de contacto envía a Formspree (el mismo formulario que ya se usaba), sin scripts
+  externos.
 - Textos y listas separados de la presentación (`src/content/`).
 - Lo que aún no existe abre un único diálogo "En preparación".
-- La portada no carga publicidad, analítica ni cookies, y no tiene base de datos.
+- Las páginas nuevas no cargan publicidad, analítica ni cookies, y no hay base de datos.
 
 Heredado de la web anterior (se mantiene mientras existan esas páginas):
 
@@ -69,14 +72,16 @@ Heredado de la web anterior (se mantiene mientras existan esas páginas):
 ```
 GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
-src/app/                  Portada, metadatos, estilos, icono, sitemap y robots
+src/app/                  Rutas: inicio, contacto, aviso-legal, privacidad y cookies
 src/assets/               Fotografía principal
-src/components/layout/    Cabecera y pie
+src/components/layout/    Armazón común, cabecera y pie
 src/components/sections/  Una sección de la portada por archivo
+src/components/contact/   Formulario de contacto
+src/components/legal/     Plantilla legal y aviso "Pendiente de revisión"
 src/components/ui/        Logotipo, botones, encabezados y aviso "En preparación"
-src/content/              Menú, funciones, sectores y preguntas frecuentes
+src/content/              Menú, funciones, sectores, preguntas y datos del titular
 src/pages/api/            Funciones de servidor heredadas
-public/                   Contacto, legales y herramientas gratuitas (HTML)
+public/                   Herramientas gratuitas (HTML heredado)
 ```
 
 Orden de la portada: Hero, Funcionalidades, Cómo funciona, Sectores, Aplicación móvil, Panel
@@ -134,28 +139,41 @@ Ninguna está desarrollada. Las seis primeras se muestran de entrada.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Página comercial de inicio | Construida, en revisión final |
-| 2 en adelante | Sin definir | Pendiente de autorización |
+| 1 | Web comercial: inicio, contacto y páginas legales | Completada, pendiente de aprobación |
+| 2 | Inicio de la plataforma, priorizando el reparto | Sin autorizar |
+| 3 en adelante | Resto de módulos, de forma progresiva | Sin definir |
 
-**Propuesta de orden, no aprobada:** (2) base de datos, cuentas y separación entre empresas;
-(3) panel de empresa mínimo; (4) PWA de trabajadores; (5) almacén; (6) panel del propietario;
-(7) suscripciones y pagos.
+**Decisión del propietario sobre la fase 2:**
 
-**Recomendación antes de la fase 2:** recortar el primer producto a reparto (entregas, recogidas,
-incidencias, fotos y firmas) y contrastarlo con varias empresas reales. Construir los 18 módulos
-antes de tener un cliente es el principal riesgo del proyecto.
+- Se mantienen las 18 funcionalidades.
+- Gestio es una plataforma modular y configurable para distintos sectores.
+- Las funciones se desarrollan progresivamente, primero las relacionadas con el reparto.
+- Se conserva una arquitectura universal: el reparto no puede condicionar el núcleo.
+
+**Propuesta técnica para la fase 2, no aprobada:**
+
+1. Núcleo común, independiente del sector: empresas (separación estricta de datos), usuarios,
+   roles y activación de módulos por empresa.
+2. Primeros módulos: entregas, recogidas, incidencias, fotografías y firmas.
+3. Panel de empresa mínimo y PWA de trabajador para esos módulos.
+
+Antes de construirlo conviene contrastar esos módulos con varias empresas de reparto reales.
 
 ## Decisiones tomadas
 
 - Los textos y el menú siguen la especificación escrita; la imagen de referencia manda en el estilo.
 - Sin precios ni pagos en Gestio. Los nombres y contenidos de los planes son provisionales.
 - La web no menciona la versión anterior: el cliente nuevo no la conoce.
-- Las herramientas gratuitas se mantienen **provisionalmente**, enlazadas solo en el pie y fuera
-  del sitemap. Probablemente se eliminen antes del lanzamiento.
+- Las herramientas gratuitas se mantienen **provisionalmente**, sin rediseñar, enlazadas solo en
+  el pie y fuera del sitemap. Probablemente se eliminen antes del lanzamiento.
 - La fotografía actual es provisional.
 - La maqueta del móvil usa proporciones de iPhone (9:19).
 - `/index.html` redirige (307) a `/herramientas.html` porque las herramientas enlazan así.
-- En contacto y páginas legales solo se cambiaron los enlaces de vuelta y la firma del pie.
+- "Contacto" del menú abre la página `/contacto`. Las direcciones antiguas terminadas en `.html`
+  redirigen (307).
+- Los textos legales conservan los datos que ya estaban publicados; no se ha añadido ningún dato
+  del titular. Lo que falta está marcado en cada página como "Pendiente de revisión".
+- Términos y condiciones no tiene página: el enlace muestra "En preparación".
 
 ## Tareas pendientes
 
@@ -164,11 +182,15 @@ Antes de publicar:
 - [ ] Foto definitiva: mínimo 1600 px de ancho y uso comercial confirmado. La actual es un recorte
       retocado de la imagen de referencia (795 × 490 px).
 - [ ] Imagen para compartir en redes (Open Graph).
-- [ ] Rediseñar contacto, aviso legal y privacidad con la identidad nueva (hoy tienen el diseño
-      anterior). Requiere autorización.
-- [ ] Revisión legal: aviso legal y privacidad describen las herramientas gratuitas y AdSense, no
-      una suscripción. Faltan política de cookies y términos. Verificar qué analítica cargan las
-      páginas heredadas y que esté declarada.
+- [ ] Revisión legal profesional y **retirada de todos los avisos "Pendiente de revisión"**:
+      NIF, domicilio y forma jurídica; condiciones de venta de la plantilla Excel; base jurídica,
+      conservación y encargados (Formspree, Vercel, Google, Cloudflare, Stripe, Supabase).
+- [ ] Consentimiento de cookies: las herramientas cargan AdSense sin forma de aceptar o rechazar.
+      Implantarlo o quitar la publicidad.
+- [ ] Redactar términos y condiciones.
+- [ ] Usar un correo de empresa en lugar del publicado ahora (`src/content/legal.ts`).
+- [ ] Enviar un mensaje de prueba real desde el formulario.
+- [ ] Decidir si las páginas nuevas medirán visitas (hoy no miden nada) y declararlo.
 - [ ] Decidir sobre herramientas gratuitas, plantilla Excel y sus ingresos (AdSense, Stripe).
       Si se eliminan: quitar también `/api`, `ads.txt`, las redirecciones y el enlace del pie.
 - [ ] Valorar hacer privado el repositorio.

@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { useComingSoon } from "@/components/ui/ComingSoon";
@@ -11,6 +12,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const comingSoon = useComingSoon();
+  const pathname = usePathname();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -44,7 +46,7 @@ export function Header() {
       }`}
     >
       <div className="container-page flex h-18 items-center justify-between gap-3 nav:h-[4.875rem]">
-        <a href="#inicio" aria-label="Gestio, ir al inicio" className="shrink-0 rounded-lg">
+        <a href="/" aria-label="Gestio, ir al inicio" className="shrink-0 rounded-lg">
           <Logo />
         </a>
 
@@ -54,7 +56,8 @@ export function Header() {
               <li key={item.href}>
                 <a
                   href={item.href}
-                  className="block rounded-lg px-2.5 py-2.5 text-base transition-colors hover:text-brand-600 min-[90rem]:px-4 min-[90rem]:text-lg"
+                  aria-current={item.href === pathname ? "page" : undefined}
+                  className="block rounded-lg px-2.5 py-2.5 text-base transition-colors hover:text-brand-600 aria-[current=page]:text-brand-600 min-[90rem]:px-4 min-[90rem]:text-lg"
                 >
                   {item.label}
                 </a>
@@ -108,7 +111,8 @@ export function Header() {
               <a
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="block rounded-lg py-3 text-lg font-semibold hover:text-brand-600"
+                aria-current={item.href === pathname ? "page" : undefined}
+                className="block rounded-lg py-3 text-lg font-semibold hover:text-brand-600 aria-[current=page]:text-brand-600"
               >
                 {item.label}
               </a>
