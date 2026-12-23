@@ -168,8 +168,8 @@ export function approveSends(source: Data, stopId: string, batch: string, at: st
   return data;
 }
 
-export function retrySend(source: Data, sendId: string, at: string): Data {
-  const data: Data = structuredClone(source);
+export function retrySend<T extends Pick<Data, "sends">>(source: T, sendId: string, at: string): T {
+  const data = structuredClone(source);
   const send = data.sends.find((s) => s.id === sendId)!;
   if (send.status !== "error") return source;
   send.status = "en_cola";
@@ -178,8 +178,8 @@ export function retrySend(source: Data, sendId: string, at: string): Data {
 }
 
 /** Simula la entrega de los envíos en cola. Con `fail`, el primero da error. */
-export function deliverSends(source: Data, fail: boolean, at: string): Data {
-  const data: Data = structuredClone(source);
+export function deliverSends<T extends Pick<Data, "sends">>(source: T, fail: boolean, at: string): T {
+  const data = structuredClone(source);
   // El más antiguo está al final de la lista.
   const queued = data.sends.filter((s) => s.status === "en_cola").reverse();
   queued.forEach((send, i) => {

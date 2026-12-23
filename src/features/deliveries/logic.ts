@@ -293,16 +293,16 @@ export function recipientsFor(config: DeliveryConfig, destination: DestinationId
 
 export const destinationName = (id: string) => destinations.find((d) => d.id === id)?.label ?? id;
 
-type SendInput = { stopId?: string; batch: string; destination: DestinationId; recipient: string; subject: string; files: string[]; at: string; review: boolean; origin?: Origin; stopIds?: string[] };
+export type SendInput = { stopId?: string; batch: string; destination: DestinationId; recipient: string; subject: string; files: string[]; at: string; review: boolean; origin?: Origin; stopIds?: string[] };
 
-function newSend({ review, ...input }: SendInput): Send {
+export function newSend({ review, ...input }: SendInput): Send {
   // El panel es donde se revisa: lo recibe siempre.
   const status = input.destination === "panel" ? "enviado" : review ? "revision" : "en_cola";
   const text = status === "enviado" ? "Recibido en el panel" : status === "revision" ? "Pendiente de revisión en el panel" : "En cola de envío";
   return { ...input, id: uid("send"), status, history: [{ at: input.at, text }] };
 }
 
-export function createSends(data: Data, config: DeliveryConfig, input: Omit<SendInput, "destination" | "recipient">) {
+export function createSends(data: Pick<Data, "sends">, config: DeliveryConfig, input: Omit<SendInput, "destination" | "recipient">) {
   for (const destination of config.destinations) {
     const list = recipientsFor(config, destination);
     if (!list.length)

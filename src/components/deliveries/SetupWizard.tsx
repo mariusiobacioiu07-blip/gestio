@@ -1,19 +1,19 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
+import { RulesEditor } from "@/components/demo/RulesEditor";
+import { Badge, Choice, Panel, ProgressBar, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import {
   actions, actionsFor, conditions, confirmLevels, controlDetails, destinations, fileKeys, introMethods, outcomeGroups,
   requirements, templates, triggers, units, type DeliveryConfig, type OutcomeGroup, type RequirementMode, type Rule, type TemplateId,
 } from "@/features/deliveries/config";
-import { folderPath, uid } from "@/features/deliveries/logic";
 import { useDeliveries } from "@/features/deliveries/store";
+import { AssignStep, DestinationStep, TagEditor, toggle, type StepProps } from "./ConfigSteps";
 import { ImportSimulator } from "./ImportSimulator";
 
 const titles = ["Plantilla", "Introducción de entregas", "Asignación", "Control de mercancía", "Confirmación", "Destino de la información", "Automatizaciones", "Resumen"];
-const toggle = <T,>(list: T[], item: T, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
 const label = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 const emptyRule: Rule = { id: "", trigger: "completada", condition: "siempre", value: "", action: "archivar", active: true };
 
@@ -91,24 +91,7 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
         </Panel>
       )}
 
-      {step === 2 && (
-        <Panel>
-          <fieldset>
-            <legend className="mb-2 font-bold">¿A quién se asignan las entregas?</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {units.map((u) => <Choice key={u.id} type="radio" name="unit" label={u.label} hint={u.hint} checked={config.assignBy === u.id} onChange={() => set({ assignBy: u.id })} />)}
-            </div>
-          </fieldset>
-          <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
-            <legend className="mb-2 font-bold">Además</legend>
-            <Choice checked={config.planByDate} onChange={(planByDate) => set({ planByDate })} label="Planificar por fecha" hint="El móvil muestra un día cada vez." />
-            <Choice checked={config.autoAssign} onChange={(autoAssign) => set({ autoAssign })} label="Asignar automáticamente mediante reglas" hint="Las entregas nuevas se reparten por zona." />
-            <Choice checked={config.allowUnassigned} onChange={(allowUnassigned) => set({ allowUnassigned })} label="Permitir coger entregas sin asignar" hint="Aparecen en el móvil." />
-            <Choice checked={config.freeOrder} onChange={(freeOrder) => set({ freeOrder })} label="El trabajador puede cambiar el orden de las paradas" hint="Si no, respeta el orden establecido." />
-          </fieldset>
-          <p className="mt-3 text-sm text-ink-500">Las entregas se pueden reasignar durante la jornada desde el panel.</p>
-        </Panel>
-      )}
+      {step === 2 && <AssignStep config={config} set={set} />}
 
       {step === 3 && (
         <Panel>
@@ -144,8 +127,6 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
   );
 }
 
-type StepProps = { config: DeliveryConfig; set: (change: Partial<DeliveryConfig>) => void };
-
 function RequirementsStep({ config, set }: StepProps) {
   const [group, setGroup] = useState<OutcomeGroup>("completa");
   const modes: { id: RequirementMode; label: string }[] = [{ id: "obligatorio", label: "Obligatorio" }, { id: "opcional", label: "Opcional" }, { id: "no", label: "No" }];
@@ -170,157 +151,24 @@ function RequirementsStep({ config, set }: StepProps) {
   );
 }
 
-function TagEditor({ title, label, placeholder, values, onChange }: { title: string; label: string; placeholder: string; values: string[]; onChange: (values: string[]) => void }) {
-  const [text, setText] = useState("");
-  return (
-    <div className="mt-4">
-      <h2 className="font-bold">{title}</h2>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {values.map((value) => (
-          <li key={value}>
-            <button type="button" onClick={() => onChange(values.filter((v) => v !== value))} aria-label={`Quitar ${value}`} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-mist px-3 text-sm font-semibold">
-              {value} <Trash2 className="size-4" aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); const value = text.trim(); if (value && !values.includes(value)) onChange([...values, value]); setText(""); }}>
-        <input className={inputClass} aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className={buttonClass("soft", "sm")}>Añadir<span className="sr-only">: {title}</span></button>
-      </form>
-    </div>
-  );
-}
-
-function DestinationStep({ config, set }: StepProps) {
-  const [recipient, setRecipient] = useState<DeliveryConfig["recipients"][number]>({ channel: "correo", department: "", value: "" });
-  const channels = config.destinations.includes("correo") || config.destinations.includes("whatsapp");
-  return (
-    <Panel>
-      <p className="mb-2 text-sm text-ink-500">Todas las integraciones son simuladas: no se conecta ni se envía nada.</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {destinations.map((d) => <Choice key={d.id} label={d.label} checked={config.destinations.includes(d.id)} onChange={(on) => set({ destinations: toggle(config.destinations, d.id, on) })} />)}
-      </div>
-      {channels && (
-        <div className="mt-5">
-          <h2 className="font-bold">Destinatarios y departamentos</h2>
-          <ul className="mt-2 space-y-2">
-            {config.recipients.map((r, i) => (
-              <li key={`${r.value}-${i}`} className="flex items-center justify-between gap-2 rounded-xl bg-mist px-3 py-2 text-sm">
-                <span className="min-w-0 break-words"><b>{r.department}</b> · {r.channel === "correo" ? "Correo" : "WhatsApp"} · {r.value}</span>
-                <button type="button" aria-label={`Quitar ${r.department}`} onClick={() => set({ recipients: config.recipients.filter((_, n) => n !== i) })} className="grid size-11 shrink-0 place-items-center"><Trash2 className="size-4" aria-hidden="true" /></button>
-              </li>
-            ))}
-          </ul>
-          <form className="mt-2 grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (recipient.department.trim() && recipient.value.trim()) { set({ recipients: [...config.recipients, recipient] }); setRecipient({ ...recipient, department: "", value: "" }); } }}>
-            <select className={inputClass} aria-label="Canal" value={recipient.channel} onChange={(e) => setRecipient({ ...recipient, channel: e.target.value as "correo" | "whatsapp" })}>
-              <option value="correo">Correo</option>
-              <option value="whatsapp">WhatsApp</option>
-            </select>
-            <input className={inputClass} aria-label="Departamento" placeholder="Departamento" value={recipient.department} onChange={(e) => setRecipient({ ...recipient, department: e.target.value })} />
-            <input className={inputClass} aria-label="Dirección o número (ficticio)" placeholder="Dato ficticio" value={recipient.value} onChange={(e) => setRecipient({ ...recipient, value: e.target.value })} />
-            <button type="submit" className={buttonClass("soft", "sm")}>Añadir</button>
-          </form>
-        </div>
-      )}
-      <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
-        <legend className="mb-2 font-bold">¿Revisión antes de enviar?</legend>
-        <Choice type="radio" name="review" label="Revisar en el panel antes" checked={config.review} onChange={() => set({ review: true })} />
-        <Choice type="radio" name="review" label="Enviar directamente" checked={!config.review} onChange={() => set({ review: false })} />
-      </fieldset>
-      <fieldset className="mt-5">
-        <legend className="mb-2 font-bold">Organizar archivos por</legend>
-        <p className="mb-2 text-sm text-ink-500">Las carpetas siguen el orden en que las marcas.</p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {fileKeys.map((k) => {
-            const position = config.fileBy.indexOf(k.id) + 1;
-            return <Choice key={k.id} label={k.label} hint={position ? `Carpeta ${position}` : undefined} checked={position > 0} onChange={(on) => set({ fileBy: toggle(config.fileBy, k.id, on) })} />;
-          })}
-        </div>
-        <p className="mt-2 rounded-xl bg-mist px-3 py-2 text-sm break-words">
-          Ejemplo: {folderPath(config, { fecha: "2027-01-15", trabajador: "Laura Vidal", vehiculo: "Furgón 1", cliente: "Muebles Rivera", factura: "F-1007", operacion: "entrega completa" }, "F-1007_firma-receptor.png")}
-        </p>
-      </fieldset>
-    </Panel>
-  );
-}
+const sectors = [
+  { id: "electro", label: "Electrodomésticos" }, { id: "muebles", label: "Muebles" }, { id: "alimentacion", label: "Alimentación" },
+  { id: "bebidas", label: "Bebidas" }, { id: "paqueteria", label: "Paquetería" },
+];
 
 function RulesStep({ config, set }: StepProps) {
-  const [draft, setDraft] = useState<Rule | null>(null);
-  const save = () => {
-    if (!draft) return;
-    set({ rules: draft.id ? config.rules.map((r) => (r.id === draft.id ? draft : r)) : [...config.rules, { ...draft, id: uid("rule") }] });
-    setDraft(null);
-  };
   const signatureForced =
     config.requirements.completa.firma === "obligatorio" && config.requirements.parcial.firma === "obligatorio" ||
     config.rules.some((r) => r.active && r.action === "impedir" && r.condition === "siempre");
   return (
-    <Panel title="Cuando ocurra → condición → acción" action={<button type="button" onClick={() => setDraft(emptyRule)} className={buttonClass("soft", "sm")}><Plus className="size-4" aria-hidden="true" /> Añadir regla</button>}>
-      <ul className="space-y-2">
-        {config.rules.map((rule) => {
-          const name = `${label(triggers, rule.trigger)} → ${label(actions, rule.action)}`;
-          return (
-            <li key={rule.id} className={`rounded-xl border border-line p-3 ${rule.active ? "bg-white" : "bg-mist"}`}>
-              <p className="font-bold">{name}</p>
-              <p className="text-sm text-ink-500">{label(conditions, rule.condition)}{rule.value && ` ${rule.value}`}</p>
-              {rule.active && rule.trigger === "sin_firma" && rule.action !== "impedir" && signatureForced && (
-                <p className="text-sm font-semibold text-amber-800">No llegará a ejecutarse: con esta configuración no se puede confirmar sin firma.</p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
-                  <input type="checkbox" className="size-5 accent-brand-600" checked={rule.active} onChange={(e) => set({ rules: config.rules.map((r) => (r.id === rule.id ? { ...r, active: e.target.checked } : r)) })} />
-                  Activa<span className="sr-only">: {name}</span>
-                </label>
-                <button type="button" onClick={() => setDraft(rule)} className="ml-auto grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-label={`Editar regla: ${name}`}><Pencil className="size-4" aria-hidden="true" /></button>
-                <button type="button" onClick={() => set({ rules: config.rules.filter((r) => r.id !== rule.id) })} className="grid size-11 place-items-center rounded-xl bg-red-50 text-red-800" aria-label={`Eliminar regla: ${name}`}><Trash2 className="size-4" aria-hidden="true" /></button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <Sheet open={Boolean(draft)} onClose={() => setDraft(null)} title={draft?.id ? "Editar regla" : "Nueva regla"}>
-        {draft && (
-          <div className="space-y-3">
-            <Field label="Cuando ocurra">
-              <select className={inputClass} value={draft.trigger} onChange={(e) => {
-                const trigger = e.target.value as Rule["trigger"];
-                const allowed = actionsFor(trigger);
-                const action = allowed.includes(draft.action) ? draft.action : allowed[0];
-                // «Superior a un importe» necesita el importe.
-                const amount =
-                  trigger === "importe" ? { condition: "importe_mayor" as const, value: draft.condition === "importe_mayor" ? draft.value : "2000" }
-                  : trigger === "fin_jornada" ? { condition: "siempre" as const, value: "" }
-                  : {};
-                setDraft({ ...draft, trigger, action, ...amount });
-              }}>
-                {triggers.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </Field>
-            <Field label="Condición">
-              <select className={inputClass} value={draft.condition} disabled={draft.trigger === "importe" || draft.trigger === "fin_jornada"} onChange={(e) => setDraft({ ...draft, condition: e.target.value as Rule["condition"], value: "" })}>
-                {conditions.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </Field>
-            {draft.condition === "importe_mayor" && <Field label="Importe en euros"><input type="number" min="0" className={inputClass} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} /></Field>}
-            {draft.condition === "sector" && (
-              <Field label="Sector">
-                <select className={inputClass} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
-                  <option value="">Elige un sector</option>
-                  <option value="electro">Electrodomésticos</option><option value="muebles">Muebles</option><option value="alimentacion">Alimentación</option><option value="bebidas">Bebidas</option><option value="paqueteria">Paquetería</option>
-                </select>
-              </Field>
-            )}
-            <Field label="Ejecutar acción">
-              <select className={inputClass} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value as Rule["action"] })}>
-                {actions.filter((a) => actionsFor(draft.trigger).includes(a.id)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </Field>
-            <button type="button" onClick={save} disabled={draft.condition !== "siempre" && !draft.value} className={buttonClass("primary", "md", "w-full disabled:opacity-50")}>Guardar regla</button>
-          </div>
-        )}
-      </Sheet>
-    </Panel>
+    <RulesEditor rules={config.rules} onChange={(rules) => set({ rules })} empty={emptyRule} triggers={triggers} conditions={conditions} actions={actions} actionsFor={actionsFor}
+      fields={{ importe_mayor: { label: "Importe en euros", type: "number" }, sector: { label: "Sector", options: sectors } }}
+      // «Superior a un importe» necesita el importe; el fin de jornada no depende de una entrega.
+      forced={(trigger, draft) =>
+        trigger === "importe" ? { condition: "importe_mayor", value: draft.condition === "importe_mayor" ? draft.value : "2000" }
+        : trigger === "fin_jornada" ? { condition: "siempre", value: "" }
+        : undefined}
+      warning={(rule) => rule.active && rule.trigger === "sin_firma" && rule.action !== "impedir" && signatureForced ? "No llegará a ejecutarse: con esta configuración no se puede confirmar sin firma." : undefined} />
   );
 }
 
