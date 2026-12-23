@@ -8,7 +8,7 @@ import { notices } from "@/content/site";
 export function Hero() {
   return (
     <section id="inicio" aria-labelledby="hero-title" className="scroll-mt-24">
-      <div className="container-page grid items-start gap-9 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,55.4%)] lg:gap-7 lg:pt-9 lg:pb-9">
+      <div className="container-page grid items-start gap-9 pt-8 pb-10 lg:items-center min-[90rem]:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,55.4%)] lg:gap-7 lg:pt-9 lg:pb-9">
         <div className="enter lg:pt-6">
           <p className="text-sm font-bold tracking-[0.08em] text-brand-600 uppercase sm:text-base nav:text-xl">
             Gestión de reparto

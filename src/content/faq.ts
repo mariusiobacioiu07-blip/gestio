@@ -28,9 +28,4 @@ export const faqs = [
     answer:
       "Sí, está previsto que cada empresa active solo los módulos que necesiten sus trabajadores.",
   },
-  {
-    question: "¿Qué pasa con las herramientas gratuitas de gestio.com.es?",
-    answer:
-      "Siguen disponibles en su propio apartado: generadores de facturas, albaranes, presupuestos, nóminas, contratos y control de gastos.",
-  },
 ];

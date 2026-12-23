@@ -60,11 +60,11 @@ export function BusinessPanel() {
                 ))}
               </ul>
 
-              <div className="min-w-0 flex-1 p-4 sm:p-6">
-                <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+              <div className="min-w-0 flex-1 p-3 min-[26rem]:p-4 sm:p-6">
+                <dl className="grid grid-cols-3 gap-1.5 min-[26rem]:gap-2 sm:gap-4">
                   {counters.map((counter) => (
-                    <div key={counter.label} className="flex flex-col-reverse justify-end rounded-2xl border border-line p-3 sm:p-4">
-                      <dt className="text-xs leading-tight text-ink-500 sm:text-sm">{counter.label}</dt>
+                    <div key={counter.label} className="flex flex-col-reverse justify-end min-w-0 rounded-2xl border border-line p-1.5 min-[26rem]:p-3 sm:p-4">
+                      <dt className="text-[0.65rem] leading-tight text-ink-500 min-[26rem]:text-xs sm:text-sm">{counter.label}</dt>
                       <dd className="text-2xl font-extrabold tracking-tight sm:text-4xl">{counter.value}</dd>
                     </div>
                   ))}

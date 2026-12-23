@@ -1,15 +1,9 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/content/site";
 
+// Las herramientas gratuitas son provisionales y no se anuncian a los buscadores.
 const paths = [
   "/",
-  "/herramientas.html",
-  "/facturas.html",
-  "/albaranes.html",
-  "/presupuestos.html",
-  "/nominas.html",
-  "/contratos.html",
-  "/gastos.html",
   "/contacto.html",
   "/aviso-legal.html",
   "/privacidad.html",

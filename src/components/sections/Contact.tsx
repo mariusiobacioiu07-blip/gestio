@@ -18,9 +18,6 @@ export function Contact() {
               Contactar
               <ArrowRight className="size-5" aria-hidden="true" />
             </a>
-            <a href={site.freeToolsHref} className={buttonClass("soft", "md")}>
-              Herramientas gratuitas actuales
-            </a>
           </div>
         </div>
       </div>

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     description: site.description,
     locale: "es_ES",
   },
-  twitter: { card: "summary_large_image", title: site.title, description: site.description },
+  twitter: { card: "summary", title: site.title, description: site.description },
 };
 
 export const viewport: Viewport = { themeColor: "#fdfeff", colorScheme: "light" };

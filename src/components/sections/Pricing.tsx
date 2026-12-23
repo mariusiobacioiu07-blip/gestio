@@ -17,7 +17,7 @@ export function Pricing() {
         <div id="pricing-title">
           <SectionHeading eyebrow="Precios" title="Suscripciones en preparación" description="Todavía no hay precios ni pagos. Los nombres y el contenido de los planes son provisionales." />
         </div>
-        <ul className="mx-auto mt-12 grid max-w-6xl gap-5 lg:grid-cols-3">
+        <ul className="mx-auto mt-12 grid max-w-xl gap-5 lg:max-w-6xl lg:grid-cols-3">
           {plans.map((plan) => (
             <li key={plan.name} className={`reveal flex flex-col rounded-3xl bg-white p-8 ${plan.featured ? "border-2 border-brand-600 shadow-lift" : "border border-line shadow-card"}`}>
               <h3 className="text-2xl font-extrabold tracking-tight">{plan.name}</h3>
