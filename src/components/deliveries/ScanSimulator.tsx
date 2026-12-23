@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { PhotoThumb } from "@/components/demo/Evidence";
 import { Badge } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
+import type { DeliveryConfig } from "@/features/deliveries/config";
 
-const scans = [
+export const scans = [
   { id: "producto", label: "Código de barras de producto", result: "Producto reconocido: 843000010001", doubt: "" },
   { id: "factura_cb", label: "Código de barras de factura", result: "Factura localizada", doubt: "" },
   { id: "qr", label: "Código QR", result: "Entrega localizada por QR", doubt: "" },
@@ -16,8 +17,19 @@ const scans = [
   { id: "manuscrito", label: "Anotaciones manuscritas", result: "Nota leída: «falta 1 bulto»", doubt: "No está claro si pone 1 o 7" },
 ];
 
+/** Qué se puede escanear según los métodos y controles activados. */
+export function scanTypes(config: DeliveryConfig) {
+  const barcodes = config.intro.includes("barras");
+  return [
+    ...(barcodes || config.control.includes("barras") || config.requirements.completa.escaneo_productos !== "no" ? ["producto"] : []),
+    ...(barcodes ? ["factura_cb"] : []),
+    ...(config.intro.includes("qr") ? ["qr"] : []),
+    ...(config.intro.includes("foto") || config.requirements.completa.escaneo_documentos !== "no" ? ["factura", "varias", "albaran", "manuscrito"] : []),
+  ];
+}
+
 /** Interfaz de escaneo sin cámara ni reconocimiento real. */
-export function ScanSimulator({ reference }: { reference?: string }) {
+export function ScanSimulator({ types }: { types: string[] }) {
   const [selected, setSelected] = useState<string>();
   const [state, setState] = useState<"reading" | "doubt" | "done">("reading");
   const scan = scans.find((s) => s.id === selected);
@@ -31,7 +43,7 @@ export function ScanSimulator({ reference }: { reference?: string }) {
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
-        {scans.map((s) => (
+        {scans.filter((s) => types.includes(s.id)).map((s) => (
           <button key={s.id} type="button" aria-pressed={selected === s.id} onClick={() => { setSelected(s.id); setState("reading"); }}
             className="flex min-h-12 items-center gap-2 rounded-xl border border-line bg-white px-3 text-left text-sm font-semibold aria-pressed:border-brand-600 aria-pressed:bg-brand-50">
             <ScanLine className="size-5 shrink-0 text-brand-600" aria-hidden="true" /> {s.label}
@@ -51,7 +63,7 @@ export function ScanSimulator({ reference }: { reference?: string }) {
             </div>
           )}
           {state === "done" && (
-            <p className="mt-3 font-semibold">{scan.result}{reference ? ` · ${reference}` : ""}</p>
+            <p className="mt-3 font-semibold">{scan.result}</p>
           )}
         </div>
       )}

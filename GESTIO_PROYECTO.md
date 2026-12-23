@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 2.1 (Entregas) terminada; pendiente de aprobación
+Última actualización: 23-12-2026 · Fase 2.1 (Entregas) corregida tras la revisión; pendiente de aprobación
 
 ## Normas de trabajo
 
@@ -33,14 +33,15 @@ Componentes previstos:
 
 - **Fase 1:** terminada y aprobada.
 - **Fase 2.1 (Entregas):** terminada como demostración visual con datos ficticios. Publicada en
-  `main` con autorización del propietario (23-12-2026). **Pendiente de su aprobación.**
-- **Publicaciones:** cada una se autoriza aparte. La autorización de la fase 2.1 no vale para las
-  siguientes.
+  `main` con autorización del propietario (23-12-2026). Revisada por él: pidió diez correcciones,
+  hechas y con publicación autorizada. **Pendiente de su aprobación.**
+- **Publicaciones:** cada una se autoriza aparte. Las autorizaciones de la fase 2.1 no valen para
+  las siguientes.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **Revisión externa:** el propietario quiere un enlace compartido de la vista previa para que
   ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
   link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
-- **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 17.
+- **Siguiente funcionalidad:** **no autorizada**. No empezar Recogidas ni ninguna de las otras 17.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas son
   una demostración.
@@ -111,10 +112,10 @@ la tarjeta "Entregas" y el botón "Ver demo" de la portada.
 |---|---|---|
 | `features/deliveries/types.ts` | Modelo de datos | Base del esquema de la base de datos |
 | `features/deliveries/config.ts` | Opciones y plantillas Esencial, Profesional y Personalizada | Configuración por empresa |
-| `features/deliveries/logic.ts` | Cantidades, requisitos, reglas, visitas, sincronización | Las reglas deben ejecutarse en el servidor |
+| `features/deliveries/logic.ts` | Cantidades, requisitos, reglas, visitas, nombres de archivo y envíos | Las reglas deben ejecutarse en el servidor |
 | `features/deliveries/seed.ts` | Datos ficticios | Se elimina |
 | `features/deliveries/service.ts` | Acciones de oficina y almacén | Se sustituye por la API |
-| `features/deliveries/store.tsx` | Estado, cola sin cobertura y envío simulado | Se sustituye por la sincronización |
+| `features/deliveries/store.tsx` | Estado, dos móviles con su propia cola y envíos simulados | Se sustituye por la sincronización |
 
 Reutilizable en otros módulos: `components/demo/` (armazón con perspectivas y reinicio, paneles,
 campos, ventanas, fotos y firma simuladas) y la estructura de página comercial.
@@ -133,18 +134,32 @@ datos están disponibles al instante y habrá que añadirles estados de carga y 
   incidencias automáticas existen solo si hay una regla activa.
 - Con entrega parcial siempre se indican los productos rechazados, también con confirmación general.
 - Lo no disponible se presenta como "previsto", "en desarrollo" o simulado.
+- Se puede empezar con la plantilla Profesional sin pasar por el asistente. Los siete pasos quedan
+  como configuración avanzada.
+- **Asignación:** se elige un criterio principal (trabajador, conductor y ayudante, equipo, vehículo,
+  ruta o zona) y complementos: por fecha, reparto automático por zona y coger entregas libres. Cada
+  criterio reparte las mismas visitas de forma distinta. Sustituye a la selección múltiple anterior,
+  que producía combinaciones contradictorias.
+- **Archivos:** cada foto, firma y registro es un archivo con nombre según su contenido
+  (`F-1001_mercancia.jpg`, `F-1001_rechazo-frigorifico-combi.jpg`). Las carpetas siguen el orden en
+  que la empresa las marca.
+- **Envíos:** uno por registro, destino y destinatario, con archivos, estado e historial. La oficina
+  aprueba registro a registro. Correo y WhatsApp sin destinatario quedan señalados, no se ocultan.
+- **Dos móviles:** cada uno tiene su conexión, su copia y su cola. Gana el primer registro que
+  recibe la empresa; el segundo se descarta y se avisa a quien lo envió.
+- **Reglas:** el editor solo ofrece acciones con sentido para cada suceso. Las ejecuciones se ven en
+  Empresa → Reglas.
+- Cambiar la configuración rehace los datos de ejemplo solo si aún no se ha usado la demostración.
 
 ### Qué es solo demostración
 
-- La configuración cambia de verdad en el móvil: nivel y detalle de control, requisitos por
-  resultado, orden de paradas, conductor y ayudante, datos visibles, entregas sin asignar, modo
-  rápido, campos y resultados propios y las reglas que exigen requisitos.
-- **No cambia el comportamiento** (solo se muestra o se resume): destinos, destinatarios,
-  organización de archivos y la mayoría de métodos de introducción. Los modos de asignación por
-  vehículo, equipo, zona, etc. cambian rótulos, pero usan las mismas tres jornadas.
-- Importación: un archivo de ejemplo fijo. No se leen archivos reales.
-- Cámara, escáner, reconocimiento, llamada, navegación, ubicación y envíos: simulados.
-- Conductor y ayudante comparten un único dispositivo simulado.
+- Todo ocurre en la memoria del navegador y se pierde al recargar. No hay conexiones externas.
+- Importación: cada método tiene su flujo y sus datos de ejemplo fijos. No se leen archivos reales.
+- Cámara, escáner, reconocimiento, llamada, navegación, ubicación, archivos y envíos: simulados.
+- Los dos móviles se simulan en la misma pantalla; no se comunican entre dispositivos reales.
+- El reparto automático solo usa la zona. No hay cálculo de rutas ni de capacidad de carga.
+- Al descartar un registro duplicado se pierden también las fotos y la firma del segundo móvil. En
+  la versión real hay que decidir si se conservan como pruebas adicionales.
 
 ### Pendiente de implementar de verdad
 

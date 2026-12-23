@@ -9,11 +9,11 @@ import { receiveReturn } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 
 export function WarehouseView() {
-  const { server, office } = useDeliveries();
+  const { server, config, office } = useDeliveries();
   const shop = (stopId: string) => server.establishments.find((e) => e.id === server.stops.find((s) => s.id === stopId)!.establishmentId)!.name;
   const coming = server.returns.filter((r) => r.status === "transito");
   const received = server.returns.filter((r) => r.status === "recibido");
-  const undelivered = server.stops.filter((s) => stopStatus(s, server.today) === "no_realizada");
+  const undelivered = server.stops.filter((s) => stopStatus(s, server.today, config.assignBy) === "no_realizada");
   const alerts = server.alerts.filter((a) => a.audience === "almacen");
   const units = (list: typeof coming) => list.reduce((n, r) => n + r.qty, 0);
 

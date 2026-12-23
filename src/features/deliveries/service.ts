@@ -2,11 +2,12 @@
  * Acciones de la oficina y el almacén, y origen de los datos. Para pasar a servicios reales
  * se sustituye este archivo (y la sincronización de store.tsx) por llamadas a la API.
  */
+import type { DeliveryConfig, IntroMethod } from "./config";
+import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { createSeed, emptyEvidence } from "./seed";
-import { openVisit, uid } from "./logic";
-import type { Data, Doc, Establishment, Line, Sector, Stop } from "./types";
+import type { Data, Doc, Establishment, Line, Stop, Unit } from "./types";
 
-export const loadData = (today: string): Data => createSeed(today);
+export const loadData = (today: string, config: DeliveryConfig): Data => createSeed(today, config);
 
 export type Draft = {
   client: string;
@@ -14,7 +15,7 @@ export type Draft = {
   invoiceRef: string;
   lines: { name: string; qty: number; price: number }[];
   date: string;
-  routeId?: string;
+  groupId?: string;
 };
 
 export const invoiceExists = (data: Data, invoiceRef: string) =>
@@ -22,12 +23,26 @@ export const invoiceExists = (data: Data, invoiceRef: string) =>
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const newShop = (name: string, address: string): Establishment => ({ id: uid("e"), name: name.trim(), address: address.trim(), phone: "000 111 999", zone: "Centro", sector: "otro", notes: "" });
+
+function newDoc(stopId: string, invoiceRef: string, lines: Draft["lines"]): Doc {
+  const number = invoiceRef.trim().replace(/^F-/i, "");
+  return {
+    id: `${stopId}-d0`,
+    orderRef: `P-${number}`,
+    invoiceRef: invoiceRef.trim(),
+    noteRef: `A-${number}`,
+    lines: lines.map((l, i): Line => ({ id: `${stopId}-l${i}`, ref: `NEW-${i + 1}`, name: l.name, qty: l.qty, price: l.price, barcode: `84399${String(i).padStart(8, "0")}`, serial: false })),
+  };
+}
+
 /**
  * Crea entregas. Las facturas de un mismo establecimiento y fecha van a una sola visita.
  * Las facturas repetidas se descartan. Devuelve cuántas se crearon y cuántas sobraban.
  */
-export function addDeliveries(source: Data, drafts: Draft[], at: string) {
+export function addDeliveries(source: Data, config: DeliveryConfig, drafts: Draft[], at: string, origin: string) {
   const data: Data = structuredClone(source);
+  const unit = config.assignBy;
   let created = 0;
   let duplicated = 0;
   for (const draft of drafts) {
@@ -36,82 +51,138 @@ export function addDeliveries(source: Data, drafts: Draft[], at: string) {
       continue;
     }
     // Un establecimiento es el mismo solo si coinciden nombre y dirección.
-    let shop: Establishment | undefined = data.establishments.find((e) => sameText(e.name, draft.client) && sameText(e.address, draft.address));
+    let shop = data.establishments.find((e) => sameText(e.name, draft.client) && sameText(e.address, draft.address));
     if (!shop) {
-      shop = { id: uid("e"), name: draft.client.trim(), address: draft.address.trim(), phone: "000 111 999", zone: "Centro", sector: "otro" as Sector, notes: "" };
+      shop = newShop(draft.client, draft.address);
       data.establishments.push(shop);
     }
     const stopId = uid("s");
-    const lines: Line[] = draft.lines.map((l, i) => ({ id: `${stopId}-l${i}`, ref: `NEW-${i + 1}`, name: l.name, qty: l.qty, price: l.price, barcode: `84399${String(i).padStart(8, "0")}`, serial: false }));
-    const doc: Doc = { id: `${stopId}-d0`, orderRef: `P-${draft.invoiceRef.replace(/^F-/i, "")}`, invoiceRef: draft.invoiceRef.trim(), noteRef: `A-${draft.invoiceRef.replace(/^F-/i, "")}`, lines };
-    const existing = openVisit(data, shop.id, draft.date, draft.routeId);
+    const doc = newDoc(stopId, draft.invoiceRef, draft.lines);
+    const existing = openVisit(data, unit, shop.id, draft.date, draft.groupId);
+    const groupId = draft.groupId ?? existing?.assigned[unit] ?? (config.autoAssign ? ruleGroup(data, unit, shop.zone).id : undefined);
+    const text = `${origin}: ${doc.invoiceRef}${groupId && !draft.groupId && !existing ? ` · asignada por regla de zona a ${groupById(data, unit, groupId)!.name}` : ""}`;
     if (existing) {
-      existing.routeId ??= draft.routeId;
+      existing.assigned[unit] ??= groupId;
       existing.docs.push(doc);
-      existing.history.push({ at, text: `Añadida la factura ${doc.invoiceRef}` });
+      existing.history.push({ at, text });
     } else {
-      data.stops.push({ id: stopId, date: draft.date, establishmentId: shop.id, routeId: draft.routeId, order: data.stops.length, docs: [doc], resolutions: {}, documentState: "none", history: [{ at, text: "Entrega creada" }] });
+      data.stops.push({ id: stopId, date: draft.date, establishmentId: shop.id, assigned: groupId ? { [unit]: groupId } : {}, order: data.stops.length, docs: [doc], resolutions: {}, history: [{ at, text }] });
     }
     created += 1;
   }
+  if (created) data.log.unshift({ id: uid("log"), at, text: `${origin}: ${created} factura(s) incorporada(s).` });
   return { data, created, duplicated };
 }
 
-/** Archivo de ejemplo: dos filas correctas, una dudosa y una que repite una factura existente. */
-export function sampleImport(data: Data) {
-  const known = (id: string) => data.establishments.find((e) => e.id === id)!;
-  const row = (shopId: string, invoiceRef: string, name: string, qty: number, price: number) => ({
-    client: known(shopId).name, address: known(shopId).address, invoiceRef, lines: [{ name, qty, price }],
-  });
-  return [
-    row("e3", "F-3001", "Silla tapizada", 4, 55),
-    row("e5", "F-3002", "Agua 1,5 L (pack 6)", 20, 3),
-    { client: "Tienda Sol", address: "Calle Lima, 1?, Ciudad Demo", invoiceRef: "F-3003", lines: [{ name: "Caja de conservas", qty: 6, price: 28 }], doubt: "Número de calle poco legible" },
-    { ...row("e1", data.stops[0].docs[0].invoiceRef, "Microondas 23 L", 1, 119) },
-  ];
+export type ImportRow = Omit<Draft, "date" | "groupId"> & { doubt?: string };
+
+/** Contenido ficticio de cada método de entrada. Ningún archivo se abre ni se sube. */
+export function sampleImport(data: Data, method: IntroMethod): { file: string; rows: ImportRow[] } {
+  const row = (shopId: string, invoiceRef: string, name: string, qty: number, price: number): ImportRow => {
+    const shop = data.establishments.find((e) => e.id === shopId)!;
+    return { client: shop.name, address: shop.address, invoiceRef, lines: [{ name, qty, price }] };
+  };
+  const fresh = (client: string, address: string, invoiceRef: string, name: string, qty: number, price: number, doubt?: string): ImportRow => ({ client, address, invoiceRef, lines: [{ name, qty, price }], doubt });
+  const repeated = row("e1", data.stops[0].docs[0].invoiceRef, "Microondas 23 L", 1, 119);
+
+  switch (method) {
+    case "pdf":
+      return { file: "albaranes_proveedor.pdf", rows: [row("e3", "F-3101", "Silla tapizada", 4, 55), fresh("Tienda Sol", "Calle Lima, 1?, Ciudad Demo", "F-3102", "Caja de conservas", 6, 28, "Número de calle poco legible"), repeated] };
+    case "excel":
+      return { file: "entregas_del_dia.xlsx", rows: [row("e5", "F-3201", "Agua 1,5 L (pack 6)", 20, 3), row("e4", "F-3202", "Caja de pasta 20 u", 5, 22), fresh("Kiosco Alameda", "Plaza del Reloj, 2, Ciudad Demo", "F-3203", "Caja de galletas", 3, 31)] };
+    case "csv":
+      return { file: "pedidos.csv", rows: [row("e6", "F-3301", "Paquete mediano", 8, 18), row("e10", "F-3302", "Café en grano 5 kg", 2, 61), repeated] };
+    case "masiva":
+      return {
+        file: "lote_semanal (6 archivos)",
+        rows: [
+          row("e3", "F-3401", "Mesa de comedor", 1, 210), row("e7", "F-3402", "Estantería modular", 2, 98), row("e8", "F-3403", "Saco de arroz 10 kg", 10, 17),
+          row("e11", "F-3404", "Televisor 50\"", 1, 399), row("e14", "F-3405", "Vino tinto (caja 6)", 4, 42), repeated,
+        ],
+      };
+    case "foto":
+      return { file: "IMG_0421.jpg", rows: [fresh("Panadería Trigo", "Calle Hornos, 6, Ciudad Demo", "F-3001", "Palé de harina", 1, 190, "La cantidad podría ser 1 o 7")] };
+    case "qr":
+      return { file: "Código QR del pedido", rows: [row("e12", "F-3801", "Sobre certificado", 12, 6)] };
+    case "barras":
+      return { file: "Código de barras de la factura", rows: [row("e14", "F-3901", "Cerveza (barril 30 L)", 3, 88)] };
+    case "correo":
+      return { file: "Correo de pedidos@proveedor.test", rows: [row("e7", "F-3501", "Colchón 150×190", 2, 310)] };
+    case "erp":
+      return { file: "ERP de la empresa (ficticio)", rows: [row("e11", "F-3601", "Lavadora 8 kg", 1, 389), row("e13", "F-3602", "Sofá de 3 plazas", 1, 620)] };
+    case "api":
+      return { file: "POST /v1/entregas", rows: [row("e15", "F-3701", "Caja frágil", 5, 40)] };
+    default:
+      return { file: "", rows: [] };
+  }
 }
 
-export function updateStop(source: Data, stopId: string, changes: { date: string; routeId?: string; phone: string; address: string; notes: string }, at: string): Data {
+export function updateStop(source: Data, config: DeliveryConfig, stopId: string, changes: { date: string; groupId?: string; phone: string; address: string; notes: string }, at: string): Data {
   const data: Data = structuredClone(source);
+  const unit = config.assignBy;
   const stop = data.stops.find((s) => s.id === stopId)!;
-  const shop = data.establishments.find((e) => e.id === stop.establishmentId)!;
-  const route = (id?: string) => data.routes.find((r) => r.id === id)?.name ?? "sin asignar";
-  if (stop.routeId !== changes.routeId) stop.history.push({ at, text: `Reasignada: ${route(stop.routeId)} → ${route(changes.routeId)}` });
+  const shop = shopOf(data, stop);
+  const name = (id?: string) => groupById(data, unit, id)?.name ?? "sin asignar";
+  const previous = stop.assigned[unit];
+  if (previous !== changes.groupId) stop.history.push({ at, text: `Reasignada: ${name(previous)} → ${name(changes.groupId)}` });
   if (stop.date !== changes.date) stop.history.push({ at, text: `Fecha cambiada a ${changes.date}` });
   if (shop.phone !== changes.phone || shop.address !== changes.address || shop.notes !== changes.notes) stop.history.push({ at, text: "Datos del cliente modificados" });
-  Object.assign(stop, { date: changes.date, routeId: changes.routeId });
+  stop.date = changes.date;
+  stop.assigned[unit] = changes.groupId;
   Object.assign(shop, { phone: changes.phone, address: changes.address, notes: changes.notes });
   return data;
 }
 
-/** Regla de asignación de ejemplo: cada entrega libre va a la ruta de su zona. */
-export function autoAssign(source: Data, at: string) {
+/** Regla de asignación de ejemplo: cada entrega libre va al grupo de su zona. */
+export function autoAssign(source: Data, unit: Unit, at: string) {
   const data: Data = structuredClone(source);
   let assigned = 0;
-  for (const stop of data.stops.filter((s) => !s.routeId)) {
-    const shop = data.establishments.find((e) => e.id === stop.establishmentId)!;
-    const route = data.routes.find((r) => r.zone === shop.zone) ?? data.routes[0];
-    const visit = openVisit(data, shop.id, stop.date, route.id, stop.id);
-    if (visit?.routeId) {
+  for (const stop of data.stops.filter((s) => !s.assigned[unit])) {
+    const group = ruleGroup(data, unit, shopOf(data, stop).zone);
+    const visit = openVisit(data, unit, stop.establishmentId, stop.date, group.id, stop.id);
+    if (visit?.assigned[unit]) {
       visit.docs.push(...stop.docs);
       Object.assign(visit.resolutions, stop.resolutions);
       visit.history.push({ at, text: `Unida por regla de zona: ${stop.docs.map((d) => d.invoiceRef).join(", ")}` });
       data.stops = data.stops.filter((s) => s.id !== stop.id);
     } else {
-      stop.routeId = route.id;
-      stop.history.push({ at, text: `Asignada por regla de zona a ${route.name}` });
+      stop.assigned[unit] = group.id;
+      stop.history.push({ at, text: `Asignada por regla de zona a ${group.name}` });
     }
     assigned += 1;
   }
   return { data, assigned };
 }
 
-export function approveDocuments(source: Data, stopId: string, destination: string, at: string): Data {
+/** Aprobar un registro libera sus envíos retenidos, no los de otras facturas. */
+export function approveSends(source: Data, stopId: string, batch: string, at: string): Data {
   const data: Data = structuredClone(source);
-  const stop = data.stops.find((s) => s.id === stopId)!;
-  stop.documentState = "sent";
-  stop.sentTo = destination;
-  stop.history.push({ at, text: `Documentación aprobada y enviada a ${destination} (simulado)` });
+  for (const send of data.sends.filter((s) => s.stopId === stopId && s.batch === batch && s.status === "revision")) {
+    send.status = "en_cola";
+    send.history.push({ at, text: "Aprobado en el panel; en cola de envío" });
+  }
+  data.stops.find((s) => s.id === stopId)?.history.push({ at, text: "Documentación aprobada" });
+  return data;
+}
+
+export function retrySend(source: Data, sendId: string, at: string): Data {
+  const data: Data = structuredClone(source);
+  const send = data.sends.find((s) => s.id === sendId)!;
+  send.status = "en_cola";
+  send.history.push({ at, text: "Reintento solicitado" });
+  return data;
+}
+
+/** Simula la entrega de los envíos en cola. Con `fail`, el primero da error. */
+export function deliverSends(source: Data, fail: boolean, at: string): Data {
+  const data: Data = structuredClone(source);
+  // El más antiguo está al final de la lista.
+  const queued = data.sends.filter((s) => s.status === "en_cola").reverse();
+  queued.forEach((send, i) => {
+    const failed = fail && i === 0;
+    send.status = failed ? "error" : "enviado";
+    send.history.push({ at, text: failed ? `Error: ${destinationName(send.destination)} no responde (simulado)` : "Enviado (simulado)" });
+  });
   return data;
 }
 
@@ -130,17 +201,31 @@ export function closeIncident(source: Data, incidentId: string): Data {
   return data;
 }
 
-/** Entrega rápida: nace ya confirmada con la foto del documento. */
-export function quickStop(data: Data, input: { client: string; invoiceRef: string; routeId: string; by: string; pages: number }, at: string) {
-  const id = uid("q");
+/**
+ * Entrega creada desde el móvil. Con fotos es un envío rápido y nace confirmada; sin ellas es
+ * un alta que queda pendiente.
+ */
+export function mobileStop(
+  data: Data,
+  config: DeliveryConfig,
+  input: { client: string; invoiceRef: string; groupId: string; by: string; pages?: number; signature?: string; lines?: Draft["lines"] },
+  at: string,
+) {
+  const id = uid("m");
   // Si el nombre coincide con un único cliente conocido, se reutiliza en vez de duplicarlo.
   const known = data.establishments.filter((e) => sameText(e.name, input.client));
-  const establishment: Establishment = known.length === 1 ? known[0] : { id: uid("e"), name: input.client, address: "Sin dirección previa", phone: "000 111 999", zone: "", sector: "otro", notes: "" };
-  const doc: Doc = { id: `${id}-d0`, orderRef: "—", invoiceRef: input.invoiceRef, noteRef: "—", lines: [] };
+  const establishment = known.length === 1 ? known[0] : newShop(input.client, "Sin dirección previa");
+  const doc = newDoc(id, input.invoiceRef, input.lines ?? []);
   const stop: Stop = {
-    id, date: data.today, establishmentId: establishment.id, routeId: input.routeId, order: data.stops.length, docs: [doc], quick: true, documentState: "none",
-    resolutions: { [doc.id]: { docId: doc.id, outcome: "completa", lines: [], by: input.by, at, evidence: { ...emptyEvidence(), photos: Array.from({ length: input.pages }, () => "albaran" as const), recognized: input.invoiceRef } } },
-    history: [{ at, text: "Entrega rápida creada en el móvil" }],
+    id, date: data.today, establishmentId: establishment.id, assigned: { [config.assignBy]: input.groupId }, order: data.stops.length, docs: [doc], resolutions: {},
+    history: [{ at, text: input.pages ? "Entrega rápida creada en el móvil" : "Alta desde el móvil" }],
   };
+  if (input.pages) {
+    stop.quick = true;
+    stop.resolutions[doc.id] = {
+      docId: doc.id, batch: doc.id, outcome: "completa", lines: [], by: input.by, at,
+      evidence: { ...emptyEvidence(), photos: Array.from({ length: input.pages }, () => "documento" as const), recognized: input.invoiceRef, signature: input.signature },
+    };
+  }
   return { stop, establishment };
 }

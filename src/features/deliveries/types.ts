@@ -12,10 +12,13 @@ export type Establishment = {
   notes: string;
 };
 
-export type Worker = { id: string; name: string };
+export type Worker = { id: string; name: string; vehicleId: string };
 export type Vehicle = { id: string; name: string; plate: string };
-/** Una ruta es también el equipo y el vehículo de una jornada. */
-export type Route = { id: string; name: string; zone: string; driverId: string; helperId: string; vehicleId: string };
+
+/** Criterio principal de reparto. Cada uno organiza el trabajo en grupos distintos. */
+export type Unit = "trabajador" | "pareja" | "equipo" | "vehiculo" | "ruta" | "zona";
+/** Quién comparte una jornada: una persona, una pareja, un equipo, la dotación de un vehículo, una ruta o una zona. */
+export type Group = { id: string; name: string; members: string[]; vehicleId?: string };
 
 export type Line = { id: string; ref: string; name: string; qty: number; price: number; barcode: string; serial: boolean };
 /** Un pedido con su factura y su albarán. Una visita puede tener varios. */
@@ -36,7 +39,7 @@ export type LineResult = {
   photo?: boolean;
 };
 
-export type PhotoKind = "albaran" | "factura" | "mercancia" | "extra";
+export type PhotoKind = "albaran" | "factura" | "mercancia" | "extra" | "documento";
 
 export type Evidence = {
   photos: PhotoKind[];
@@ -50,10 +53,14 @@ export type Evidence = {
   location?: boolean;
   notes?: string;
   custom: Record<string, string>;
+  /** La fecha y hora son opcionales y no se han querido incluir. */
+  noTime?: boolean;
 };
 
 export type Resolution = {
   docId: string;
+  /** Documentos confirmados a la vez comparten lote y, por tanto, archivos. */
+  batch: string;
   outcome: Outcome;
   reason?: string;
   lines: LineResult[];
@@ -63,24 +70,38 @@ export type Resolution = {
 };
 
 export type HistoryEntry = { at: string; text: string };
-export type DocumentState = "none" | "review" | "sent";
+
+export type SendStatus = "revision" | "en_cola" | "enviado" | "error" | "sin_destinatario";
+/** Envío simulado de archivos a un destino. */
+export type Send = {
+  id: string;
+  stopId?: string;
+  batch: string;
+  destination: string;
+  recipient: string;
+  subject: string;
+  files: string[];
+  status: SendStatus;
+  at: string;
+  history: HistoryEntry[];
+};
 
 export type Stop = {
   id: string;
   date: string;
   establishmentId: string;
-  routeId?: string;
+  /** A quién está asignada según cada criterio de reparto. */
+  assigned: Partial<Record<Unit, string>>;
   order: number;
   docs: Doc[];
   resolutions: Record<string, Resolution>;
-  documentState: DocumentState;
-  sentTo?: string;
+  archivedAt?: string;
   receivedAt?: string;
   quick?: boolean;
   history: HistoryEntry[];
 };
 
-export type Incident = { id: string; stopId: string; docId?: string; title: string; detail: string; by: string; at: string; open: boolean };
+export type Incident = { id: string; stopId: string; docId?: string; title: string; detail: string; by: string; at: string; open: boolean; photo?: boolean };
 export type ReturnItem = {
   id: string;
   stopId: string;
@@ -96,26 +117,33 @@ export type ReturnItem = {
 };
 export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable"; text: string; at: string };
 export type LogEntry = { id: string; at: string; text: string };
+export type Report = { id: string; title: string; at: string; lines: string[] };
+/** Cada vez que una regla produce una consecuencia. */
+export type RuleRun = { id: string; ruleId: string; at: string; text: string };
 
 export type Data = {
   today: string;
   establishments: Establishment[];
   workers: Worker[];
   vehicles: Vehicle[];
-  routes: Route[];
+  groups: Record<Unit, Group[]>;
   stops: Stop[];
   incidents: Incident[];
   returns: ReturnItem[];
   alerts: Alert[];
   log: LogEntry[];
+  sends: Send[];
+  reports: Report[];
+  runs: RuleRun[];
 };
 
 /** Operación registrada en el móvil, pendiente de llegar a la empresa. */
 export type Operation = { id: string; label: string; status: "guardada" | "enviando" | "error" } & (
   | { type: "resolve"; stopId: string; resolutions: Resolution[] }
   | { type: "incident"; incident: Incident }
-  | { type: "quick"; stop: Stop; establishment: Establishment }
+  /** Entrega creada en el móvil: confirmada si es un envío rápido, pendiente si es un alta. */
+  | { type: "add"; stop: Stop; establishment: Establishment }
   | { type: "reorder"; stopIds: string[] }
-  | { type: "claim"; stopId: string; routeId: string }
-  | { type: "end_day"; routeId: string; at: string }
+  | { type: "claim"; stopId: string; unit: Unit; groupId: string; by: string }
+  | { type: "end_day"; unit: Unit; groupId: string; by: string }
 );

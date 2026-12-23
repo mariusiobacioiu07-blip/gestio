@@ -1,5 +1,5 @@
 /** Configuración del módulo Entregas por empresa: opciones, plantillas y textos. */
-import type { FailedOutcome, Outcome, RejectReason } from "./types";
+import type { FailedOutcome, Outcome, RejectReason, Unit } from "./types";
 
 type Option<K extends string> = { id: K; label: string; hint?: string };
 
@@ -19,18 +19,15 @@ export const introMethods = [
 ] as const satisfies readonly Option<string>[];
 export type IntroMethod = (typeof introMethods)[number]["id"];
 
-export const assignModes = [
-  { id: "trabajador", label: "Por trabajador" },
-  { id: "pareja", label: "Por conductor y ayudante" },
-  { id: "equipo", label: "Por equipo de trabajadores" },
-  { id: "vehiculo", label: "Por vehículo" },
-  { id: "ruta", label: "Por ruta" },
-  { id: "fecha", label: "Por fecha" },
-  { id: "zona", label: "Por zona geográfica" },
-  { id: "reglas", label: "Automáticamente mediante reglas" },
-  { id: "sin", label: "Sin asignación previa" },
-] as const satisfies readonly Option<string>[];
-export type AssignMode = (typeof assignModes)[number]["id"];
+export const units: (Option<Unit> & { hint: string })[] = [
+  { id: "trabajador", label: "Por trabajador", hint: "Cada persona tiene su propia lista." },
+  { id: "pareja", label: "Por conductor y ayudante", hint: "Cada pareja comparte una jornada." },
+  { id: "equipo", label: "Por equipo de trabajadores", hint: "Dos equipos de tres personas." },
+  { id: "vehiculo", label: "Por vehículo", hint: "Las entregas van con el vehículo y su carga." },
+  { id: "ruta", label: "Por ruta", hint: "Rutas con sus paradas en orden." },
+  { id: "zona", label: "Por zona geográfica", hint: "Cada zona tiene sus responsables." },
+];
+export const unitName: Record<Unit, string> = { trabajador: "Trabajador", pareja: "Pareja", equipo: "Equipo", vehiculo: "Vehículo", ruta: "Ruta", zona: "Zona" };
 
 export const confirmLevels = [
   { id: "general", label: "Confirmación general", hint: "Un solo botón por visita." },
@@ -163,6 +160,19 @@ export const actions = [
 ] as const satisfies readonly Option<string>[];
 export type ActionId = (typeof actions)[number]["id"];
 
+const confirmTriggers: TriggerId[] = ["completada", "confirmada", "parcial", "rechazado", "danado", "importe"];
+/** Solo se ofrecen las combinaciones que tienen una consecuencia. */
+export function actionsFor(trigger: TriggerId): ActionId[] {
+  const all = actions.map((a) => a.id);
+  return all.filter((action) => {
+    if (action === "impedir") return trigger === "sin_firma";
+    if (action === "extra") return confirmTriggers.includes(trigger);
+    if (action === "devolucion") return ["parcial", "rechazado", "danado", "ausente"].includes(trigger);
+    if (action === "justificante" || action === "incidencia") return trigger !== "fin_jornada";
+    return true;
+  });
+}
+
 export type Rule = {
   id: string;
   trigger: TriggerId;
@@ -180,7 +190,10 @@ export type DeliveryConfig = {
   intro: IntroMethod[];
   /** Solo fotografiar y enviar, sin rutas ni pedidos previos. */
   quickOnly: boolean;
-  assignment: AssignMode[];
+  assignBy: Unit;
+  planByDate: boolean;
+  autoAssign: boolean;
+  allowUnassigned: boolean;
   freeOrder: boolean;
   confirmLevel: ConfirmLevel;
   control: ControlDetail[];
@@ -209,7 +222,10 @@ const essential: DeliveryConfig = {
   modified: false,
   intro: ["manual", "foto", "movil"],
   quickOnly: false,
-  assignment: ["trabajador", "fecha"],
+  assignBy: "trabajador",
+  planByDate: true,
+  autoAssign: false,
+  allowUnassigned: false,
   freeOrder: true,
   confirmLevel: "general",
   control: [],
@@ -237,7 +253,10 @@ const professional: DeliveryConfig = {
   modified: false,
   intro: ["manual", "pdf", "excel", "foto"],
   quickOnly: false,
-  assignment: ["pareja", "ruta", "vehiculo", "fecha"],
+  assignBy: "ruta",
+  planByDate: true,
+  autoAssign: false,
+  allowUnassigned: false,
   freeOrder: true,
   confirmLevel: "factura",
   control: ["cantidades"],

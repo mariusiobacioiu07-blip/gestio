@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import {
-  actions, assignModes, conditions, confirmLevels, controlDetails, destinations, fileKeys, introMethods, outcomeGroups,
-  requirements, templates, triggers, type DeliveryConfig, type OutcomeGroup, type RequirementMode, type Rule,
+  actions, actionsFor, conditions, confirmLevels, controlDetails, destinations, fileKeys, introMethods, outcomeGroups,
+  requirements, templates, triggers, units, type DeliveryConfig, type OutcomeGroup, type RequirementMode, type Rule, type TemplateId,
 } from "@/features/deliveries/config";
-import { filePath, uid } from "@/features/deliveries/logic";
+import { folderPath, uid } from "@/features/deliveries/logic";
 import { useDeliveries } from "@/features/deliveries/store";
 import { ImportSimulator } from "./ImportSimulator";
 
@@ -24,6 +24,7 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
   const first = useRef(true);
   const set = (change: Partial<DeliveryConfig>) => setConfig({ ...config, ...change, modified: true });
   const templateName = templates.find((t) => t.id === config.template)!.name;
+  const use = (id: TemplateId) => setConfig(structuredClone(templates.find((t) => t.id === id)!.config));
 
   useEffect(() => {
     if (first.current) first.current = false;
@@ -45,20 +46,31 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
 
       {step === 0 && (
         <>
-          <p className="text-ink-700">Son puntos de partida, no planes comerciales. Todo se puede cambiar después.</p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <Panel>
+            <p className="text-lg font-bold">Puedes empezar ya, sin configurar nada.</p>
+            <p className="mb-3 text-ink-500">
+              Se usará {config.modified ? "tu configuración actual" : `la plantilla ${templateName}`}. Podrás ajustarla cuando quieras.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onFinish} className={buttonClass("primary", "lg", "w-full px-4 sm:w-auto sm:px-6")}><Play className="size-5" aria-hidden="true" /> Empezar la demostración</button>
+              <button type="button" onClick={() => setStep(config.modified ? 7 : 1)} className={buttonClass("outline", "lg", "w-full px-4 sm:w-auto sm:px-6")}>Configuración avanzada</button>
+            </div>
+          </Panel>
+          <h2 className="pt-2 text-lg font-extrabold">O elige otra plantilla</h2>
+          <p className="text-ink-700">Son puntos de partida, no planes comerciales.</p>
+          <ul className="grid gap-3 sm:grid-cols-3">
             {templates.map((t) => {
               const active = config.template === t.id;
               return (
-                <button key={t.id} type="button" aria-pressed={active} onClick={() => { setConfig(structuredClone(t.config)); setStep(1); }}
-                  className="rounded-2xl border-2 border-line bg-white p-4 text-left shadow-card aria-pressed:border-brand-600">
-                  <span className="flex items-center justify-between text-lg font-extrabold">{t.name}{active && <Check className="size-5 text-brand-600" aria-hidden="true" />}</span>
-                  <span className="mt-1 block text-sm text-ink-500">{t.summary}</span>
-                </button>
+                <li key={t.id} className={`flex flex-col rounded-2xl border-2 bg-white p-4 shadow-card ${active ? "border-brand-600" : "border-line"}`}>
+                  <span className="flex items-center justify-between text-lg font-extrabold">{t.name}{active && <Check className="size-5 text-brand-600" aria-label="Seleccionada" />}</span>
+                  <span className="mt-1 mb-3 block flex-1 text-sm text-ink-500">{t.summary}</span>
+                  <button type="button" onClick={() => { use(t.id); onFinish(); }} className={buttonClass("soft", "sm")}>Probar<span className="sr-only"> {t.name}</span></button>
+                  <button type="button" onClick={() => { use(t.id); setStep(1); }} className="mt-1 min-h-11 text-sm font-semibold text-brand-600 underline">Ajustar paso a paso<span className="sr-only">: {t.name}</span></button>
+                </li>
               );
             })}
-          </div>
-          <button type="button" onClick={onFinish} className="min-h-11 font-semibold text-brand-600 underline">Saltar y ver la demostración</button>
+          </ul>
         </>
       )}
 
@@ -82,16 +94,19 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
       {step === 2 && (
         <Panel>
           <fieldset>
-            <legend className="mb-2 font-bold">¿Cómo se reparten las entregas?</legend>
+            <legend className="mb-2 font-bold">¿A quién se asignan las entregas?</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {assignModes.map((m) => <Choice key={m.id} label={m.label} checked={config.assignment.includes(m.id)} onChange={(on) => set({ assignment: toggle(config.assignment, m.id, on) })} />)}
+              {units.map((u) => <Choice key={u.id} type="radio" name="unit" label={u.label} hint={u.hint} checked={config.assignBy === u.id} onChange={() => set({ assignBy: u.id })} />)}
             </div>
           </fieldset>
+          <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
+            <legend className="mb-2 font-bold">Además</legend>
+            <Choice checked={config.planByDate} onChange={(planByDate) => set({ planByDate })} label="Planificar por fecha" hint="El móvil muestra un día cada vez." />
+            <Choice checked={config.autoAssign} onChange={(autoAssign) => set({ autoAssign })} label="Asignar automáticamente mediante reglas" hint="Las entregas nuevas se reparten por zona." />
+            <Choice checked={config.allowUnassigned} onChange={(allowUnassigned) => set({ allowUnassigned })} label="Permitir coger entregas sin asignar" hint="Aparecen en el móvil." />
+            <Choice checked={config.freeOrder} onChange={(freeOrder) => set({ freeOrder })} label="El trabajador puede cambiar el orden de las paradas" hint="Si no, respeta el orden establecido." />
+          </fieldset>
           <p className="mt-3 text-sm text-ink-500">Las entregas se pueden reasignar durante la jornada desde el panel.</p>
-          <div className="mt-4">
-            <Choice checked={config.freeOrder} onChange={(freeOrder) => set({ freeOrder })} label="El trabajador puede cambiar el orden de las paradas"
-              hint="Si no, debe respetar el orden establecido." />
-          </div>
         </Panel>
       )}
 
@@ -215,11 +230,15 @@ function DestinationStep({ config, set }: StepProps) {
       </fieldset>
       <fieldset className="mt-5">
         <legend className="mb-2 font-bold">Organizar archivos por</legend>
+        <p className="mb-2 text-sm text-ink-500">Las carpetas siguen el orden en que las marcas.</p>
         <div className="grid gap-2 sm:grid-cols-3">
-          {fileKeys.map((k) => <Choice key={k.id} label={k.label} checked={config.fileBy.includes(k.id)} onChange={(on) => set({ fileBy: toggle(config.fileBy, k.id, on) })} />)}
+          {fileKeys.map((k) => {
+            const position = config.fileBy.indexOf(k.id) + 1;
+            return <Choice key={k.id} label={k.label} hint={position ? `Carpeta ${position}` : undefined} checked={position > 0} onChange={(on) => set({ fileBy: toggle(config.fileBy, k.id, on) })} />;
+          })}
         </div>
         <p className="mt-2 rounded-xl bg-mist px-3 py-2 text-sm break-words">
-          Ejemplo: {filePath(config, { fecha: "2027-01-15", trabajador: "Laura Vidal", vehiculo: "Furgón 1", cliente: "Muebles Rivera", factura: "F-1007", operacion: "entrega" })}
+          Ejemplo: {folderPath(config, { fecha: "2027-01-15", trabajador: "Laura Vidal", vehiculo: "Furgón 1", cliente: "Muebles Rivera", factura: "F-1007", operacion: "entrega completa" }, "F-1007_firma-receptor.png")}
         </p>
       </fieldset>
     </Panel>
@@ -233,6 +252,9 @@ function RulesStep({ config, set }: StepProps) {
     set({ rules: draft.id ? config.rules.map((r) => (r.id === draft.id ? draft : r)) : [...config.rules, { ...draft, id: uid("rule") }] });
     setDraft(null);
   };
+  const signatureForced =
+    config.requirements.completa.firma === "obligatorio" && config.requirements.parcial.firma === "obligatorio" ||
+    config.rules.some((r) => r.active && r.action === "impedir" && r.condition === "siempre");
   return (
     <Panel title="Cuando ocurra → condición → acción" action={<button type="button" onClick={() => setDraft(emptyRule)} className={buttonClass("soft", "sm")}><Plus className="size-4" aria-hidden="true" /> Añadir regla</button>}>
       <ul className="space-y-2">
@@ -242,6 +264,9 @@ function RulesStep({ config, set }: StepProps) {
             <li key={rule.id} className={`rounded-xl border border-line p-3 ${rule.active ? "bg-white" : "bg-mist"}`}>
               <p className="font-bold">{name}</p>
               <p className="text-sm text-ink-500">{label(conditions, rule.condition)}{rule.value && ` ${rule.value}`}</p>
+              {rule.active && rule.trigger === "sin_firma" && rule.action !== "impedir" && signatureForced && (
+                <p className="text-sm font-semibold text-amber-800">No llegará a ejecutarse: con esta configuración no se puede confirmar sin firma.</p>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
                   <input type="checkbox" className="size-5 accent-brand-600" checked={rule.active} onChange={(e) => set({ rules: config.rules.map((r) => (r.id === rule.id ? { ...r, active: e.target.checked } : r)) })} />
@@ -258,12 +283,22 @@ function RulesStep({ config, set }: StepProps) {
         {draft && (
           <div className="space-y-3">
             <Field label="Cuando ocurra">
-              <select className={inputClass} value={draft.trigger} onChange={(e) => setDraft({ ...draft, trigger: e.target.value as Rule["trigger"] })}>
+              <select className={inputClass} value={draft.trigger} onChange={(e) => {
+                const trigger = e.target.value as Rule["trigger"];
+                const allowed = actionsFor(trigger);
+                const action = allowed.includes(draft.action) ? draft.action : allowed[0];
+                // «Superior a un importe» necesita el importe.
+                const amount =
+                  trigger === "importe" ? { condition: "importe_mayor" as const, value: draft.condition === "importe_mayor" ? draft.value : "2000" }
+                  : trigger === "fin_jornada" ? { condition: "siempre" as const, value: "" }
+                  : {};
+                setDraft({ ...draft, trigger, action, ...amount });
+              }}>
                 {triggers.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </Field>
             <Field label="Condición">
-              <select className={inputClass} value={draft.condition} onChange={(e) => setDraft({ ...draft, condition: e.target.value as Rule["condition"], value: "" })}>
+              <select className={inputClass} value={draft.condition} disabled={draft.trigger === "importe" || draft.trigger === "fin_jornada"} onChange={(e) => setDraft({ ...draft, condition: e.target.value as Rule["condition"], value: "" })}>
                 {conditions.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </Field>
@@ -278,7 +313,7 @@ function RulesStep({ config, set }: StepProps) {
             )}
             <Field label="Ejecutar acción">
               <select className={inputClass} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value as Rule["action"] })}>
-                {actions.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                {actions.filter((a) => actionsFor(draft.trigger).includes(a.id)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </Field>
             <button type="button" onClick={save} disabled={draft.condition !== "siempre" && !draft.value} className={buttonClass("primary", "md", "w-full disabled:opacity-50")}>Guardar regla</button>
@@ -293,7 +328,11 @@ function Summary({ config, onEdit }: { config: DeliveryConfig; onEdit: (step: nu
   const names = (list: readonly { id: string; label: string }[], ids: string[]) => ids.map((id) => label(list, id)).join(", ") || "Ninguno";
   const sections: [number, string, string[]][] = [
     [1, "Introducción", [config.quickOnly ? "Modalidad rápida: solo fotografiar y enviar" : "Con rutas y entregas previas", names(introMethods, config.intro)]],
-    [2, "Asignación", [names(assignModes, config.assignment), config.freeOrder ? "Orden de paradas libre" : "Orden de paradas fijo"]],
+    [2, "Asignación", [
+      label(units, config.assignBy),
+      [config.planByDate && "Planificada por fecha", config.autoAssign && "Reparto automático por zona", config.allowUnassigned && "Se pueden coger sin asignar"].filter(Boolean).join(" · ") || "Sin complementos",
+      config.freeOrder ? "Orden de paradas libre" : "Orden de paradas fijo",
+    ]],
     [3, "Control", [label(confirmLevels, config.confirmLevel), config.confirmLevel === "general" ? "Sin comprobación por producto" : names(controlDetails, config.control), config.confirmAll ? "Se puede confirmar todo a la vez" : "Confirmación uno a uno"]],
     [4, "Requisitos obligatorios", outcomeGroups.map((g) => `${g.label}: ${names(requirements, requirements.filter((r) => config.requirements[g.id][r.id] === "obligatorio").map((r) => r.id))}`)],
     [5, "Destino", [names(destinations, config.destinations), config.review ? "Con revisión previa" : "Envío directo", `Archivos por: ${names(fileKeys, config.fileBy)}`]],

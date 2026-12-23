@@ -1,58 +1,72 @@
 "use client";
 
-import { Plus, Search, Trash2, Upload, Workflow } from "lucide-react";
+import { FolderOpen, Mail, Plug, Plus, Search, Server, Trash2, Upload, Workflow } from "lucide-react";
 import { useState } from "react";
-import { Badge, Field, inputClass, Panel, Sheet } from "@/components/demo/ui";
+import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { nowIso, quantities, statusLabels, stopStatus, time, type StopStatus } from "@/features/deliveries/logic";
-import { addDeliveries, autoAssign, closeIncident, invoiceExists, type Draft } from "@/features/deliveries/service";
+import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
+import { actionLabel, docStatus, filePath, groupById, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
+import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
-import { assignmentOptions } from "./assignment";
 import { DeliveryDetail } from "./DeliveryDetail";
-import { ImportSimulator } from "./ImportSimulator";
-import { StatusBadge } from "./StatusBadge";
+import { autoMethods, fileMethods, ImportSimulator, methodNames } from "./ImportSimulator";
+import { SendGroups } from "./Sends";
+import { DocBadge, StatusBadge } from "./StatusBadge";
 
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
-const sorts = { fecha: "Fecha", cliente: "Cliente", trabajador: "Trabajador", vehiculo: "Vehículo", ruta: "Ruta", estado: "Estado" } as const;
+type Section = "entregas" | "envios" | "archivos" | "automatizaciones";
+type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado";
+const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "" };
 
 export function CompanyView() {
   const { server, config, office } = useDeliveries();
+  const [section, setSection] = useState<Section>("entregas");
   const [quick, setQuick] = useState<Quick>("todas");
-  const [filters, setFilters] = useState({ text: "", worker: "", vehicle: "", route: "", date: "" });
-  const [sort, setSort] = useState<keyof typeof sorts>("fecha");
+  const [filters, setFilters] = useState(noFilters);
+  const [sort, setSort] = useState<Sort>("fecha");
   const [open, setOpen] = useState<string>();
   const [sheet, setSheet] = useState<"new" | "import">();
   const [message, setMessage] = useState("");
 
-  const shop = (s: Stop) => server.establishments.find((e) => e.id === s.establishmentId)!;
-  const route = (s: Stop) => server.routes.find((r) => r.id === s.routeId);
-  const workerName = (id?: string) => server.workers.find((w) => w.id === id)?.name ?? "—";
-  const vehicleName = (id?: string) => server.vehicles.find((v) => v.id === id)?.name ?? "—";
-  const hasIncident = (s: Stop) => server.incidents.some((i) => i.stopId === s.id && i.open);
+  const unit = config.assignBy;
+  const groups = server.groups[unit];
+  const hasVehicles = unit === "vehiculo" || unit === "ruta";
+  // Repartiendo por vehículo, la columna del grupo ya es la del vehículo.
+  const vehicleColumn = unit === "ruta";
+  const shop = (s: Stop) => shopOf(server, s);
+  const group = (s: Stop) => groupById(server, unit, s.assigned[unit]);
+  const groupName = (s: Stop) => group(s)?.name ?? "Sin asignar";
+  const people = (s: Stop) => group(s)?.members.map((m) => workerName(server, m)).join(", ") ?? "—";
+  const vehicleName = (s: Stop) => server.vehicles.find((v) => v.id === group(s)?.vehicleId)?.name ?? "—";
+  const status = (s: Stop) => stopStatus(s, server.today, unit);
+  const pendingDocs = (s: Stop) => ["revision", "error"].includes(docStatus(server, s.id));
   const hasReturn = (s: Stop) => server.returns.some((r) => r.stopId === s.id && r.status === "transito");
+  const hasIncident = (s: Stop) => server.incidents.some((i) => i.stopId === s.id && i.open);
   const matchesQuick = (s: Stop, q: Quick) =>
-    q === "todas" || (q === "incidencias" ? hasIncident(s) : q === "documentos" ? s.documentState === "review" : q === "devoluciones" ? hasReturn(s) : stopStatus(s, server.today) === q);
+    q === "todas" || (q === "incidencias" ? hasIncident(s) : q === "documentos" ? pendingDocs(s) : q === "devoluciones" ? hasReturn(s) : status(s) === q);
 
   const counters: { id: Quick; label: string; value: number }[] = [
     { id: "todas", label: "Resumen: entregas", value: server.stops.length },
-    ...(Object.keys(statusLabels) as StopStatus[]).map((id) => ({ id: id as Quick, label: { pendiente: "Pendientes", reparto: "En reparto", completada: "Completadas", parcial: "Parciales", rechazada: "Rechazadas", no_realizada: "No realizadas" }[id], value: server.stops.filter((s) => matchesQuick(s, id)).length })),
+    ...(Object.keys(statusLabels) as StopStatus[]).map((id) => ({ id: id as Quick, label: { pendiente: "Pendientes", reparto: "En reparto", completada: "Completadas", parcial: "Parciales", rechazada: "Rechazadas", no_realizada: "No realizadas" }[id], value: server.stops.filter((s) => status(s) === id).length })),
     { id: "incidencias", label: "Incidencias", value: server.incidents.filter((i) => i.open).length },
-    { id: "documentos", label: "Documentación pendiente", value: server.stops.filter((s) => s.documentState === "review").length },
+    { id: "documentos", label: "Documentación pendiente", value: server.stops.filter(pendingDocs).length },
     { id: "devoluciones", label: "Devoluciones pendientes", value: server.returns.filter((r) => r.status === "transito").length },
   ];
 
   const sortKey = (s: Stop) =>
-    ({ fecha: `${s.date}-${String(s.order).padStart(3, "0")}`, cliente: shop(s).name, trabajador: workerName(route(s)?.driverId), vehiculo: vehicleName(route(s)?.vehicleId), ruta: route(s)?.name ?? "", estado: statusLabels[stopStatus(s, server.today)] })[sort];
+    ({ fecha: `${s.date}-${String(s.order).padStart(3, "0")}`, cliente: shop(s).name, trabajador: people(s), vehiculo: vehicleName(s), grupo: groupName(s), estado: statusLabels[status(s)] })[sort];
+  const sorts: [Sort, string][] = [["fecha", "fecha"], ["cliente", "cliente"], ["trabajador", "trabajador"], ...(vehicleColumn ? [["vehiculo", "vehículo"] as [Sort, string]] : []), ...(unit === "trabajador" ? [] : [["grupo", unitName[unit].toLowerCase()] as [Sort, string]]), ["estado", "estado"]];
   const text = filters.text.trim().toLowerCase();
   const rows = server.stops
     .filter((s) => matchesQuick(s, quick))
     .filter((s) => !text || [shop(s).name, shop(s).address, ...s.docs.flatMap((d) => [d.invoiceRef, d.orderRef, d.noteRef])].join(" ").toLowerCase().includes(text))
-    .filter((s) => !filters.worker || [route(s)?.driverId, route(s)?.helperId].includes(filters.worker))
-    .filter((s) => !filters.vehicle || route(s)?.vehicleId === filters.vehicle)
-    .filter((s) => !filters.route || s.routeId === filters.route)
+    .filter((s) => !filters.worker || group(s)?.members.includes(filters.worker))
+    .filter((s) => !filters.vehicle || group(s)?.vehicleId === filters.vehicle)
+    .filter((s) => !filters.group || (s.assigned[unit] ?? "ninguno") === filters.group)
     .filter((s) => !filters.date || s.date === filters.date)
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b), "es"));
+    // En el envío rápido, lo recién recibido va primero.
+    .sort((a, b) => (config.quickOnly ? Number(hasQuickDoc(b)) - Number(hasQuickDoc(a)) : 0) || sortKey(a).localeCompare(sortKey(b), "es"));
   const selected = server.stops.find((s) => s.id === open);
   const filtered = quick !== "todas" || Object.values(filters).some(Boolean);
   const select = (label: string, key: keyof typeof filters, options: { id: string; name: string }[]) => (
@@ -62,125 +76,167 @@ export function CompanyView() {
     </select>
   );
 
-  function create(drafts: Draft[]) {
-    const result = addDeliveries(server, drafts, nowIso(server.today));
+  function create(drafts: Draft[], origin = "Creada en la oficina") {
+    const result = addDeliveries(server, config, drafts, nowIso(server.today), origin);
     office(() => result.data);
     setMessage(`${result.created} factura(s) añadida(s)${result.duplicated ? `, ${result.duplicated} duplicada(s) descartada(s)` : ""}.`);
     setSheet(undefined);
   }
+
+  function receive(method: IntroMethod) {
+    const { file, rows: incoming } = sampleImport(server, method);
+    create(incoming.map((r) => ({ client: r.client, address: r.address, invoiceRef: r.invoiceRef, lines: r.lines, date: server.today })), `Entrada automática por ${methodNames[method]} (${file})`);
+  }
+
+  const canCreate = !config.quickOnly && config.intro.includes("manual");
+  const canImport = !config.quickOnly && fileMethods.some((m) => config.intro.includes(m));
+  const automatic = config.quickOnly ? [] : autoMethods.filter((m) => config.intro.includes(m));
+  const autoLabels: Partial<Record<IntroMethod, [string, typeof Mail]>> = { correo: ["Simular correo entrante", Mail], erp: ["Sincronizar ERP", Server], api: ["Simular petición API", Plug] };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight">Panel de empresa</h1>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("new")}><Plus className="size-4" aria-hidden="true" /> Nueva entrega</button>
-          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("import")}><Upload className="size-4" aria-hidden="true" /> Importar</button>
-          {config.assignment.includes("reglas") && (
+          {canCreate && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("new")}><Plus className="size-4" aria-hidden="true" /> Nueva entrega</button>}
+          {canImport && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("import")}><Upload className="size-4" aria-hidden="true" /> Importar</button>}
+          {config.autoAssign && (
             <button type="button" className={buttonClass("soft", "sm")} onClick={() => {
-              const result = autoAssign(server, nowIso(server.today));
+              const result = autoAssign(server, unit, nowIso(server.today));
               office(() => result.data);
               setMessage(result.assigned ? `${result.assigned} entrega(s) asignada(s) por zona.` : "No hay entregas sin asignar.");
-            }}><Workflow className="size-4" aria-hidden="true" /> Asignar automáticamente</button>
+            }}><Workflow className="size-4" aria-hidden="true" /> Asignar pendientes por zona</button>
           )}
         </div>
       </div>
       {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
+      {config.quickOnly && <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold">Modalidad de envío rápido: las entregas nacen en el móvil al fotografiar el documento. No se preparan ni asignan desde la oficina.</p>}
+      {!config.quickOnly && !canCreate && !canImport && !automatic.length && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Ningún método de entrada desde la oficina está activado. Actívalo en Configurar.</p>}
 
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {counters.map((c) => (
-          <li key={c.id} className="flex">
-            <button type="button" aria-pressed={quick === c.id} onClick={() => setQuick(quick === c.id ? "todas" : c.id)}
-              className="w-full rounded-2xl border-2 border-transparent bg-white p-3 text-left shadow-card aria-pressed:border-brand-600">
-              <span className="block text-2xl font-extrabold tabular-nums">{c.value}</span>
-              <span className="block text-xs leading-tight font-semibold text-ink-500">{c.label}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <Panel>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <label className="relative lg:col-span-2">
-            <span className="sr-only">Buscar cliente, dirección o factura</span>
-            <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-ink-500" aria-hidden="true" />
-            <input className={`${inputClass} pl-9`} placeholder="Buscar cliente o factura" value={filters.text} onChange={(e) => setFilters({ ...filters, text: e.target.value })} />
-          </label>
-          {select("Trabajador", "worker", server.workers)}
-          {select("Vehículo", "vehicle", server.vehicles)}
-          {select("Ruta", "route", server.routes)}
-          <input type="date" className={inputClass} aria-label="Filtrar por fecha" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <select className={`${inputClass} w-auto!`} aria-label="Filtrar por estado" value={quick} onChange={(e) => setQuick(e.target.value as Quick)}>
-            <option value="todas">Estado: todos</option>
-            {counters.slice(1).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </select>
-          <select className={`${inputClass} w-auto!`} aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof sorts)}>
-            {Object.entries(sorts).map(([id, name]) => <option key={id} value={id}>Orden: {name.toLowerCase()}</option>)}
-          </select>
-          <span role="status" className="font-semibold">{rows.length} resultado(s)</span>
-          {filtered && <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={() => { setQuick("todas"); setFilters({ text: "", worker: "", vehicle: "", route: "", date: "" }); }}>Quitar filtros</button>}
-        </div>
-
-        <table className="mt-3 hidden w-full text-left text-sm lg:table">
-          <thead className="text-ink-500">
-            <tr>{["Cliente", "Fecha", "Ruta", "Trabajador", "Vehículo", "Facturas", "Unidades", "Estado", "Documentación"].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => (
-              <tr key={s.id} className="border-t border-line">
-                <td className="py-2 pr-3"><button type="button" onClick={() => setOpen(s.id)} className="min-h-10 text-left font-bold text-brand-600 underline-offset-2 hover:underline">{shop(s).name}</button></td>
-                <td className="pr-3 tabular-nums">{s.date.slice(8)}/{s.date.slice(5, 7)}</td>
-                <td className="pr-3">{route(s)?.name ?? "Sin asignar"}</td>
-                <td className="pr-3">{workerName(route(s)?.driverId)}</td>
-                <td className="pr-3">{vehicleName(route(s)?.vehicleId)}</td>
-                <td className="pr-3 tabular-nums">{s.docs.length}</td>
-                <td className="pr-3 tabular-nums">{quantities(s).total}</td>
-                <td className="pr-3"><StatusBadge status={stopStatus(s, server.today)} /></td>
-                <td>{s.documentState === "sent" ? <Badge tone="green">Enviada</Badge> : s.documentState === "review" ? <Badge tone="amber">Por revisar</Badge> : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <ul className="mt-3 space-y-2 lg:hidden">
-          {rows.map((s) => (
-            <li key={s.id}>
-              <button type="button" onClick={() => setOpen(s.id)} className="w-full rounded-xl border border-line p-3 text-left">
-                <span className="flex items-start justify-between gap-2"><b>{shop(s).name}</b><StatusBadge status={stopStatus(s, server.today)} /></span>
-                <span className="block text-sm text-ink-500">{route(s)?.name ?? "Sin asignar"} · {s.docs.length} factura(s) · {quantities(s).total} uds.</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Incidencias abiertas">
-          <ul className="space-y-2 text-sm">
-            {server.incidents.filter((i) => i.open).map((i) => {
-              const stop = server.stops.find((s) => s.id === i.stopId)!;
-              return (
-                <li key={i.id} className="flex items-start justify-between gap-2 rounded-xl bg-mist p-3">
-                  <span><b>{i.title}</b> · <button type="button" className="font-semibold text-brand-600 underline" onClick={() => setOpen(stop.id)}>{shop(stop).name}</button><br />{i.detail}</span>
-                  <button type="button" className={buttonClass("soft", "sm")} onClick={() => office((d) => closeIncident(d, i.id))}>Resolver</button>
-                </li>
-              );
+      {automatic.length > 0 && (
+        <Panel title="Entradas automáticas (simuladas)">
+          <div className="flex flex-wrap gap-2">
+            {automatic.map((m) => {
+              const [label, Icon] = autoLabels[m]!;
+              return <button key={m} type="button" className={buttonClass("soft", "sm")} onClick={() => receive(m)}><Icon className="size-4" aria-hidden="true" /> {label}</button>;
             })}
-            {!server.incidents.some((i) => i.open) && <li className="text-ink-500">Ninguna.</li>}
+          </div>
+          {config.intro.includes("api") && (
+            <details className="mt-2 text-sm">
+              <summary className="min-h-10 cursor-pointer py-2 font-semibold text-brand-600">Ejemplo de petición API</summary>
+              <pre className="overflow-x-auto rounded-xl bg-ink-900 p-3 text-xs text-white">{`POST /v1/entregas\n${JSON.stringify(sampleImport(server, "api").rows, null, 2)}`}</pre>
+            </details>
+          )}
+        </Panel>
+      )}
+      {config.autoAssign && (
+        <Panel title="Reglas de asignación por zona">
+          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+            {zones.map((z) => <li key={z}>Zona {z} → <b>{ruleGroup(server, unit, z).name}</b></li>)}
           </ul>
         </Panel>
-        <Panel title="Actividad y automatizaciones">
-          <ul className="max-h-64 space-y-1 overflow-y-auto text-sm" tabIndex={0} aria-label="Registro de actividad">
-            {server.alerts.filter((a) => a.audience !== "almacen").map((a) => <li key={a.id}><Badge tone="amber">Aviso a {a.audience === "trafico" ? "tráfico" : "responsable"}</Badge> {a.text}</li>)}
-            {server.log.map((l) => <li key={l.id}><span className="text-ink-500 tabular-nums">{time(l.at)}</span> · {l.text}</li>)}
-            {!server.log.length && <li className="text-ink-500">Las reglas se ejecutan al recibir operaciones del móvil.</li>}
+      )}
+
+      <Segmented label="Sección del panel" value={section} onChange={setSection} options={[
+        { id: "entregas", label: "Entregas" },
+        { id: "envios", label: "Envíos" },
+        { id: "archivos", label: "Archivos" },
+        { id: "automatizaciones", label: "Reglas" },
+      ]} />
+
+      {section === "entregas" && (
+        <>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {counters.map((c) => (
+              <li key={c.id} className="flex">
+                <button type="button" aria-pressed={quick === c.id} onClick={() => setQuick(quick === c.id ? "todas" : c.id)}
+                  className="w-full rounded-2xl border-2 border-transparent bg-white p-3 text-left shadow-card aria-pressed:border-brand-600">
+                  <span className="block text-2xl font-extrabold tabular-nums">{c.value}</span>
+                  <span className="block text-xs leading-tight font-semibold text-ink-500">{c.label}</span>
+                </button>
+              </li>
+            ))}
           </ul>
-        </Panel>
-      </div>
+
+          <Panel>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+              <label className="relative lg:col-span-2">
+                <span className="sr-only">Buscar cliente, dirección o factura</span>
+                <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-ink-500" aria-hidden="true" />
+                <input className={`${inputClass} pl-9`} placeholder="Buscar cliente o factura" value={filters.text} onChange={(e) => setFilters({ ...filters, text: e.target.value })} />
+              </label>
+              {select("Trabajador", "worker", server.workers)}
+              {hasVehicles && select("Vehículo", "vehicle", server.vehicles)}
+              {unit !== "trabajador" && unit !== "vehiculo" && select(unitName[unit], "group", [...groups, { id: "ninguno", name: "Sin asignar" }])}
+              <input type="date" className={inputClass} aria-label="Filtrar por fecha" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <select className={`${inputClass} w-auto!`} aria-label="Filtrar por estado" value={quick} onChange={(e) => setQuick(e.target.value as Quick)}>
+                <option value="todas">Estado: todos</option>
+                {counters.slice(1).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+              <select className={`${inputClass} w-auto!`} aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                {sorts.map(([id, name]) => <option key={id} value={id}>Orden: {name}</option>)}
+              </select>
+              <span role="status" className="font-semibold">{rows.length} resultado(s)</span>
+              {filtered && <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={() => { setQuick("todas"); setFilters(noFilters); }}>Quitar filtros</button>}
+            </div>
+
+            <table className="mt-3 hidden w-full text-left text-sm lg:table">
+              <thead className="text-ink-500">
+                <tr>{["Cliente", "Fecha", unitName[unit], ...(unit === "trabajador" ? [] : ["Personas"]), ...(vehicleColumn ? ["Vehículo"] : []), "Facturas", "Unidades", "Estado", "Documentación"].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {rows.map((s) => (
+                  <tr key={s.id} className="border-t border-line">
+                    <td className="py-2 pr-3"><button type="button" onClick={() => setOpen(s.id)} className="min-h-10 text-left font-bold text-brand-600 underline-offset-2 hover:underline">{shop(s).name}</button></td>
+                    <td className="pr-3 tabular-nums">{s.date.slice(8)}/{s.date.slice(5, 7)}</td>
+                    <td className="pr-3">{groupName(s)}</td>
+                    {unit !== "trabajador" && <td className="pr-3">{people(s)}</td>}
+                    {vehicleColumn && <td className="pr-3">{vehicleName(s)}</td>}
+                    <td className="pr-3 tabular-nums">{s.docs.length}</td>
+                    <td className="pr-3 tabular-nums">{quantities(s).total}</td>
+                    <td className="pr-3"><StatusBadge status={status(s)} /></td>
+                    <td><DocBadge status={docStatus(server, s.id)} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul className="mt-3 space-y-2 lg:hidden">
+              {rows.map((s) => (
+                <li key={s.id}>
+                  <button type="button" onClick={() => setOpen(s.id)} className="w-full rounded-xl border border-line p-3 text-left">
+                    <span className="flex items-start justify-between gap-2"><b>{shop(s).name}</b><StatusBadge status={status(s)} /></span>
+                    <span className="block text-sm text-ink-500">{groupName(s)} · {s.docs.length} factura(s) · {quantities(s).total} uds.</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel title="Incidencias abiertas">
+            <ul className="space-y-2 text-sm">
+              {server.incidents.filter((i) => i.open).map((i) => {
+                const stop = server.stops.find((s) => s.id === i.stopId)!;
+                return (
+                  <li key={i.id} className="flex items-start justify-between gap-2 rounded-xl bg-mist p-3">
+                    <span><b>{i.title}</b> · <button type="button" className="font-semibold text-brand-600 underline" onClick={() => setOpen(stop.id)}>{shop(stop).name}</button><br />{i.detail}</span>
+                    <button type="button" className={buttonClass("soft", "sm")} onClick={() => office((d) => closeIncident(d, i.id))}>Resolver</button>
+                  </li>
+                );
+              })}
+              {!server.incidents.some((i) => i.open) && <li className="text-ink-500">Ninguna.</li>}
+            </ul>
+          </Panel>
+        </>
+      )}
+
+      {section === "envios" && <SendsSection />}
+      {section === "archivos" && <FilesSection />}
+      {section === "automatizaciones" && <RulesSection />}
 
       <Sheet open={Boolean(selected)} onClose={() => setOpen(undefined)} title={selected ? shop(selected).name : ""}>
-        {selected && <DeliveryDetail key={selected.id} stop={selected} />}
+        {selected && <DeliveryDetail key={`${selected.id}-${unit}`} stop={selected} />}
       </Sheet>
       <Sheet open={sheet === "import"} onClose={() => setSheet(undefined)} title="Importar entregas">
         <ImportSimulator methods={config.intro} onImport={create} />
@@ -192,6 +248,131 @@ export function CompanyView() {
   );
 }
 
+function SendsSection() {
+  const { server, config, failSend, setFailSend } = useDeliveries();
+  const [destination, setDestination] = useState("");
+  const [limit, setLimit] = useState(5);
+  const sends = server.sends.filter((s) => !destination || s.destination === destination);
+  const batches = [...new Set(sends.map((s) => `${s.stopId}-${s.batch}`))];
+  const shown = sends.filter((s) => batches.indexOf(`${s.stopId}-${s.batch}`) < limit);
+  return (
+    <div className="space-y-3">
+      <p className="rounded-xl bg-brand-50 p-3 text-sm">
+        <b>Envíos simulados: no sale nada de tu navegador.</b> Destinos activos: {config.destinations.map((d) => destinations.find((x) => x.id === d)!.label).join(", ") || "ninguno"}.
+        {config.review && !config.quickOnly ? " La oficina revisa antes de enviar." : " Se envía directamente."}
+      </p>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <select className={`${inputClass} w-auto!`} aria-label="Filtrar por destino" value={destination} onChange={(e) => { setDestination(e.target.value); setLimit(5); }}>
+          <option value="">Destino: todos</option>
+          {destinations.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+        </select>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="size-5 accent-brand-600" checked={failSend} onChange={(e) => setFailSend(e.target.checked)} /> Simular un fallo en el próximo envío
+        </label>
+        <span role="status" className="font-semibold">{sends.length} envío(s)</span>
+      </div>
+      <SendGroups sends={shown} />
+      {!sends.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay envíos.</p>}
+      {batches.length > limit && <button type="button" className={buttonClass("soft", "md", "w-full")} onClick={() => setLimit(limit + 10)}>Ver más ({batches.length - limit})</button>}
+    </div>
+  );
+}
+
+type Folder = { folders: Map<string, Folder>; files: { name: string; archived: boolean }[] };
+
+function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
+  return (
+    <ul className={depth ? "ml-3 border-l border-line pl-2" : ""}>
+      {[...folder.folders].map(([name, child]) => (
+        <li key={name}>
+          <details open={depth === 0}>
+            <summary className="min-h-10 cursor-pointer py-2 font-semibold"><FolderOpen className="mr-1 inline size-4 text-brand-600" aria-hidden="true" />{name}</summary>
+            <FolderView folder={child} depth={depth + 1} />
+          </details>
+        </li>
+      ))}
+      {folder.files.map((f, i) => (
+        <li key={`${f.name}-${i}`} className="py-0.5 text-xs break-all">{f.name}{f.archived && <> <Badge tone="green">Archivado</Badge></>}</li>
+      ))}
+    </ul>
+  );
+}
+
+function FilesSection() {
+  const { server, config } = useDeliveries();
+  const root: Folder = { folders: new Map(), files: [] };
+  let total = 0;
+  for (const stop of server.stops)
+    for (const file of stopFiles(server, config, stop)) {
+      const parts = filePath(server, config, stop, file).split(" / ");
+      let node = root;
+      for (const part of parts.slice(0, -1)) {
+        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [] });
+        node = node.folders.get(part)!;
+      }
+      node.files.push({ name: parts[parts.length - 1], archived: Boolean(stop.archivedAt) });
+      total += 1;
+    }
+  const order = config.fileBy.map((k) => fileKeys.find((x) => x.id === k)!.label).join(" / ") || "sin carpetas";
+  return (
+    <Panel title="Archivo documental">
+      <p className="mb-2 text-sm text-ink-500">{total} archivo(s). Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 5.</p>
+      <div className="text-sm"><FolderView folder={root} depth={0} /></div>
+    </Panel>
+  );
+}
+
+function RulesSection() {
+  const { server, config } = useDeliveries();
+  return (
+    <div className="space-y-4">
+      <Panel title="Reglas activas y sus ejecuciones">
+        <ul className="space-y-2 text-sm">
+          {config.rules.filter((r) => r.active).map((rule) => {
+            const runs = server.runs.filter((r) => r.ruleId === rule.id);
+            return (
+              <li key={rule.id} className="rounded-xl border border-line p-3">
+                <p className="font-bold">{triggerLabel(rule)} → {actionLabel(rule)}</p>
+                <p><Badge tone={runs.length ? "green" : "neutral"}>{runs.length} ejecución(es)</Badge></p>
+                {runs[0] && <p className="text-ink-700">Última ({time(runs[0].at)}): {runs[0].text.split(": ").slice(1).join(": ")}</p>}
+              </li>
+            );
+          })}
+          {!config.rules.some((r) => r.active) && <li className="text-ink-500">No hay reglas activas.</li>}
+        </ul>
+        <p className="mt-2 text-sm text-ink-500">Las reglas se ejecutan cuando la empresa recibe un registro del móvil. Los datos de ejemplo previos no cuentan.</p>
+      </Panel>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Avisos a tráfico y responsable">
+          <ul className="space-y-1 text-sm">
+            {server.alerts.filter((a) => a.audience !== "almacen").map((a) => <li key={a.id}><Badge tone="amber">{a.audience === "trafico" ? "Tráfico" : "Responsable"}</Badge> {a.text}</li>)}
+            {!server.alerts.some((a) => a.audience !== "almacen") && <li className="text-ink-500">Ninguno.</li>}
+          </ul>
+        </Panel>
+        <Panel title="Informes generados">
+          <ul className="space-y-1 text-sm">
+            {server.reports.map((r) => (
+              <li key={r.id}>
+                <details>
+                  <summary className="min-h-10 cursor-pointer py-2 font-semibold">{r.title} · {time(r.at)}</summary>
+                  <ul className="rounded-xl bg-mist p-2">{r.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                </details>
+              </li>
+            ))}
+            {!server.reports.length && <li className="text-ink-500">Ninguno.</li>}
+          </ul>
+        </Panel>
+      </div>
+      <Panel title="Registro de actividad">
+        <ul className="max-h-64 space-y-1 overflow-y-auto text-sm" tabIndex={0} aria-label="Registro de actividad">
+          {server.log.map((l) => <li key={l.id}><span className="text-ink-500 tabular-nums">{time(l.at)}</span> · {l.text}</li>)}
+          {!server.log.length && <li className="text-ink-500">Sin actividad todavía.</li>}
+        </ul>
+      </Panel>
+    </div>
+  );
+}
+
 function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const { server, config } = useDeliveries();
   const [shopId, setShopId] = useState(server.establishments[0].id);
@@ -199,8 +380,8 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const [invoice, setInvoice] = useState("");
   const [lines, setLines] = useState([{ name: "", qty: 1, price: 0 }]);
   const [date, setDate] = useState(server.today);
-  const [routeId, setRouteId] = useState("");
-  const { label, options } = assignmentOptions(server, config);
+  const [groupId, setGroupId] = useState("");
+  const unit = config.assignBy;
   const known = server.establishments.find((e) => e.id === shopId);
   const client = known?.name ?? fresh.client;
   const address = known?.address ?? fresh.address;
@@ -208,7 +389,7 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const change = (i: number, patch: Partial<(typeof lines)[number]>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
 
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!repeated) onCreate({ client, address, invoiceRef: invoice, lines, date, routeId: routeId || undefined }); }}>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!repeated) onCreate({ client, address, invoiceRef: invoice, lines, date, groupId: groupId || undefined }); }}>
       <Field label="Cliente">
         <select className={inputClass} value={shopId} onChange={(e) => setShopId(e.target.value)}>
           {server.establishments.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.address.split(",")[0]}</option>)}
@@ -236,10 +417,10 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
       </fieldset>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Fecha"><input type="date" required className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={label}>
-          <select className={inputClass} value={routeId} onChange={(e) => setRouteId(e.target.value)}>
-            <option value="">Sin asignar</option>
-            {options.map((o) => <option key={o.id} value={o.id}>{o.text}</option>)}
+        <Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
+          <select className={inputClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">{config.autoAssign ? "Según las reglas de zona" : "Sin asignar"}</option>
+            {server.groups[unit].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </Field>
       </div>

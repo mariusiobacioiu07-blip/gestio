@@ -4,10 +4,10 @@
 import { Eraser } from "lucide-react";
 import { useRef, useState } from "react";
 
-const photoNames: Record<string, string> = { albaran: "Albarán firmado", factura: "Factura", mercancia: "Mercancía", extra: "Foto adicional" };
+const photoNames: Record<string, string> = { albaran: "Albarán firmado", factura: "Factura", mercancia: "Mercancía", extra: "Foto adicional", documento: "Documento" };
 
 export function PhotoThumb({ kind }: { kind: string }) {
-  const paper = kind === "albaran" || kind === "factura";
+  const paper = kind === "albaran" || kind === "factura" || kind === "documento";
   return (
     <figure className="w-24">
       <svg viewBox="0 0 96 72" role="img" aria-label={`Foto de ejemplo: ${photoNames[kind]}`} className="w-full rounded-lg bg-brand-100">

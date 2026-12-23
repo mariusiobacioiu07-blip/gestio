@@ -1,5 +1,7 @@
 /** Datos ficticios. Ninguna empresa, persona, dirección, teléfono ni matrícula es real. */
-import type { Data, Doc, Establishment, Evidence, Line, Outcome, RejectReason, Sector, Stop } from "./types";
+import type { DeliveryConfig } from "./config";
+import { createSends, docRef, filePath, shopOf, stopFiles } from "./logic";
+import type { Data, Doc, Establishment, Evidence, Line, Outcome, RejectReason, Sector, Stop, Unit } from "./types";
 
 const catalog: Record<Exclude<Sector, "otro">, [string, number, boolean?][]> = {
   electro: [["Lavadora 8 kg", 389, true], ["Microondas 23 L", 119, true], ["Frigorífico combi", 549, true], ["Lavavajillas 60 cm", 429, true], ["Horno multifunción", 279, true], ["Placa de inducción", 239, true], ["Televisor 50\"", 399, true]],
@@ -14,12 +16,12 @@ const shops: [string, string, string, Sector, string][] = [
   ["Electro Nova · Norte", "Avenida de las Hayas, 88", "Norte", "electro", "Muelle de carga hasta las 13:00."],
   ["Muebles Rivera", "Calle Álamo, 12", "Centro", "muebles", "Avisar 10 minutos antes."],
   ["Supermercado La Plaza", "Plaza Mayor de Ejemplo, 3", "Centro", "alimentacion", "Entregar en el almacén trasero."],
-  ["Bebidas El Puerto", "Calle del Faro, 21", "Centro", "bebidas", ""],
+  ["Bebidas El Puerto", "Calle del Faro, 21", "Este", "bebidas", ""],
   ["Punto Paquete Sur", "Calle Encina, 7", "Centro", "paqueteria", "Preguntar por recepción."],
   ["Hogar y Confort", "Polígono Los Pinos, nave 5", "Norte", "muebles", ""],
-  ["Mercado Verde · Este", "Calle Sauce, 40", "Norte", "alimentacion", ""],
+  ["Mercado Verde · Este", "Calle Sauce, 40", "Este", "alimentacion", ""],
   ["Mercado Verde · Oeste", "Calle Roble, 15", "Norte", "alimentacion", "Cerrado de 14:00 a 17:00."],
-  ["Bar La Esquina", "Calle Cerezo, 1", "Norte", "bebidas", ""],
+  ["Bar La Esquina", "Calle Cerezo, 1", "Este", "bebidas", ""],
   ["Tecno Sur", "Avenida del Río, 30", "Sur", "electro", ""],
   ["Oficinas Alameda", "Paseo de la Alameda, 9", "Sur", "paqueteria", "Planta 2."],
   ["Descanso Sofá", "Calle Olivo, 18", "Sur", "muebles", ""],
@@ -35,7 +37,7 @@ export function addDays(day: string, amount: number) {
   return date.toISOString().slice(0, 10);
 }
 
-export function createSeed(today: string): Data {
+export function createSeed(today: string, config: DeliveryConfig): Data {
   const establishments: Establishment[] = shops.map(([name, street, zone, sector, notes], i) => ({
     id: `e${i + 1}`, name, address: `${street}, Ciudad Demo`, zone, sector, notes,
     phone: `000 111 ${String(i + 1).padStart(3, "0")}`,
@@ -59,85 +61,124 @@ export function createSeed(today: string): Data {
     return { id: `${stopId}-d${index}`, orderRef: `P-${invoice + 4000}`, invoiceRef: `F-${invoice}`, noteRef: `A-${invoice + 2000}`, lines };
   };
 
-  // La última queda sin asignar, para poder probar la asignación.
-  const routeOf = (i: number) => (i === 14 ? undefined : i < 6 && i !== 1 ? "rt1" : i === 1 || (i >= 6 && i < 10) ? "rt2" : "rt3");
+
+  const workers = ["Laura Vidal", "Diego Ruiz", "Marta Solís", "Iván Prieto", "Nuria Cano", "Óscar Lema"].map((name, i) => ({ id: `w${i + 1}`, name, vehicleId: `v${Math.floor(i / 2) + 1}` }));
+  const group = (id: string, name: string, members: string[], vehicleId?: string) => ({ id, name, members, vehicleId });
+  const groups: Data["groups"] = {
+    trabajador: workers.map((w) => group(w.id, w.name, [w.id])),
+    pareja: [group("p1", "Laura y Diego", ["w1", "w2"]), group("p2", "Marta e Iván", ["w3", "w4"]), group("p3", "Nuria y Óscar", ["w5", "w6"])],
+    equipo: [group("t1", "Equipo Azul", ["w1", "w3", "w5"]), group("t2", "Equipo Verde", ["w2", "w4", "w6"])],
+    vehiculo: [group("v1", "Furgón 1 · DEMO-001", ["w1", "w4"], "v1"), group("v2", "Camión 2 · DEMO-002", ["w3", "w6"], "v2"), group("v3", "Furgón 3 · DEMO-003", ["w5", "w2"], "v3")],
+    ruta: [group("rt1", "Ruta Centro", ["w1", "w2"], "v1"), group("rt2", "Ruta Norte", ["w3", "w4"], "v2"), group("rt3", "Ruta Sur", ["w5", "w6"], "v3")],
+    zona: [group("z-Centro", "Zona Centro", ["w1", "w2"]), group("z-Norte", "Zona Norte", ["w3", "w4"]), group("z-Sur", "Zona Sur", ["w5"]), group("z-Este", "Zona Este", ["w6"])],
+  };
+
+  // Cada criterio reparte las mismas visitas de una forma distinta. La última queda sin asignar.
+  const assignment = (i: number): Partial<Record<Unit, string>> =>
+    i === 14
+      ? {}
+      : {
+          trabajador: `w${(i % 6) + 1}`,
+          pareja: [0, 1, 2, 9, 10].includes(i) ? "p1" : [3, 4, 11, 12].includes(i) ? "p2" : "p3",
+          equipo: i % 2 ? "t2" : "t1",
+          vehiculo: `v${(i % 3) + 1}`,
+          ruta: i === 1 || (i >= 6 && i < 10) ? "rt2" : i < 6 ? "rt1" : "rt3",
+          zona: `z-${establishments[i].zone}`,
+        };
 
   const stops: Stop[] = establishments.map((shop, i) => {
     const id = `s${i + 1}`;
     const docCount = i < 2 ? 3 : 2 + (i % 2);
+    const docs = Array.from({ length: docCount }, (_, n) => makeDoc(id, shop.sector, n, i + 1));
+    // Un pedido facturado en dos partes y un albarán que cubre dos facturas.
+    if (docs.length === 3) {
+      docs[1].orderRef = docs[0].orderRef;
+      docs[2].noteRef = docs[1].noteRef;
+    }
     return {
-      id, date: today, establishmentId: shop.id, routeId: routeOf(i), order: i,
-      docs: Array.from({ length: docCount }, (_, n) => makeDoc(id, shop.sector, n, i + 1)),
-      resolutions: {}, documentState: "none",
-      history: [{ at: `${today}T06:30:00`, text: "Entrega creada (datos de ejemplo)" }],
+      id, date: today, establishmentId: shop.id, assigned: assignment(i), order: i, docs,
+      resolutions: {}, history: [{ at: `${today}T06:30:00`, text: "Entrega creada (datos de ejemplo)" }],
     };
   });
 
   const data: Data = {
     today,
     establishments,
-    workers: ["Laura Vidal", "Diego Ruiz", "Marta Solís", "Iván Prieto", "Nuria Cano", "Óscar Lema"].map((name, i) => ({ id: `w${i + 1}`, name })),
+    workers,
     vehicles: [
       { id: "v1", name: "Furgón 1", plate: "DEMO-001" },
       { id: "v2", name: "Camión 2", plate: "DEMO-002" },
       { id: "v3", name: "Furgón 3", plate: "DEMO-003" },
     ],
-    routes: [
-      { id: "rt1", name: "Ruta Centro", zone: "Centro", driverId: "w1", helperId: "w2", vehicleId: "v1" },
-      { id: "rt2", name: "Ruta Norte", zone: "Norte", driverId: "w3", helperId: "w4", vehicleId: "v2" },
-      { id: "rt3", name: "Ruta Sur", zone: "Sur", driverId: "w5", helperId: "w6", vehicleId: "v3" },
-    ],
-    stops, incidents: [], returns: [], alerts: [], log: [],
+    groups,
+    stops, incidents: [], returns: [], alerts: [], log: [], sends: [], reports: [], runs: [],
   };
 
   // Entregas de mañana.
-  [["s16", "e3", "rt1"], ["s17", "e11", "rt3"]].forEach(([id, shopId, routeId], n) => {
+  [["s16", "e3", 2], ["s17", "e11", 10]].forEach(([id, shopId, like], n) => {
     const shop = establishments.find((e) => e.id === shopId)!;
     data.stops.push({
-      id, date: addDays(today, 1), establishmentId: shop.id, routeId,
-      order: 20 + n, docs: [makeDoc(id, shop.sector, 0, 11 + n)], resolutions: {}, documentState: "none",
-      history: [{ at: `${today}T07:00:00`, text: "Entrega creada (datos de ejemplo)" }],
+      id: id as string, date: addDays(today, 1), establishmentId: shop.id, assigned: assignment(like as number), order: 20 + n,
+      docs: [makeDoc(id as string, shop.sector, 0, 11 + n)], resolutions: {}, history: [{ at: `${today}T07:00:00`, text: "Entrega creada (datos de ejemplo)" }],
     });
   });
 
-  // Resultados ya registrados, para que el panel no empiece vacío.
-  const resolve = (stopId: string, time: string, outcome: Outcome, state: Stop["documentState"], rejected?: { doc: number; line: number; qty: number; reason: RejectReason }) => {
+  const memberOf = (stopId: string) => {
     const stop = data.stops.find((s) => s.id === stopId)!;
-    const route = data.routes.find((r) => r.id === stop.routeId)!;
+    return groups[config.assignBy].find((g) => g.id === stop.assigned[config.assignBy])?.members[0] ?? "w1";
+  };
+
+  // Resultados ya registrados y enviados, para que el panel no empiece vacío.
+  const resolve = (stopId: string, time: string, outcome: Outcome, review: boolean, rejected?: { doc: number; line: number; qty: number; reason: RejectReason }) => {
+    const stop = data.stops.find((s) => s.id === stopId)!;
+    const by = memberOf(stopId);
     const at = `${today}T${time}:00`;
     stop.docs.forEach((doc, d) => {
       const lines = doc.lines.map((line, l) => {
         const failed = !["completa", "parcial"].includes(outcome);
         const out = outcome === "rechazada" ? line.qty : rejected && rejected.doc === d && rejected.line === l ? rejected.qty : 0;
-        return { lineId: line.id, delivered: failed ? 0 : line.qty - out, rejected: out, reason: out ? rejected?.reason : undefined };
+        return { lineId: line.id, delivered: failed ? 0 : line.qty - out, rejected: out, reason: out ? rejected?.reason : undefined, photo: out > 0 && outcome === "parcial" };
       });
       const hasRejected = lines.some((l) => l.rejected > 0);
       const result: Outcome = outcome === "parcial" ? (hasRejected ? "parcial" : "completa") : outcome;
-      stop.resolutions[doc.id] = { docId: doc.id, outcome: result, lines, by: route.driverId, at, evidence: ["completa", "parcial"].includes(outcome) ? { ...emptyEvidence(), photos: ["albaran"], signature: "demo", receiver: "Receptor de ejemplo" } : emptyEvidence() };
+      const evidence: Evidence =
+        result === "completa"
+          ? { ...emptyEvidence(), photos: ["albaran"], signature: "demo", receiver: "Receptor de ejemplo" }
+          : result === "parcial" || result === "rechazada"
+            ? { ...emptyEvidence(), photos: ["mercancia"], signature: "demo", receiver: "Receptor de ejemplo" }
+            : emptyEvidence();
+      stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence };
       doc.lines.forEach((line, l) => {
         const qty = lines[l].rejected;
-        if (qty) data.returns.push({ id: `ret-${line.id}`, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: true });
+        if (qty) data.returns.push({ id: `ret-${line.id}`, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });
       });
     });
-    stop.documentState = state;
     stop.receivedAt = at;
-    if (state === "sent") stop.sentTo = "Panel de Gestio";
     stop.history.push({ at, text: `Registrada en el móvil y recibida: ${outcome === "completa" ? "entrega completa" : outcome === "parcial" ? "entrega parcial" : outcome === "rechazada" ? "rechazada" : "no realizada"}` });
+    for (const doc of stop.docs) {
+      const files = stopFiles(data, config, stop).filter((f) => f.batch === doc.id).map((f) => filePath(data, config, stop, f));
+      createSends(data, config, { stopId, batch: doc.id, subject: `${shopOf(data, stop).name} · ${docRef(doc, config.confirmLevel)}`, files, at, review: review && config.review });
+    }
   };
 
-  resolve("s2", "09:05", "parcial", "review", { doc: 1, line: 0, qty: 1, reason: "danado" });
-  resolve("s7", "09:40", "completa", "sent");
-  resolve("s8", "10:15", "completa", "sent");
-  resolve("s9", "14:05", "cerrado", "none");
-  resolve("s11", "09:20", "rechazada", "review", { doc: -1, line: -1, qty: 0, reason: "equivocado" });
-  resolve("s12", "10:02", "completa", "review");
-  resolve("s13", "10:48", "ausente", "none");
+  resolve("s2", "09:05", "parcial", true, { doc: 1, line: 0, qty: 1, reason: "danado" });
+  resolve("s7", "09:40", "completa", false);
+  resolve("s8", "10:15", "completa", false);
+  resolve("s9", "14:05", "cerrado", false);
+  resolve("s11", "09:20", "rechazada", true, { doc: -1, line: -1, qty: 0, reason: "equivocado" });
+  resolve("s12", "10:02", "completa", true);
+  resolve("s13", "10:48", "ausente", false);
+  // Lo histórico que no esperaba revisión ya salió.
+  for (const send of data.sends.filter((s) => s.status === "en_cola")) {
+    send.status = "enviado";
+    send.history.push({ at: send.at, text: "Enviado (simulado)" });
+  }
   data.returns.filter((r) => r.stopId === "s11").slice(0, 2).forEach((r) => Object.assign(r, { status: "recibido", receivedAt: `${today}T11:30:00` }));
 
   data.incidents.push(
-    { id: "i1", stopId: "s2", title: "Producto dañado", detail: "Embalaje golpeado; el cliente rechaza una unidad.", by: "w3", at: `${today}T09:05:00`, open: true },
-    { id: "i2", stopId: "s13", title: "Cliente ausente", detail: "Nadie en el establecimiento a la hora prevista.", by: "w5", at: `${today}T10:48:00`, open: true },
-    { id: "i3", stopId: "s7", title: "Acceso complicado", detail: "Calle cortada; se descargó desde la esquina.", by: "w3", at: `${today}T09:40:00`, open: false },
+    { id: "i1", stopId: "s2", title: "Producto dañado", detail: "Embalaje golpeado; el cliente rechaza una unidad.", by: memberOf("s2"), at: `${today}T09:05:00`, open: true },
+    { id: "i2", stopId: "s13", title: "Cliente ausente", detail: "Nadie en el establecimiento a la hora prevista.", by: memberOf("s13"), at: `${today}T10:48:00`, open: true },
+    { id: "i3", stopId: "s7", title: "Acceso complicado", detail: "Calle cortada; se descargó desde la esquina.", by: memberOf("s7"), at: `${today}T09:40:00`, open: false },
   );
   data.alerts.push({ id: "a1", audience: "almacen", text: "Electro Nova · Norte: vuelve 1 unidad dañada.", at: `${today}T09:05:00` });
   return data;

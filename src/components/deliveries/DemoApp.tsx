@@ -20,7 +20,7 @@ const tabs = [
 type Tab = (typeof tabs)[number]["id"];
 
 function Demo() {
-  const { reset, outbox } = useDeliveries();
+  const { reset, pending } = useDeliveries();
   const [tab, setTab] = useState<Tab>("config");
   const [confirming, setConfirming] = useState(false);
   // Al reiniciar se vuelven a montar las pantallas, sin filtros ni formularios a medias.
@@ -28,9 +28,9 @@ function Demo() {
 
   return (
     <DemoShell name="Entregas" backHref="/funcionalidades/entregas" tabs={[...tabs]} tab={tab} onTab={(t) => { setTab(t); window.scrollTo({ top: 0, behavior: "instant" }); }} onReset={() => setConfirming(true)}>
-      {outbox.length > 0 && (tab === "empresa" || tab === "almacen") && (
+      {pending > 0 && (tab === "empresa" || tab === "almacen") && (
         <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-          El móvil tiene {outbox.length} operación(es) sin sincronizar: todavía no aparecen aquí.
+          Los móviles tienen {pending} operación(es) sin sincronizar: todavía no aparecen aquí.
         </p>
       )}
       <div key={round}>
