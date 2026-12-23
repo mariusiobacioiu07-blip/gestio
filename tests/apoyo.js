@@ -1,0 +1,83 @@
+// Piezas comunes de todas las pruebas.
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const RAIZ = path.join(__dirname, "..");
+const SALIDA = path.join(RAIZ, ".pruebas");
+const BASE = (process.env.BASE || "http://127.0.0.1:3100").replace(/\/$/, "");
+const AXE = require.resolve("axe-core/axe.min.js");
+
+/** Abre Chromium. NAVEGADOR permite indicar otro ejecutable. */
+function abrirNavegador() {
+  const { chromium } = require("playwright");
+  const proxy = BASE.startsWith("https") && process.env.HTTPS_PROXY;
+  return chromium.launch({
+    ...(process.env.NAVEGADOR && { executablePath: process.env.NAVEGADOR }),
+    ...(proxy && { proxy: { server: proxy } }),
+  });
+}
+
+/** Contador de comprobaciones. `fin` marca el proceso como fallido si algo no se cumple. */
+function contador() {
+  let correctas = 0;
+  const fallos = [];
+  return {
+    ok(condicion, mensaje) {
+      if (condicion) correctas++;
+      else fallos.push(mensaje);
+    },
+    fin(error) {
+      if (error) fallos.push("ABORTADO " + String(error.stack || error).slice(0, 900));
+      if (!correctas) fallos.push("no se ha ejecutado ninguna comprobación");
+      console.log(`${correctas} correctas, ${fallos.length} fallos`);
+      [...new Set(fallos)].slice(0, 40).forEach((f) => console.log("  ✗ " + f));
+      process.exit(fallos.length ? 1 : 0);
+    },
+  };
+}
+
+/** Compila la lógica de una funcionalidad a CommonJS y devuelve cómo importar sus módulos. */
+function cargarLogica(funcionalidad) {
+  const origen = path.join(RAIZ, "src/features", funcionalidad);
+  const destino = path.join(SALIDA, `${funcionalidad}-${process.pid}`);
+  process.on("exit", () => fs.rmSync(destino, { recursive: true, force: true }));
+  const archivos = fs
+    .readdirSync(origen)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => path.join(origen, f));
+  execFileSync(
+    process.execPath,
+    [
+      require.resolve("typescript/bin/tsc"),
+      ...archivos,
+      "--outDir",
+      destino,
+      "--rootDir",
+      origen,
+      "--module",
+      "commonjs",
+      "--moduleResolution",
+      "node10",
+      "--target",
+      "es2022",
+      "--strict",
+      "--skipLibCheck",
+    ],
+    { cwd: RAIZ, stdio: "inherit" },
+  );
+  return (modulo) => require(path.join(destino, modulo));
+}
+
+/** Parte que corresponde a este proceso cuando una prueba se reparte (PARTE=0/2, 1/2…). */
+const [parte, partes] = (process.env.PARTE || "0/1").split("/").map(Number);
+const repartir = (lista) => lista.filter((_, i) => i % partes === parte);
+
+/** Ruta de una captura si se han pedido con CAPTURAS=1. */
+function rutaCaptura(nombre) {
+  if (!process.env.CAPTURAS) return undefined;
+  fs.mkdirSync(path.join(SALIDA, "capturas"), { recursive: true });
+  return path.join(SALIDA, "capturas", nombre + ".png");
+}
+
+module.exports = { RAIZ, BASE, AXE, abrirNavegador, contador, cargarLogica, repartir, parte, rutaCaptura };

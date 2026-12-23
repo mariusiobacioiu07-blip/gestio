@@ -210,10 +210,19 @@ Resto:
 - [ ] WhatsApp Business, correo, Drive, OneDrive, Dropbox, ERP, API y webhooks (requieren
       cuentas, costes y revisión de condiciones).
 - [ ] Editor de reglas con varias condiciones y ejecución en servidor.
-- [ ] Pruebas automáticas dentro del repositorio: las de esta fase se ejecutaron fuera y no se
-      conservan en él.
+- [ ] Integración continua: lanzar las pruebas en cada cambio (hoy se ejecutan a mano).
 - [ ] Textos legales sobre fotos, firmas, ubicación y datos de clientes antes de usar datos reales.
 - [ ] Contrastar el flujo con empresas de reparto antes de construir el servidor.
+
+## Pruebas automáticas
+
+Están en `tests/`; instrucciones y cobertura en [`tests/README.md`](tests/README.md).
+
+- `npm test` compila, arranca la web y lo prueba todo. `npm run test:logica` prueba solo la lógica.
+- **Obligatorio en todas las fases** (decisión del propietario): conservarlas, ejecutarlas completas
+  antes de cerrar o publicar, y añadir las de cada funcionalidad nueva.
+- No se borran ni se rebajan para que pasen.
+- `playwright` y `axe-core` son dependencias solo de desarrollo: no llegan a la web publicada.
 
 ## Identidad visual
 

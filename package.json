@@ -14,6 +14,8 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   },
@@ -21,7 +23,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node tests/ejecutar.js",
+    "test:logica": "node tests/ejecutar.js logica"
   },
   "engines": {
     "node": ">=20.9"

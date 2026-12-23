@@ -8,4 +8,5 @@ pendientes) está en [GESTIO_PROYECTO.md](GESTIO_PROYECTO.md).
 ```bash
 npm install
 npm run dev
+npm test   # ver tests/README.md
 ```
