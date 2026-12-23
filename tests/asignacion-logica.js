@@ -53,6 +53,10 @@ const resolver = (d, c, stop, by) =>
   const m = A.moveWork(d, c, g.id, otra.id, at);
   ok(A.openWork(m, "ruta", g.id).length === 0 && A.openWork(m, "ruta", otra.id).length === n + A.openWork(d, "ruta", otra.id).length, "se pasa todo lo pendiente");
   ok(m.stops.length === d.stops.length, "sin duplicar");
+  const suelta = pendientes(d).find((s) => A.isUnassigned(d, c, s));
+  const puesta = A.placeWork(d, c, suelta.id, g.id, at);
+  ok(A.crewOf(puesta, c, puesta.stops.find((s) => s.id === suelta.id)).members.join() === A.jornada(d, c, g.id).members.join(), "la oficina asigna lo que estaba suelto");
+  ok(A.placeWork(d, c, suelta.id, "no-existe", at) === d, "y nunca a una jornada inexistente");
   const una = A.openWork(d, "ruta", g.id)[0];
   ok(A.openWork(A.moveWork(d, c, g.id, otra.id, at, undefined, una.id), "ruta", g.id).length === n - 1, "o una sola operación");
 }
@@ -149,6 +153,26 @@ ok(A.dayOptions(HOY, MANANA, ["2026-03-20", HOY]).map((x) => x.id).join() === [H
     ok(autores.every((a) => PL.worksOnVisit(x, c, PL.visitById(x, a.visitId), a.by)), `[${dims}] el historial sigue en el móvil de quien lo hizo`);
     const y = PP.reconfigure(x, c, base);
     ok(json(y.visits.map((v) => PL.visitMembers(y, base, v))) === json(d.visits.map((v) => PL.visitMembers(d, base, v))), `[${dims}] recogidas: al volver, las mismas personas`);
+  }
+  // Cambio diario y después otra forma de organizarse: entrega y visita siguen juntas, con las mismas personas.
+  for (let vez = 0; vez < 60; vez++) {
+    const formas = [RUTA, ["vehiculo", "conductor", "ayudante"], ["conductor", "ayudante"]].map((x) => ({ ...base, shared: con(x, base.shared) }));
+    let c = base, x = d;
+    for (let paso = 0; paso < 6; paso++) {
+      const u = c.shared.assignBy;
+      if (azar(2)) {
+        const n = uno(formas), quien = json(x.visits.map((v) => PL.visitMembers(x, c, v)));
+        x = PP.reconfigure(x, c, n);
+        c = n;
+        ok(json(x.visits.map((v) => PL.visitMembers(x, c, v))) === quien, `recogidas ${vez}.${paso}: ${u}→${c.shared.assignBy} mantiene a las personas`);
+      } else {
+        const g = uno(x.deliveries.groups[u]), otro = uno(x.deliveries.workers).id;
+        x = PP.changeCrews(x, c, (y) => A.updateCrew(y, c.shared, g.id, { ...A.storedCrew(c.shared, g), members: [g.members[0], otro === g.members[0] ? "" : otro] }, at));
+        const v = uno(x.visits.filter((w) => w.status === "prevista"));
+        if (azar(2)) x = PP.moveVisits(x, c, v.assigned[u], uno(x.deliveries.groups[u]).id, at, undefined, v.id);
+      }
+      ok(x.visits.every((v) => v.status !== "prevista" || !v.stopId || x.deliveries.stops.find((s) => s.id === v.stopId).assigned[c.shared.assignBy] === v.assigned[c.shared.assignBy]), `recogidas ${vez}.${paso}: visita y entrega con la misma jornada`);
+    }
   }
   // Funcionalidades: lo que existe se conserva; solo empieza vacío lo que nunca se eligió.
   for (const modules of [{ entregas: true, recogidas: false }, { entregas: false, recogidas: true }]) {

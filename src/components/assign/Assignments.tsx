@@ -6,7 +6,7 @@ import { useState } from "react";
 import { InfoTip } from "@/components/help/InfoTip";
 import { Badge, Choice, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { addGroup, applyPreset, canAddGroup, crewConflicts, details, jornada, removePreset, savePreset, shifts, storedCrew, updateCrew, uses } from "@/features/deliveries/assign";
+import { addGroup, applyPreset, canAddGroup, crewConflicts, dayOptions, details, jornada, removePreset, savePreset, shifts, storedCrew, updateCrew, uses } from "@/features/deliveries/assign";
 import { unitName, type DeliveryConfig } from "@/features/deliveries/config";
 import { nowIso, time, uid, workerName, zones } from "@/features/deliveries/logic";
 import { addDays } from "@/features/deliveries/seed";
@@ -18,12 +18,17 @@ type Props = {
   office: (change: (data: Data) => Data) => void;
   /** Cómo se llama lo que se reparte. */
   word: "entrega" | "visita";
-  work: (groupId: string, date?: string) => number;
-  onMove: (from: string, to: string, date?: string) => void;
+  /** Lo que falta por hacer en una jornada, o lo que no tiene ninguna. */
+  work: (groupId?: string, date?: string) => WorkItem[];
+  onMove: (from: string, to: string, date?: string, only?: string) => void;
+  /** Da jornada a una operación que no la tiene. */
+  onPlace: (id: string, groupId: string) => void;
 };
+export type WorkItem = { id: string; name: string; date: string };
 type Scope = "dia" | "siempre";
+const dayText = (day: string) => day.split("-").reverse().join("/");
 
-export function Assignments({ data, config, office, word, work, onMove }: Props) {
+export function Assignments({ data, config, office, word, work, onMove, onPlace }: Props) {
   const unit = config.assignBy;
   const dated = config.planByDate;
   const [day, setDay] = useState(data.today);
@@ -34,18 +39,37 @@ export function Assignments({ data, config, office, word, work, onMove }: Props)
   const date = dated ? day : undefined;
   const groups = data.groups[unit];
   const presets = data.presets.filter((p) => p.unit === unit);
+  const kept = data.presets.filter((p) => p.unit !== unit);
+  const loose = work(undefined, date);
+  const days = dayOptions(data.today, addDays(data.today, 1), data.stops.map((s) => s.date));
   const editing = groups.find((g) => g.id === open);
   const say = (text: string) => { setMessage(text); setOpen(undefined); setAdding(false); };
   return (
     <div className="space-y-4">
-      <Panel title="Asignaciones" action={<InfoTip id="comun.asignaciones" />}>
-        <p className="mb-3 text-sm text-ink-500">Cada {unitName[unit].toLowerCase()} reúne a quien trabaja y lo que usa. Si cambias algo, sus {word}s y sus documentos siguen donde estaban.</p>
-        {dated && <Segmented label="Día de las asignaciones" value={day} onChange={setDay} options={[{ id: data.today, label: "Hoy" }, { id: addDays(data.today, 1), label: "Mañana" }]} />}
+      <Panel title="Asignaciones de cada día" action={<InfoTip id="comun.asignaciones" />}>
+        <p className="mb-3 text-sm text-ink-500">Aquí decides quién trabaja y con qué. La forma de organizarse no se toca a diario: es permanente y se cambia en Configuración. Si cambias a alguien, sus {word}s y sus documentos siguen donde estaban.</p>
+        {dated && <Segmented label="Día de las asignaciones" value={day} onChange={setDay} options={days} />}
         {message && <p role="status" className="mt-3 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
+        {loose.length > 0 && (
+          <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-amber-900" data-tour="sin-asignar">
+            <h3 className="flex items-center gap-2 font-extrabold"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose.length} {word}{loose.length === 1 ? "" : "s"} sin asignar</h3>
+            <p className="mb-2 text-sm">Nadie {loose.length === 1 ? "la" : "las"} tiene en su móvil. Elige quién se encarga.</p>
+            <ul className="space-y-2">
+              {loose.map((w) => (
+                <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 pl-3 text-ink-900">
+                  <span className="min-w-0"><b>{w.name}</b> <span className="text-sm text-ink-500">{dayText(w.date)}</span></span>
+                  <select className={`${inputClass} max-w-48`} aria-label={`Asignar ${w.name}`} value="" onChange={(e) => { if (!e.target.value) return; onPlace(w.id, e.target.value); setMessage(`${w.name}: asignada a ${groups.find((g) => g.id === e.target.value)!.name}.`); }}>
+                    <option value="">Elegir…</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul className="mt-3 grid gap-3 lg:grid-cols-2" data-tour="jornadas">
           {groups.map((g) => {
             const plan = jornada(data, config, g.id, day)!;
-            const pending = work(g.id, date);
+            const pending = work(g.id, date).length;
             const only = Boolean(date && g.byDate?.[date]);
             return (
               <li key={g.id} aria-label={g.name} className="flex flex-col gap-2 rounded-2xl border border-line p-3">
@@ -83,14 +107,15 @@ export function Assignments({ data, config, office, word, work, onMove }: Props)
           ))}
         </ul>
         {!presets.length && <p className="mt-2 text-sm text-ink-500">Todavía no hay ninguna.</p>}
+        {kept.length > 0 && <p className="mt-2 text-sm text-ink-500">Se conservan {kept.map((p) => `«${p.name}» (por ${unitName[p.unit].toLowerCase()})`).join(", ")}. Se podrán usar si vuelves a organizarte así.</p>}
       </Panel>
 
       <Sheet open={Boolean(editing)} onClose={() => setOpen(undefined)} title={editing ? `Cambiar ${editing.name}` : ""}>
         {editing && (
           <div className="space-y-5">
             <CrewForm key={`${editing.id}-${day}`} data={data} config={config} groupId={editing.id} day={day} dated={dated}
-              onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); say(`${editing.name}: cambios guardados. ${work(editing.id, date)} ${word}(s) conservan sus documentos.`); }} />
-            {work(editing.id, date) > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} count={work(editing.id, date)} word={word} onMove={(to) => { onMove(editing.id, to, date); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
+              onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); say(`${editing.name}: cambios guardados. ${work(editing.id, date).length} ${word}(s) conservan sus documentos.`); }} />
+            {work(editing.id, date).length > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} items={work(editing.id, date)} word={word} onMove={(to, only) => { onMove(editing.id, to, date, only); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
             {editing.history?.length ? <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">Historial de cambios</summary><ol className="space-y-1 text-sm">{editing.history.map((h, i) => <li key={i}><span className="text-ink-500">{time(h.at)}</span> · {h.text}</li>)}</ol></details> : null}
           </div>
         )}
@@ -165,16 +190,18 @@ function CrewForm({ data, config, groupId, day, dated, onSave }: { data: Data; c
   );
 }
 
-function Move({ data, config, from, count, word, onMove }: { data: Data; config: DeliveryConfig; from: string; count: number; word: string; onMove: (to: string) => void }) {
+function Move({ data, config, from, items, word, onMove }: { data: Data; config: DeliveryConfig; from: string; items: WorkItem[]; word: string; onMove: (to: string, only?: string) => void }) {
+  const [only, setOnly] = useState("");
   const others = data.groups[config.assignBy].filter((g) => g.id !== from);
   const [to, setTo] = useState(others[0].id);
   return (
     <div className="rounded-2xl border border-line bg-white p-3">
       <h3 className="font-extrabold">Pasar su trabajo a otra jornada</h3>
-      <p className="mb-2 text-sm text-ink-500">Para una avería o una baja. Se mueven {count} {word}(s) sin terminar. Lo ya hecho no cambia.</p>
+      <p className="mb-2 text-sm text-ink-500">Para una avería, una baja o para repartir mejor. Solo se mueve lo que falta por hacer.</p>
+      <select className={`${inputClass} mb-2`} aria-label="Qué trabajo se pasa" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Todo: {items.length} {word}(s)</option>{items.map((w) => <option key={w.id} value={w.id}>Solo {w.name}</option>)}</select>
       <div className="flex flex-wrap gap-2">
         <select className={`${inputClass} min-w-0 flex-1`} aria-label="Jornada que recibe el trabajo" value={to} onChange={(e) => setTo(e.target.value)}>{others.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-        <button type="button" className={buttonClass("soft", "md")} onClick={() => onMove(to)}>Pasar trabajo</button>
+        <button type="button" className={buttonClass("soft", "md")} onClick={() => onMove(to, only || undefined)}>Pasar trabajo</button>
       </div>
     </div>
   );

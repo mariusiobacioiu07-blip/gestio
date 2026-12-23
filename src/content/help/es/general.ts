@@ -16,13 +16,13 @@ export const generalArticles: Article[] = [
   {
     id: "general.demo", module: "general", question: "¿Qué puedo probar ahora?",
     variants: ["ver una demo", "dónde está la demostración", "hay demostración", "probar entregas", "probar recogidas", "qué partes están terminadas"], keywords: ["demo", "demostración", "probar"],
-    answer: ["Dos demostraciones interactivas: Entregas y Recogidas. Las dos usan datos ficticios y no necesitan registro."], status: "disponible",
-    place: { href: "/funcionalidades/recogidas/demo", label: "Demostración de Recogidas" }, tour: "general.web", related: ["entregas.que-es", "recogidas.que-es"],
+    answer: ["El primer acceso de una empresa, con su configuración y su panel, y dos demostraciones interactivas: Entregas y Recogidas. Todo usa datos ficticios y no necesita registro."], status: "disponible",
+    place: { href: "/primer-acceso", label: "Primer acceso" }, tour: "general.web", related: ["entregas.que-es", "recogidas.que-es"],
   },
   {
     id: "general.datos", module: "general", question: "¿Se guardan los datos que escribo?",
     variants: ["qué pasa con mis datos", "es privado", "usáis cookies", "se pierde al recargar la página", "se envía lo que pongo"], keywords: ["datos", "privacidad", "cookies", "guardar", "recargar", "seguro"],
-    answer: ["Lo que haces en las demostraciones no se envía a ningún sitio y se pierde al recargar.", "Si usas los recorridos guiados, este navegador recuerda por dónde ibas. Es lo único que se guarda, y no incluye nada de lo que escribes."], status: "disponible",
+    answer: ["Lo que haces en las demostraciones no se envía a ningún sitio y se pierde al recargar.", "Este navegador recuerda dos cosas: por dónde ibas en los recorridos guiados y, si pruebas el primer acceso, la configuración de tu empresa. No se envían a nadie."], status: "disponible",
     place: { href: "/cookies", label: "Política de cookies" },
   },
   {

@@ -15,6 +15,29 @@ export const tours: Tour[] = [
     ],
   },
   {
+    id: "configuracion.inicio", module: "configuracion", view: "config", title: "Configurar tu empresa", summary: "Te acompaña desde el primer acceso hasta tu panel.", href: "/primer-acceso",
+    steps: [
+      { title: "Bienvenida", text: "Configuras tu empresa una sola vez. Después podrás cambiar cualquier cosa sin empezar de nuevo.", tab: "config", phase: "bienvenida", anchor: "bienvenida" },
+      { title: "Cuéntanos cómo trabajas", text: "Contesta a tu ritmo: las preguntas siguientes dependen de lo que respondas. Si no sabes algo, sigue adelante.", tab: "config", phase: "preguntas", anchor: "pregunta" },
+      { title: "Tu propuesta", text: "Cada recomendación dice por qué se hace. Puedes aceptarla, cambiarla o partir de una plantilla.", tab: "config", phase: "propuesta", anchor: "propuesta" },
+      { title: "Tres plantillas", text: "Son puntos de partida, no planes de pago. Mira qué incluye cada una o compáralas.", tab: "config", phase: "propuesta", anchor: "plantillas" },
+      { title: "Qué quieres gestionar", text: "Debajo de cada opción se explica qué consigues. El icono de información da ejemplos y requisitos.", tab: "config", phase: "ajustes", group: "funciones", anchor: "apartado" },
+      { title: "Cómo organizas el trabajo", text: "Puedes combinar rutas, vehículos, conductores y ayudantes. Aquí decides qué usas, no quién trabaja hoy.", tab: "config", phase: "ajustes", group: "asignacion", anchor: "apartado" },
+      { title: "El resumen", text: "Comprueba qué has elegido y edita lo que quieras. Debajo puedes probar la aplicación de tu equipo.", tab: "config", phase: "resumen", anchor: "resumen" },
+    ],
+  },
+  {
+    id: "configuracion.panel", module: "configuracion", view: "empresa", title: "Conoce tu panel", summary: "Solo por lo que ha activado tu empresa.", href: "/primer-acceso",
+    steps: [
+      { title: "Tu empresa, hoy", text: "Ves lo que has activado y el trabajo pendiente de cada parte.", tab: "empresa", phase: "panel", open: ["opcion-inicio"], anchor: "funciones-activas" },
+      { title: "Tus entregas", text: "Las cifras son filtros. Debajo está la lista del día.", tab: "empresa", phase: "panel", needs: "entregas", open: ["opcion-entregas"], anchor: "cifras" },
+      { title: "Tus recogidas", text: "Órdenes, visitas e intentos se cuentan por separado.", tab: "empresa", phase: "panel", needs: "recogidas", open: ["opcion-recogidas"], anchor: "cifras" },
+      { title: "Asignaciones de cada día", text: "Quién trabaja, con qué y dónde. Es lo único que se cambia a diario, y puedes guardar las combinaciones que repites.", tab: "empresa", phase: "panel", open: ["opcion-asignaciones"], anchor: "jornadas" },
+      { title: "El móvil de tu equipo", text: "Cada persona ve su trabajo y su historial, te organices como te organices.", tab: "trabajador", phase: "panel", anchor: "jornada" },
+      { title: "Configuración permanente", text: "Cambia lo que quieras y revisa a quién afecta antes de aplicarlo.", tab: "config", phase: "panel", anchor: "categorias" },
+    ],
+  },
+  {
     id: "entregas.empresa", module: "entregas", view: "empresa", title: "Entregas en la oficina", summary: "Ver el día, crear, resolver y comprobar envíos.", href: deliveries,
     steps: [
       { title: "El día de un vistazo", text: "Cada cifra es un filtro: púlsala para ver solo esas entregas.", tab: "empresa", open: ["opcion-entregas"], anchor: "cifras", practice: "Pulsa una cifra." },

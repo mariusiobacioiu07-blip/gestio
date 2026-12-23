@@ -167,6 +167,17 @@ export function moveWork(source: Data, config: DeliveryConfig, from: string, to:
   return data;
 }
 
+/** Da jornada a una operación suelta. */
+export function placeWork(source: Data, config: DeliveryConfig, stopId: string, groupId: string, at: string): Data {
+  const group = source.groups[config.assignBy].find((g) => g.id === groupId);
+  if (!group || !source.stops.some((s) => s.id === stopId)) return source;
+  const data = structuredClone(source);
+  const stop = data.stops.find((s) => s.id === stopId)!;
+  place(stop, config.assignBy, groupId);
+  stop.history.push({ at, text: `Asignada a ${group.name}` });
+  return data;
+}
+
 /** Los vehículos son los que tiene la empresa; lo demás se puede ampliar. */
 export const canAddGroup = (unit: Unit) => unit === "ruta" || unit === "pareja" || unit === "equipo";
 export function addGroup(source: Data, config: DeliveryConfig, name: string, crew: Crew, at: string, id: string): Data {

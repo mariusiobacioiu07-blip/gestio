@@ -40,9 +40,11 @@ inv(d, "semilla");
 // 6. Cada criterio reparte distinto
 const sig = {};
 for (const u of C.units.map((u) => u.id)) {
-  sig[u] = d.groups[u]
+  // Cada organización trae sus propios datos de ejemplo: una parada solo pertenece a la que está en uso.
+  const e = createSeed(today, { ...cfg, assignBy: u });
+  sig[u] = e.groups[u]
     .map((g) =>
-      d.stops
+      e.stops
         .filter((s) => s.assigned[u] === g.id)
         .map((s) => s.id)
         .sort()
@@ -51,11 +53,11 @@ for (const u of C.units.map((u) => u.id)) {
     .sort()
     .join("|");
   ok(
-    d.groups[u].every((g) => d.stops.some((s) => s.assigned[u] === g.id && s.date === today)),
+    e.groups[u].every((g) => e.stops.some((s) => s.assigned[u] === g.id && s.date === today)),
     "grupo sin entregas en " + u,
   );
-  ok(!d.stops.find((s) => s.id === "s15").assigned[u], "s15 libre en " + u);
-  ok(d.stops.find((s) => s.id === "s1").assigned[u] === d.groups[u][0].id, "s1 en el primer grupo de " + u);
+  ok(!e.stops.find((s) => s.id === "s15").assigned[u], "s15 libre en " + u);
+  ok(e.stops.find((s) => s.id === "s1").assigned[u] === e.groups[u][0].id, "s1 en el primer grupo de " + u);
 }
 ok(new Set(Object.values(sig)).size === 6, "repartos iguales: " + new Set(Object.values(sig)).size);
 

@@ -39,7 +39,7 @@ export function OptionDialog({ id }: { id: string }) {
         {values && part("En las plantillas", <p>{listText(values)}.</p>)}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonClass("primary", "sm")} onClick={() => setActive({ kind: "tour", id: tour, step: 0 })}><Footprints className="size-4" aria-hidden="true" /> Ver el tutorial</button>
-          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setActive({ kind: "chat", view: "preguntar", article: option.article })}><HelpCircle className="size-4" aria-hidden="true" /> Preguntar</button>
+          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setActive({ kind: "chat", view: "preguntar", option: id })}><HelpCircle className="size-4" aria-hidden="true" /> Preguntar</button>
         </div>
       </div>
     </HelpDialog>

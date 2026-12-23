@@ -6,12 +6,22 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { emptyProgress, parseProgress, progressKey, type Progress } from "@/features/help/progress";
-import type { HelpContext, ModuleId, Place, View } from "@/features/help/types";
+import type { GroupId } from "@/features/catalog/types";
+import type { Answers } from "@/features/help/recommend";
+import type { HelpContext, ModuleId, Phase, Place, View } from "@/features/help/types";
+import type { PickupConfig } from "@/features/pickups/config";
 
 /** Lo que una pantalla cuenta a la ayuda: qué se ve y cómo moverse por ella. */
-export type HelpScreen = { module: ModuleId; tab: string; goTo: (tab: string) => void; config?: unknown; applyConfig?: (config: unknown) => void };
+export type HelpScreen = { module: ModuleId; tab: string; goTo: (tab: string) => void; config?: unknown; applyConfig?: (config: unknown) => void;
+  /** Momento del primer acceso: los recorridos avanzan cuando la persona pasa al siguiente. */
+  phase?: Phase;
+  answers?: Answers;
+  /** Atiende un sitio sin salir de la pantalla. Devuelve falso si no es suyo. */
+  visit?: (place: Partial<Place>) => boolean;
+};
 export type Active =
-  | { kind: "chat"; view: "preguntar" | "recorridos" }
+  | { kind: "chat"; view: "preguntar" | "recorridos"; /** Opción sobre la que se pregunta. */ option?: string }
+  | { kind: "opcion"; id: string }
   | { kind: "tip"; id: string }
   | { kind: "tour"; id: string; step: number }
   | { kind: "asistente" }
@@ -21,6 +31,10 @@ type HelpValue = {
   active?: Active;
   setActive: (active?: Active) => void;
   context: HelpContext;
+  /** El contexto con lo que hay en pantalla en este instante. */
+  now: () => HelpContext;
+  group: React.RefObject<GroupId | undefined>;
+  phase?: Phase;
   screen: React.RefObject<HelpScreen | undefined>;
   goToStep: React.RefObject<((step: number) => void) | undefined>;
   register: (screen?: HelpScreen) => void;
@@ -41,7 +55,8 @@ const HelpLayer = dynamic(() => import("./HelpLayer"), { ssr: false });
 export function HelpProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [active, setActive] = useState<Active>();
-  const [tab, setTab] = useState<{ module: ModuleId; tab: string }>();
+  const [tab, setTab] = useState<{ module: ModuleId; tab: string; phase?: Phase }>();
+  const group = useRef<GroupId | undefined>(undefined);
   const [progress, setProgress] = useState<Progress>();
   const screen = useRef<HelpScreen | undefined>(undefined);
   const goToStep = useRef<((step: number) => void) | undefined>(undefined);
@@ -57,15 +72,20 @@ export function HelpProvider({ children }: { children: React.ReactNode }) {
   }), []);
   const register = useCallback((next?: HelpScreen) => {
     screen.current = next;
-    setTab((old) => (old?.module === next?.module && old?.tab === next?.tab ? old : next && { module: next.module, tab: next.tab }));
+    setTab((old) => (old?.module === next?.module && old?.tab === next?.tab && old?.phase === next?.phase ? old : next && { module: next.module, tab: next.tab, phase: next.phase }));
   }, []);
 
+  const phase = tab?.phase;
   const section = pathname.split("/")[2];
   const context = useMemo<HelpContext>(
     () => (tab ? { module: tab.module, view: tab.tab as View } : { module: section === "entregas" || section === "recogidas" ? section : "general", view: "visitante" }),
     [tab, section],
   );
-  const value = useMemo(() => ({ active, setActive, context, screen, goToStep, register, progress, updateProgress }), [active, context, register, progress, updateProgress]);
+  const now = useCallback((): HelpContext => {
+    const config = screen.current?.config as Partial<PickupConfig> | undefined;
+    return { ...context, group: group.current, answers: screen.current?.answers, config: config?.shared && config.modules ? (config as PickupConfig) : undefined };
+  }, [context]);
+  const value = useMemo(() => ({ active, setActive, context, now, group, phase, screen, goToStep, register, progress, updateProgress }), [active, context, now, phase, register, progress, updateProgress]);
   return (
     <Context.Provider value={value}>
       {children}
@@ -88,6 +108,12 @@ export function useHelpSteps(setStep: (step: number) => void) {
     goToStep.current = setStep;
     return () => { goToStep.current = undefined; };
   }, [goToStep, setStep]);
+}
+
+/** Apartado de la configuración que se está viendo: «estas opciones» en el chat son las suyas. */
+export function useHelpGroup(id?: GroupId) {
+  const { group } = useHelp();
+  useEffect(() => { group.current = id; return () => { group.current = undefined; }; }, [group, id]);
 }
 
 export function HelpButton({ className, children }: { className?: string; children: React.ReactNode }) {

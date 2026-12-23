@@ -3,13 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { help } from "@/content/help/es";
-import { contextRoot, startChat, type Turn } from "@/features/help/chat";
+import { aboutOption, contextRoot, startChat, type Turn } from "@/features/help/chat";
 import type { Place } from "@/features/help/types";
+import type { PickupConfig } from "@/features/pickups/config";
 import { AssistantDialog } from "./Assistant";
 import { Chat } from "./Chat";
 import { HelpDialog } from "./HelpDialog";
 import { useHelp } from "./HelpProvider";
 import { bringIntoView, findAnchor, reach } from "./navigate";
+import { OptionDialog } from "./OptionDialog";
 import { Spotlight } from "./Spotlight";
 import { TourCard } from "./TourCard";
 
@@ -18,17 +20,28 @@ let memory: { root: string; turns: Turn[] } | undefined;
 
 /** Lo que se abre al pedir ayuda. Se carga aparte del resto del sitio. */
 export default function HelpLayer() {
-  const { active, setActive, context } = useHelp();
+  const { active, setActive, context, now, screen } = useHelp();
   const root = contextRoot(help, context);
   const [turns, setTurns] = useState<Turn[]>(() => (memory && (memory.turns.length > 1 || memory.root === root) ? memory.turns : startChat(help, context)));
   useEffect(() => { memory = { root, turns }; }, [root, turns]);
 
+  const asked = active?.kind === "chat" ? active.option : undefined;
+  useEffect(() => {
+    if (!asked) return;
+    setTurns((t) => aboutOption(t, asked, now()));
+    setActive({ kind: "chat", view: "preguntar" });
+  }, [asked, now, setActive]);
+
   if (!active) return null;
+  if (active.kind === "opcion") return <OptionDialog id={active.id} />;
   if (active.kind === "chat") return <Chat view={active.view} turns={turns} setTurns={setTurns} />;
   if (active.kind === "asistente") return <AssistantDialog />;
   if (active.kind === "lugar") return <GoTo place={active.place} />;
   if (active.kind === "tour") {
-    const tour = help.tours.find((t) => t.id === active.id)!;
+    const modules = (screen.current?.config as Partial<PickupConfig> | undefined)?.modules;
+    const whole = help.tours.find((t) => t.id === active.id)!;
+    // Los recorridos de la empresa solo enseñan lo que ha elegido.
+    const tour = { ...whole, steps: whole.steps.filter((s) => !s.needs || !modules || modules[s.needs]) };
     return <TourCard tour={tour} index={Math.min(active.step, tour.steps.length - 1)} />;
   }
   const tip = help.tips.find((t) => t.id === active.id)!;

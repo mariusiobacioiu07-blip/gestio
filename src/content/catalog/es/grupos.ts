@@ -6,7 +6,7 @@ export const groups: Group[] = [
   {
     id: "funciones", title: "Funcionalidades", modules: both, intro: "Elige qué partes de Gestio usará tu empresa.",
     choosing: "Puedes usar las dos a la vez: comparten equipo, rutas y clientes. Tiene que quedar al menos una.",
-    impact: { workers: "Verán solo el trabajo de las funcionalidades activas.", active: "Lo pendiente de una funcionalidad desactivada se guarda, pero deja de mostrarse.", future: "Lo nuevo solo se podrá crear en las activas." },
+    impact: { workers: "Conservan en su móvil lo que ya tenían asignado y todo su historial. De lo desactivado no les llegará nada nuevo.", active: "Lo pendiente de una funcionalidad desactivada sigue a la vista y se puede terminar.", future: "Lo nuevo solo se podrá crear en las activas." },
   },
   {
     id: "entrada", title: "Cómo entra el trabajo", modules: both, tip: "comun.entrada", intro: "Decide de dónde salen las operaciones que gestionará tu empresa.",
@@ -15,8 +15,8 @@ export const groups: Group[] = [
   },
   {
     id: "asignacion", title: "Organización y asignación", modules: both, tip: "comun.asignacion", intro: "Decide quién hace cada trabajo, con qué, cuándo y desde dónde.",
-    choosing: "Todo se puede combinar: una ruta puede llevar vehículo, conductor, ayudante, turno y almacén a la vez. Solo «Ayudantes» necesita que haya «Conductores».",
-    impact: { workers: "Cambia lo que ven en «Mi jornada» y con quién la comparten.", active: "Cada operación pendiente sigue con las mismas personas y el mismo vehículo siempre que la nueva organización los tenga. Ninguna se duplica.", future: "Lo nuevo se asignará con la nueva organización." },
+    choosing: "Esto es permanente: no hay que configurarlo cada día. Quién trabaja en cada jornada se decide después, en Asignaciones. Todo se puede combinar: una ruta puede llevar vehículo, conductor, ayudante, turno y almacén a la vez. Solo «Ayudantes» necesita que haya «Conductores».",
+    impact: { workers: "Cambia lo que ven en «Mi jornada» y con quién la comparten.", active: "Cada operación pendiente sigue con las mismas personas y el mismo vehículo si la nueva organización los usa. Si pasas a repartir por zonas, las llevará quien cubra cada zona. Ninguna se pierde ni se duplica, y lo ya hecho sigue en el móvil de quien lo hizo.", future: "Lo nuevo se asignará con la nueva organización." },
   },
   {
     id: "control", title: "Comprobación de la mercancía", modules: ["entregas"], tip: "entregas.control", intro: "Decide con qué detalle se comprueba lo que se entrega.",

@@ -98,13 +98,13 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         {stop && (
           <Panel title="Entrega" action={<Badge tone={openDocs ? "blue" : "green"}>{openDocs ? `${openDocs} factura(s) pendiente(s)` : "Registrada"}</Badge>}>
             <p className="text-sm">{docs} factura(s): {stop.docs.map((d) => d.invoiceRef).join(", ")}</p>
-            {openDocs > 0 && !ended && <button type="button" className={buttonClass("primary", "md", "mt-3 w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Confirmar entrega</button>}
+            {openDocs > 0 && !ended && <button type="button" data-tour="confirmar" className={buttonClass("primary", "md", "mt-3 w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Confirmar entrega</button>}
           </Panel>
         )}
-        <h3 className="px-1 text-lg font-extrabold">Recogidas</h3>
-        {!orders.length && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay recogidas en esta visita.</p>}
+        {(config.modules.recogidas || orders.length > 0) && <h3 className="px-1 text-lg font-extrabold">Recogidas</h3>}
+        {!orders.length && config.modules.recogidas && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay recogidas en esta visita.</p>}
         {orders.map((order) => <OrderCard key={order.id} data={data} visit={visit} order={order} member={member} go={go} />)}
-        {config.unplanned !== "prohibido" && !ended && (
+        {config.modules.recogidas && config.unplanned !== "prohibido" && !ended && (
           <button type="button" data-tour="solicitar" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "request", id: visit.id })}><PackagePlus className="size-5" aria-hidden="true" /> Solicitar otra recogida</button>
         )}
         <RequestList list={requests.filter((r) => r.visitId === visit.id)} member={member} />

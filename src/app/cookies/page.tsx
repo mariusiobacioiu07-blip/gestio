@@ -22,6 +22,9 @@ const sections: LegalSection[] = [
         <p>
           Si usas los recorridos guiados de la ayuda, tu navegador guarda por qué paso ibas y si ya has cerrado la bienvenida (almacenamiento local, clave «gestio-ayuda»). No incluye datos personales ni lo que escribes en las demostraciones, no se envía a nadie y no se guarda nada si no los usas. Puedes borrarlo desde los ajustes del navegador.
         </p>
+        <p>
+          Si pruebas el primer acceso, tu navegador guarda tus respuestas sobre la empresa, la configuración que eliges y las que guardas con un nombre, para que puedas seguir otro día (almacenamiento local, clave «gestio-configuracion»). Tampoco se envía a nadie. Se borra con «Borrar lo guardado», en esa misma demostración, o desde los ajustes del navegador.
+        </p>
       </>
     ),
   },

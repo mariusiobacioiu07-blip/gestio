@@ -1,13 +1,19 @@
+import type { GroupId } from "../catalog/types";
+import type { PickupConfig } from "../pickups/config";
+import type { Answers } from "./recommend";
+
 /**
  * Sistema de ayuda común a todo Gestio. Los contenidos viven en `src/content/help/<idioma>`;
  * aquí solo está su forma. Un módulo nuevo añade su archivo de contenidos y no toca nada más.
  */
-export type ModuleId = "general" | "entregas" | "recogidas";
+export type ModuleId = "general" | "configuracion" | "entregas" | "recogidas";
 /** Perspectiva de la pantalla. «visitante» es la web pública. */
 export type View = "visitante" | "config" | "empresa" | "trabajador" | "almacen";
 
 /** Lugar de la aplicación. `open` son los botones que hay que pulsar para llegar si aún no se ve. */
-export type Place = { href: string; tab?: View; /** Paso del asistente de configuración. */ step?: number; open?: string[]; anchor?: string; label: string };
+export type Place = { href: string; tab?: View; /** Paso del asistente de configuración. */ step?: number; /** Momento del primer acceso o apartado de la configuración. */ phase?: Phase; group?: GroupId; open?: string[]; anchor?: string; label: string };
+/** Momentos del primer acceso. */
+export type Phase = "entrada" | "bienvenida" | "preguntas" | "propuesta" | "ajustes" | "resumen" | "panel";
 
 /** Distingue lo que existe, lo que la demostración simula y lo que aún no se ha hecho. */
 export type Status = "disponible" | "simulado" | "futuro";
@@ -25,6 +31,8 @@ export type Article = {
   place?: Place;
   tour?: string;
   related?: string[];
+  /** Opciones del catálogo de las que habla: se añade cómo están ahora mismo. */
+  options?: string[];
 };
 
 export type TourStep = {
@@ -32,6 +40,10 @@ export type TourStep = {
   text: string;
   tab?: View;
   step?: number;
+  phase?: Phase;
+  group?: GroupId;
+  /** Solo si la empresa usa esa funcionalidad. */
+  needs?: "entregas" | "recogidas";
   /** Elemento que se resalta. */
   anchor?: string;
   open?: string[];
@@ -65,4 +77,5 @@ export type HelpContent = {
   /** Punto de partida según el módulo y la perspectiva: «recogidas.trabajador», «recogidas» o «general». */
   roots: Record<string, string>;
 };
-export type HelpContext = { module: ModuleId; view: View };
+/** Dónde está la persona y, si está configurando, qué ve y qué tiene elegido. */
+export type HelpContext = { module: ModuleId; view: View; group?: GroupId; config?: PickupConfig; answers?: Answers };

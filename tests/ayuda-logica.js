@@ -29,7 +29,7 @@ try {
   // Un ancla existe si está escrita en un componente, es la opción de un selector o el icono de una explicación.
   const opciones = new Set([...componentes.matchAll(/id: "([\w-]+)"/g)].map((m) => m[1]));
   const usadas = new Set(
-    [...componentes.matchAll(/id="([\w.-]+)"/g), ...componentes.matchAll(/"((?:comun|entregas|recogidas)\.[\w-]+)"/g)].map((m) => m[1]),
+    [...componentes.matchAll(/id="([\w.-]+)"/g), ...componentes.matchAll(/"((?:comun|configuracion|entregas|recogidas)\.[\w-]+)"/g)].map((m) => m[1]),
   );
   const existe = (a) =>
     a.startsWith("opcion-")
@@ -45,7 +45,11 @@ try {
     "/funcionalidades/recogidas",
     "/funcionalidades/entregas/demo",
     "/funcionalidades/recogidas/demo",
+    "/primer-acceso",
   ];
+  const momentos = ["bienvenida", "preguntas", "propuesta", "ajustes", "resumen", "panel"];
+  const { groups, options } = cargar("catalog/catalog");
+  const apartados = new Set(groups.map((g) => g.id));
   const sitio = (p, donde) => {
     ok(rutas.includes(p.href.split("#")[0]), `${donde}: ruta ${p.href}`);
     const pagina = path.join(RAIZ, "src/app", p.href.split("#")[0], "page.tsx");
@@ -53,7 +57,10 @@ try {
     if (p.href.includes("#")) ok(new RegExp(`id="${p.href.split("#")[1]}"`).test(componentes), `${donde}: no existe la sección ${p.href}`);
     if (p.anchor) ok(existe(p.anchor), `${donde}: no existe el ancla ${p.anchor}`);
     for (const a of p.open ?? []) ok(existe(a), `${donde}: no existe el paso previo ${a}`);
-    if (p.tab) ok(p.href.endsWith("/demo"), `${donde}: perspectiva fuera de una demostración`);
+    if (p.tab) ok(p.href.endsWith("/demo") || p.href === "/primer-acceso", `${donde}: perspectiva fuera de una demostración`);
+    if (p.href === "/primer-acceso" && p.tab) ok(p.phase || p.group, `${donde}: no dice en qué momento del primer acceso`);
+    if (p.phase) ok(momentos.includes(p.phase), `${donde}: momento ${p.phase}`);
+    if (p.group) ok(apartados.has(p.group), `${donde}: apartado ${p.group}`);
   };
   for (const a of help.articles) {
     ok(a.answer.length > 0 && a.answer.every((t) => t.length > 10), `${a.id}: sin respuesta`);
@@ -62,6 +69,7 @@ try {
     ok(["disponible", "simulado", "futuro"].includes(a.status), `${a.id}: estado`);
     for (const r of a.related ?? []) ok(ids.includes(r), `${a.id}: relacionada ${r}`);
     if (a.tour) ok(tours.has(a.tour), `${a.id}: recorrido ${a.tour}`);
+    for (const o of a.options ?? []) ok(options.some((x) => x.id === o), `${a.id}: opción ${o}`);
     if (a.place) sitio(a.place, a.id);
   }
   for (const t of help.tours) {
@@ -81,6 +89,13 @@ try {
     for (const vista of ["config", "empresa", "trabajador", "almacen"])
       ok(help.roots[`${modulo}.${vista}`], `falta el árbol de ${modulo} para ${vista}`);
   }
+  for (const id of ["configuracion.inicio", "configuracion.panel"]) ok(tours.has(id), `falta el recorrido ${id}`);
+  for (const id of ["configuracion", "configuracion.config", "configuracion.empresa"]) ok(help.roots[id], `falta el árbol ${id}`);
+  for (const o of options) {
+    if (o.article) ok(ids.includes(o.article), `${o.id}: artículo ${o.article}`);
+    if (o.tour) ok(tours.has(o.tour), `${o.id}: recorrido ${o.tour}`);
+  }
+  for (const g of groups) if (g.tip) ok(help.tips.some((t) => t.id === g.tip), `${g.id}: explicación ${g.tip}`);
   for (const n of help.tree) {
     ok(n.options.length >= 2, `${n.id}: sin opciones`);
     for (const o of n.options) {
@@ -184,7 +199,7 @@ try {
     "nóminas de los empleados y vacaciones",
     "cuéntame un chiste",
   ])
-    for (const m of ["general", "entregas", "recogidas"])
+    for (const m of ["general", "configuracion", "entregas", "recogidas"])
       ok(
         search(helpIndex, q, ctx(m, m === "general" ? "visitante" : "empresa")).kind !== "respuesta",
         `contesta a «${q}» en ${m}: ${search(helpIndex, q, ctx(m)).results[0]?.article.id}`,
@@ -233,6 +248,66 @@ try {
   };
   visitar("general");
   ok(vistos.size === help.tree.length, "nodos sueltos: " + [...nodos].filter((n) => !vistos.has(n)));
+
+  /* ---------- Preguntas al configurar ---------- */
+  {
+    const { templates } = cargar("pickups/config");
+    const { build } = cargar("catalog/recommend");
+    const { optionsIn } = cargar("catalog/catalog");
+    const { resolveLive } = cargar("situation");
+    const config = structuredClone(templates.find((t) => t.id === "profesional").config);
+    const en = (group, extra = {}) => ({ module: "configuracion", view: "config", group, config, answers: {}, ...extra });
+    const di = (q, c) => ask(help, helpIndex, startChat(help, c), q, c).at(-1);
+    // Las frases del encargo, tal cual, desde cualquier apartado y también desde la web.
+    const situaciones = [
+      ["Tengo dos trabajadores por camión.", "configuracion.dos-personas"],
+      ["Trabajo con papeles y WhatsApp.", "configuracion.papel-whatsapp"],
+      ["Solo quiero recibir fotografías.", "configuracion.solo-fotos"],
+      ["No quiero que mis trabajadores escriban números.", "configuracion.sin-numeros"],
+      ["Quiero organizar las entregas por vehículo y conductor.", "configuracion.vehiculo-conductor"],
+      ["¿Puedo cambiarlo después?", "configuracion.cambiar"],
+      ["¿Tengo que configurarlo cada día?", "configuracion.asignacion"],
+      ["se me ha averiado un camión", "configuracion.sustituir"],
+      ["si desactivo recogidas pierdo el historial?", "configuracion.desactivar"],
+    ];
+    for (const [q, id] of situaciones)
+      for (const c of [en(undefined), ...groups.map((g) => en(g.id)), { module: "configuracion", view: "empresa", config, answers: {} }]) {
+        const r = di(q, c);
+        ok(r.article?.id === id, `«${q}» en ${c.group ?? c.view} → ${r.article?.id ?? r.option ?? r.text[0]}`);
+      }
+    for (const [q, id] of situaciones.slice(0, 5)) {
+      const r = di(q, ctx("general"));
+      ok(r.article?.id === id || r.choices.some((x) => x.article === id), `«${q}» en la web → ${r.article?.id ?? r.choices.map((x) => x.article)}`);
+    }
+    for (const g of groups) {
+      const suyas = optionsIn(g.id, ["entregas", "recogidas"]).filter((o) => o.kind !== "lista");
+      if (!suyas.length) continue;
+      const dif = di("¿Qué diferencia hay entre estas opciones?", en(g.id));
+      const texto = dif.text.join(" ") + dif.choices.map((x) => x.label).join(" ");
+      ok(suyas.some((o) => texto.includes(o.name) || texto.includes(o.question)), `diferencia en ${g.id}: ${texto.slice(0, 80)}`);
+      const varias = di("¿Puedo elegir varias?", en(g.id));
+      ok(varias.text[0] === g.choosing, `varias en ${g.id}: ${varias.text[0]}`);
+      for (const q of new Set(suyas.filter((o) => o.kind === "una").map((o) => o.question))) ok(varias.text.join(" ").includes(q), `${g.id}: avisa de que «${q}» solo admite una`);
+    }
+    const cant = di("¿Para qué sirve el control por cantidades?", en("control"));
+    ok(cant.option === "control.cantidades" && cant.text[0] === options.find((o) => o.id === "control.cantidades").text.short, "control por cantidades: " + cant.text[0]);
+    ok(di("¿Para qué sirve el control por cantidades?", ctx("general")).option === "control.cantidades", "también desde la web");
+    // Toda opción se reconoce por su nombre y dice cómo está ahora.
+    for (const o of options.filter((x) => x.kind !== "lista")) {
+      const r = di(`¿Para qué sirve ${o.name}?`, en(o.group));
+      ok(r.option === o.id, `«${o.name}» → ${r.option ?? r.article?.id ?? r.text[0]}`);
+      if (r.option === o.id && o.modules.some((m) => config.modules[m])) ok(r.text.some((t) => t.startsWith("En tu configuración ahora")), `${o.id}: dice cómo está`);
+    }
+    const sin = di("¿Qué necesito para mi empresa?", en("funciones"));
+    ok(sin.place?.phase === "preguntas" && sin.choices.length === 4, "sin respuestas, propone contestarlas");
+    const answers = { gestionar: ["entregas"], dotacion: ["2"], vehiculos: ["2"] };
+    const con = di("¿Qué necesito para mi empresa?", en("funciones", { answers, config: templates[0].config }));
+    ok(con.text.some((t) => t.startsWith("Ayudantes: ")) || con.text.some((t) => t.startsWith("Conductores: ")), "con respuestas, dice lo que falta: " + con.text.join(" | "));
+    const ya = di("¿Qué necesito para mi empresa?", en("funciones", { answers, config: build(answers) }));
+    ok(ya.text[0].startsWith("Tienes activado"), "si ya está todo, lo dice: " + ya.text[0]);
+    // En el resto de pantallas no se entromete.
+    for (const q of ["receta de paella", "cuéntame un chiste", "quién ganó el mundial"]) ok(!resolveLive(q, en("control")) && di(q, en("control")).unknown, `inventa con «${q}»`);
+  }
 
   /* ---------- Progreso guardado ---------- */
   ok(JSON.stringify(parseProgress(null)) === JSON.stringify(emptyProgress()), "sin nada guardado");

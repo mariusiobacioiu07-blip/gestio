@@ -11,9 +11,19 @@ export const tips: Tip[] = [
     examples: [s("Electrodomésticos", "un Excel diario de la marca y alguna orden a mano."), s("Lavandería", "servicios periódicos que se crean solos.")], when: "Empieza con el que ya uses y añade otros cuando los necesites.",
   },
   {
-    id: "comun.asignacion", title: "Reparto del trabajo", what: "Decide a quién pertenece cada parada: a una persona, una pareja, una ruta, un vehículo, un equipo o una zona.",
-    effects: [e("Por pareja, ruta o vehículo", "Dos compañeros comparten la jornada y cada uno tiene su móvil."), e("Asignar por zona", "Lo nuevo se reparte según la dirección. Se puede cambiar después."), e("Orden libre", "El trabajador puede cambiar el orden de las paradas."), e("Trabajo sin asignar", "Cualquiera puede coger una parada libre.")],
-    examples: [s("Muebles", "conductor y ayudante en pareja."), s("Paquetería", "por zona, con mucho volumen.")], when: "Elige lo que ya hacéis hoy. Cambiarlo más tarde no borra nada.",
+    id: "comun.asignacion", title: "Organización del trabajo", what: "Dice con qué trabaja tu empresa: personas, vehículos, rutas, zonas, turnos o sedes. Puedes combinar varias. Es permanente: no se configura cada día.",
+    effects: [e("Conductores y ayudantes", "Comparten la jornada y cada uno tiene su móvil."), e("Rutas o vehículos", "Aparece su campo en Asignaciones y en los filtros del panel."), e("Zonas geográficas", "El trabajo se reparte según la dirección de la tienda."), e("Quitar una opción", "El trabajo pendiente y el historial se conservan.")],
+    examples: [s("Muebles", "ruta, camión, conductor y ayudante."), s("Paquetería", "por zona, con mucho volumen.")], when: "Marca lo que ya usáis hoy. Se puede cambiar más tarde.",
+  },
+  {
+    id: "comun.asignaciones", title: "Asignaciones de cada día", what: "Quién trabaja en cada jornada y con qué. Respeta la forma de organizarse que elegiste en la configuración.",
+    effects: [e("Cambiar a una persona o un vehículo", "Las operaciones y sus documentos siguen en la misma jornada."), e("Solo un día o siempre", "Un cambio de un día no toca los demás."), e("Pasar trabajo", "Se mueve todo lo pendiente o una sola operación, sin duplicarla."), e("Asignación habitual", "Se guarda con un nombre y se usa otro día.")],
+    examples: [s("Muebles", "hoy el ayudante es otro: se cambia solo ese campo."), s("Bebidas", "se avería un camión y su trabajo pasa a otro.")], when: "Cada día, o el día anterior, si algo cambia respecto a lo habitual.",
+  },
+  {
+    id: "configuracion.permanente", title: "Configuración permanente", what: "Cómo trabaja tu empresa. Se mantiene todos los días hasta que alguien de la oficina la cambie.",
+    effects: [e("Cambiar una opción", "Queda como borrador hasta que la revisas y la aplicas."), e("Aplicar", "Lo pendiente, los documentos y el historial se conservan."), e("Guardar con un nombre", "Puedes volver a esa configuración cuando quieras.")],
+    examples: [s("Paquetería", "una configuración para Navidad y otra para el resto del año.")], when: "Cuando cambie tu forma de trabajar, no cuando cambie quién trabaja hoy.",
   },
   {
     id: "entregas.control", title: "Control de mercancía", what: "Marca el detalle que debe revisar el trabajador antes de confirmar.",

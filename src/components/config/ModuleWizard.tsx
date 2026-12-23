@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Panel, ProgressBar } from "@/components/demo/ui";
 import { AssistantButton } from "@/components/help/Assistant";
-import { useHelpSteps } from "@/components/help/HelpProvider";
+import { useHelpGroup, useHelpSteps } from "@/components/help/HelpProvider";
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
 import { groupOf } from "@/features/catalog/catalog";
@@ -21,6 +21,7 @@ export type WizardStep = { group: GroupId; title: string; tip?: string; note?: s
 export function ModuleWizard({ lead, config, change, steps, onFinish }: { lead: string; config: PickupConfig; change: (next: PickupConfig) => void; steps: WizardStep[]; onFinish: () => void }) {
   const [step, setStep] = useState(0);
   useHelpSteps(setStep);
+  useHelpGroup(steps[step - 1]?.group);
   const top = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const last = steps.length + 1;

@@ -18,15 +18,18 @@ export type Moves = { screen: () => HelpScreen | undefined; goToStep: () => ((st
 /** Lleva a la pantalla y devuelve el elemento, o nada si no está disponible con la configuración actual. */
 export async function reach(place: Omit<Place, "label" | "href"> & { href?: string }, moves: Moves): Promise<HTMLElement | undefined> {
   document.querySelectorAll<HTMLDialogElement>("dialog[open]:not([data-help])").forEach((d) => d.close());
-  const path = place.href?.split("#")[0];
-  if (place.href && (place.href.includes("#") || location.pathname !== path)) moves.push(place.href);
+  const inside = moves.screen()?.visit?.(place);
+  if (inside) { await wait(80); if (moves.cancelled()) return; }
+  const path = inside ? undefined : place.href?.split("#")[0];
+  if (path && place.href && (place.href.includes("#") || location.pathname !== path)) moves.push(place.href);
   for (let i = 0; i < 100 && ((path && location.pathname !== path) || (place.tab && place.tab !== "visitante" && !moves.screen())); i++) {
     await wait(100);
     if (moves.cancelled()) return;
   }
-  if (place.tab && place.tab !== "visitante" && moves.screen()?.tab !== place.tab) moves.screen()?.goTo(place.tab);
+  if (!inside && path) moves.screen()?.visit?.(place);
+  if (!inside && place.tab && place.tab !== "visitante" && moves.screen()?.tab !== place.tab) moves.screen()?.goTo(place.tab);
   await wait(60);
-  if (place.step !== undefined) { moves.goToStep()?.(place.step); await wait(60); }
+  if (!inside && place.step !== undefined) { moves.goToStep()?.(place.step); await wait(60); }
   if (!place.anchor) return;
   const presses = new Map<string, number>();
   for (let i = 0; i < 24; i++) {

@@ -4,6 +4,7 @@
  */
 import { buildIndex } from "../../../features/help/search";
 import type { HelpContent } from "../../../features/help/types";
+import { setupArticles } from "./configuracion";
 import { deliveryArticles } from "./entregas";
 import { generalArticles } from "./general";
 import { pickupArticles } from "./recogidas";
@@ -12,5 +13,5 @@ import { tips } from "./tips";
 import { tours } from "./tours";
 import { roots, tree } from "./tree";
 
-export const help: HelpContent = { articles: [...generalArticles, ...deliveryArticles, ...pickupArticles], tours, tips, tree, roots, synonyms };
+export const help: HelpContent = { articles: [...generalArticles, ...setupArticles, ...deliveryArticles, ...pickupArticles], tours, tips, tree, roots, synonyms };
 export const helpIndex = buildIndex(help.articles, synonyms);

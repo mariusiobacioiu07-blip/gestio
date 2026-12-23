@@ -184,11 +184,18 @@ export const pendingUnits = (order: Order) => quantities(order).shop;
 
 /* ---------- Asignaciones ---------- */
 
-/** Pasa el trabajo pendiente de una jornada a otra: las entregas y también las visitas que solo recogen. */
-export function moveVisits(source: PickupData, config: PickupConfig, from: string, to: string, at: string, date?: string): PickupData {
+/** Cambia quién y con qué se trabaja. Las visitas dejan de recordar repartos anteriores, igual que sus entregas. */
+export function changeCrews(source: PickupData, config: PickupConfig, change: (data: PickupData["deliveries"]) => PickupData["deliveries"]): PickupData {
+  const deliveries = change(source.deliveries);
+  if (deliveries === source.deliveries) return source;
   const unit = config.shared.assignBy;
-  return edit({ ...source, deliveries: moveWork(source.deliveries, config.shared, from, to, at, date) }, (data) => {
-    const list = data.visits.filter((v) => v.assigned[unit] === from && v.status === "prevista" && (date ? v.date === date : v.date >= data.today));
+  return { ...source, deliveries, visits: source.visits.map((v) => (v.status === "prevista" && v.assigned[unit] ? { ...v, assigned: { [unit]: v.assigned[unit] } } : v)) };
+}
+/** Pasa el trabajo pendiente de una jornada a otra: las entregas y también las visitas que solo recogen. */
+export function moveVisits(source: PickupData, config: PickupConfig, from: string, to: string, at: string, date?: string, only?: string): PickupData {
+  const unit = config.shared.assignBy;
+  return edit({ ...source, deliveries: moveWork(source.deliveries, config.shared, from, to, at, date, only ? (visitById(source, only)?.stopId ?? "-") : undefined) }, (data) => {
+    const list = data.visits.filter((v) => (!only || v.id === only) && v.assigned[unit] === from && v.status === "prevista" && (date ? v.date === date : v.date >= data.today));
     for (const visit of list) {
       place(visit, unit, to);
       const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
@@ -197,9 +204,9 @@ export function moveVisits(source: PickupData, config: PickupConfig, from: strin
     }
   });
 }
-/** Visitas por hacer de una jornada. */
-export const openVisits = (data: PickupData, config: PickupConfig, groupId: string, date?: string) =>
-  data.visits.filter((v) => v.assigned[config.shared.assignBy] === groupId && v.status === "prevista" && (date ? v.date === date : v.date >= data.today)).length;
+/** Visitas por hacer de una jornada, o las que no tienen ninguna. */
+export const openVisits = (data: PickupData, config: PickupConfig, groupId?: string, date?: string) =>
+  data.visits.filter((v) => visitGroup(data, config, v)?.id === groupId && v.status === "prevista" && (date ? v.date === date : v.date >= data.today));
 
 /** Las visitas siguen a sus entregas cuando la oficina crea, mueve o reasigna una. */
 export const withDeliveries = (source: PickupData, config: PickupConfig, deliveries: PickupData["deliveries"], at: string) =>

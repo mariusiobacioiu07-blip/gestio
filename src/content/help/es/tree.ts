@@ -3,13 +3,17 @@ import type { TreeNode } from "../../../features/help/types";
 const topics = { label: "Otros temas", node: "general" };
 /** Primeras preguntas según dónde se abre la ayuda. */
 export const roots: Record<string, string> = {
-  general: "general", entregas: "entregas", recogidas: "recogidas",
+  general: "general", configuracion: "configuracion", "configuracion.config": "configuracion", "configuracion.empresa": "configuracion.empresa", entregas: "entregas", recogidas: "recogidas",
   "entregas.config": "entregas.config", "entregas.empresa": "entregas.empresa", "entregas.trabajador": "entregas.trabajador", "entregas.almacen": "entregas.almacen",
   "recogidas.config": "recogidas.config", "recogidas.empresa": "recogidas.empresa", "recogidas.trabajador": "recogidas.trabajador", "recogidas.almacen": "recogidas.almacen",
 };
 export const tree: TreeNode[] = [
-  { id: "general", text: "¿Sobre qué necesitas ayuda?", options: [{ label: "Entregas", node: "entregas" }, { label: "Recogidas", node: "recogidas" }, { label: "Qué puedo probar", article: "general.demo" }, { label: "Precio y contratación", node: "general.contratar" }, { label: "Privacidad y datos", article: "general.datos" }] },
+  { id: "general", text: "¿Sobre qué necesitas ayuda?", options: [{ label: "Configurar mi empresa", node: "configuracion" }, { label: "Entregas", node: "entregas" }, { label: "Recogidas", node: "recogidas" }, { label: "Qué puedo probar", article: "general.demo" }, { label: "Precio y contratación", node: "general.contratar" }, { label: "Privacidad y datos", article: "general.datos" }] },
   { id: "general.contratar", text: "¿Qué quieres saber?", options: [{ label: "Si ya se puede contratar", article: "general.contratar" }, { label: "Cuánto costará", article: "general.precio" }, { label: "Conexión con otros programas", article: "general.integraciones" }, topics] },
+
+  { id: "configuracion", text: "Estás decidiendo cómo trabajará tu empresa. ¿Qué necesitas?", options: [{ label: "Contar cómo trabajo", node: "configuracion.situacion" }, { label: "Si puedo cambiarlo después", article: "configuracion.cambiar" }, { label: "Diferencia entre plantillas", article: "configuracion.plantillas" }, { label: "Asignar el trabajo de cada día", node: "configuracion.empresa" }, { label: "Hacer el recorrido", tour: "configuracion.inicio" }, topics] },
+  { id: "configuracion.situacion", text: "¿A cuál se parece tu empresa?", options: [{ label: "Van dos personas por vehículo", article: "configuracion.dos-personas" }, { label: "Trabajo con papeles y WhatsApp", article: "configuracion.papel-whatsapp" }, { label: "Solo quiero recibir fotos", article: "configuracion.solo-fotos" }, { label: "Que no escriban números", article: "configuracion.sin-numeros" }, { label: "Organizo por vehículo y conductor", article: "configuracion.vehiculo-conductor" }] },
+  { id: "configuracion.empresa", text: "Estás en el panel de tu empresa. ¿Qué quieres hacer?", options: [{ label: "Asignar el trabajo de hoy", article: "configuracion.diaria" }, { label: "Cambiar un vehículo o a una persona", article: "configuracion.sustituir" }, { label: "Cambiar la configuración", article: "configuracion.cambiar" }, { label: "Conocer el panel", tour: "configuracion.panel" }, topics] },
 
   { id: "entregas", text: "Entregas: ¿qué papel tienes?", options: [{ label: "Configuro la empresa", node: "entregas.config" }, { label: "Estoy en la oficina", node: "entregas.empresa" }, { label: "Reparto", node: "entregas.trabajador" }, { label: "Estoy en el almacén", node: "entregas.almacen" }, topics] },
   { id: "entregas.config", text: "Estás configurando Entregas. ¿Qué necesitas?", options: [{ label: "Que me recomiende algo", article: "entregas.recomendada" }, { label: "Elegir qué pruebas se piden", article: "entregas.requisitos" }, { label: "Repartir el trabajo", article: "entregas.asignar" }, { label: "Solo sustituir WhatsApp", article: "entregas.rapido" }, topics] },

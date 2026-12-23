@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Footprints, MapPin, Pause, Play, RotateCcw, SendHorizontal } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Info, MapPin, Pause, Play, RotateCcw, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -11,7 +11,7 @@ import { useHelp } from "./HelpProvider";
 import { HelpDialog } from "./HelpDialog";
 
 const statusText: Record<Status, string | undefined> = { disponible: undefined, simulado: "Simulado en la demostración", futuro: "Todavía no existe" };
-const moduleName: Record<ModuleId, string> = { general: "La web", entregas: "Entregas", recogidas: "Recogidas" };
+const moduleName: Record<ModuleId, string> = { general: "La web", configuracion: "Configuración de la empresa", entregas: "Entregas", recogidas: "Recogidas" };
 const viewName: Record<View, string> = { visitante: "Visitante", config: "Configuración", empresa: "Empresa", trabajador: "Trabajador", almacen: "Almacén" };
 
 export function Chat({ view, turns, setTurns }: { view: "preguntar" | "recorridos"; turns: Turn[]; setTurns: (turns: Turn[]) => void }) {
@@ -28,17 +28,18 @@ export function Chat({ view, turns, setTurns }: { view: "preguntar" | "recorrido
 }
 
 function Talk({ turns, setTurns }: { turns: Turn[]; setTurns: (turns: Turn[]) => void }) {
-  const { setActive, context } = useHelp();
+  const { setActive, context, now } = useHelp();
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (turns.length > 1) end.current?.scrollIntoView({ block: "start" }); }, [turns]);
-  const pick = (choice: Choice) => (choice.tour ? setActive({ kind: "tour", id: choice.tour, step: 0 }) : setTurns(choose(help, turns, choice)));
+  const pick = (choice: Choice) => (choice.tour ? setActive({ kind: "tour", id: choice.tour, step: 0 }) : setTurns(choose(help, turns, choice, now())));
   const current = turns.at(-1)!;
   return (
     <>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" role="log" aria-label="Conversación" tabIndex={0}>
         {turns.map((turn) => {
-          const { article } = turn;
+          const { article, option } = turn;
+          const place = article?.place ?? turn.place;
           const now = turn === current;
           return (
             <div key={turn.id} ref={now ? end : undefined} className="space-y-2">
@@ -47,10 +48,11 @@ function Talk({ turns, setTurns }: { turns: Turn[]; setTurns: (turns: Turn[]) =>
                 {article && turn.said !== article.question && <p className="font-bold">{article.question}</p>}
                 {turn.text.map((t) => <p key={t}>{t}</p>)}
                 {article && statusText[article.status] && <Badge tone={article.status === "futuro" ? "amber" : "blue"}>{statusText[article.status]}</Badge>}
-                {article && (article.place || article.tour) && (
+                {(place || article?.tour || option) && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {article.place && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setActive({ kind: "lugar", place: article.place! })}><MapPin className="size-4" aria-hidden="true" /> Llévame allí<span className="sr-only">: {article.place.label}</span></button>}
-                    {article.tour && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setActive({ kind: "tour", id: article.tour!, step: 0 })}><Footprints className="size-4" aria-hidden="true" /> Enséñame paso a paso</button>}
+                    {place && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setActive({ kind: "lugar", place })}><MapPin className="size-4" aria-hidden="true" /> Llévame allí<span className="sr-only">: {place.label}</span></button>}
+                    {option && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setActive({ kind: "opcion", id: option })}><Info className="size-4" aria-hidden="true" /> Explicación completa</button>}
+                    {article?.tour && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setActive({ kind: "tour", id: article.tour!, step: 0 })}><Footprints className="size-4" aria-hidden="true" /> Enséñame paso a paso</button>}
                   </div>
                 )}
               </div>
@@ -70,7 +72,7 @@ function Talk({ turns, setTurns }: { turns: Turn[]; setTurns: (turns: Turn[]) =>
             <button type="button" onClick={() => setTurns(startChat(help, context))} className="inline-flex min-h-11 items-center gap-1"><RotateCcw className="size-4" aria-hidden="true" /> Empezar de nuevo</button>
           </div>
         )}
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setTurns(ask(help, helpIndex, turns, text, context)); setText(""); }}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setTurns(ask(help, helpIndex, turns, text, now())); setText(""); }}>
           <input aria-label="Escribe tu pregunta" placeholder="Escribe tu pregunta" maxLength={300} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-base" />
           <button type="submit" aria-label="Preguntar" className={buttonClass("primary", "sm")}><SendHorizontal className="size-5" aria-hidden="true" /></button>
         </form>
@@ -81,7 +83,7 @@ function Talk({ turns, setTurns }: { turns: Turn[]; setTurns: (turns: Turn[]) =>
 
 function TourList() {
   const { setActive, context, progress } = useHelp();
-  const order = (["general", "entregas", "recogidas"] as ModuleId[]).sort((a, b) => Number(b === context.module) - Number(a === context.module));
+  const order = (["general", "configuracion", "entregas", "recogidas"] as ModuleId[]).sort((a, b) => Number(b === context.module) - Number(a === context.module));
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" tabIndex={0} role="region" aria-label="Lista de recorridos">
       {order.map((module) => (

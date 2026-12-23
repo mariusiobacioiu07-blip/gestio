@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { Assignments } from "@/components/assign/Assignments";
-import { crewOf, moveWork, openWork, shifts, uses } from "@/features/deliveries/assign";
+import { crewOf, isDue, isUnassigned, moveWork, placeWork, shifts, uses } from "@/features/deliveries/assign";
 import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
 import { actionLabel, docStatus, filePath, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
 import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
@@ -24,7 +24,7 @@ type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado"
 const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "", shift: "", warehouse: "", branch: "", zone: "" };
 
 /** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
-export function CompanyView({ embedded = false }: { embedded?: boolean }) {
+export function CompanyView({ embedded = false, paused = false }: { embedded?: boolean; /** Funcionalidad desactivada: se consulta y se termina lo que hay, sin crear nada nuevo. */ paused?: boolean }) {
   const { server, config, office } = useDeliveries();
   const [section, setSection] = useState<Section>("entregas");
   const [quick, setQuick] = useState<Quick>("todas");
@@ -72,7 +72,7 @@ export function CompanyView({ embedded = false }: { embedded?: boolean }) {
     .filter((s) => !text || [shop(s).name, shop(s).address, ...s.docs.flatMap((d) => [d.invoiceRef, d.orderRef, d.noteRef])].join(" ").toLowerCase().includes(text))
     .filter((s) => !filters.worker || group(s)?.members.includes(filters.worker))
     .filter((s) => !filters.vehicle || group(s)?.vehicleId === filters.vehicle)
-    .filter((s) => !filters.group || (s.assigned[unit] ?? "ninguno") === filters.group)
+    .filter((s) => !filters.group || (isUnassigned(server, config, s) ? "ninguno" : s.assigned[unit]) === filters.group)
     .filter((s) => !filters.date || s.date === filters.date)
     .filter((s) => !filters.shift || group(s)?.shift === filters.shift)
     .filter((s) => !filters.warehouse || group(s)?.warehouseId === filters.warehouse)
@@ -110,7 +110,7 @@ export function CompanyView({ embedded = false }: { embedded?: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight">Panel de empresa</h1>
-        <div className="flex flex-wrap gap-2" data-tour="alta">
+        <div className="flex flex-wrap gap-2" data-tour="alta" hidden={paused}>
           {canCreate && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("new")}><Plus className="size-4" aria-hidden="true" /> Nueva entrega</button>}
           {canImport && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("import")}><Upload className="size-4" aria-hidden="true" /> Importar</button>}
           {config.autoAssign && (
@@ -160,7 +160,9 @@ export function CompanyView({ embedded = false }: { embedded?: boolean }) {
         { id: "automatizaciones", label: "Reglas" },
       ]} /></div>
 
-      {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega" work={(id, date) => openWork(server, unit, id, date).length} onMove={(from, to, date) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date))} />}
+      {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega"
+        work={(id, date) => server.stops.filter((s) => (id ? s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date }))}
+        onMove={(from, to, date, only) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => placeWork(d, config, id, to, nowIso(d.today)))} />}
       {section === "entregas" && (
         <>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-tour="cifras">

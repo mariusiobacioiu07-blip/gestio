@@ -6,13 +6,14 @@ import { buttonClass } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 
 /** Armazón de una demostración interactiva: barra, perspectivas, reinicio y aviso. */
-export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, onReset, children }: {
+export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, onReset, note = "Datos ficticios. Todo ocurre en tu navegador: no se envía nada y la demostración se pierde al recargar.", children }: {
   name: string;
   backHref: string;
   tabs: { id: T; label: string; icon: React.ComponentType<{ className?: string }> }[];
   tab: T;
   onTab: (tab: T) => void;
   onReset: () => void;
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -29,7 +30,7 @@ export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, 
             <a href={backHref} className={buttonClass("outline", "sm")}>Salir</a>
           </div>
         </div>
-        <nav aria-label="Perspectivas de la demostración" className="container-page">
+        {tabs.length > 0 && <nav aria-label="Perspectivas de la demostración" className="container-page">
           <ul className="flex gap-1 overflow-x-auto">
             {tabs.map(({ id, label, icon: Icon }) => (
               <li key={id} className="flex-1 sm:flex-none">
@@ -41,11 +42,11 @@ export function DemoShell<T extends string>({ name, backHref, tabs, tab, onTab, 
               </li>
             ))}
           </ul>
-        </nav>
+        </nav>}
       </header>
       <main id="contenido" className="container-page pt-3 pb-28">
         <p className="mb-4 text-sm text-ink-500">
-          Datos ficticios. Todo ocurre en tu navegador: no se envía nada y la demostración se pierde al recargar.
+          {note}
         </p>
         <Welcome />
         {children}

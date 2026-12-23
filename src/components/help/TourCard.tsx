@@ -13,7 +13,7 @@ import { Spotlight } from "./Spotlight";
 
 /** Recorrido guiado sobre la interfaz real. «Siguiente» funciona siempre, se haya practicado o no. */
 export function TourCard({ tour, index }: { tour: Tour; index: number }) {
-  const { setActive, updateProgress, screen, goToStep } = useHelp();
+  const { setActive, updateProgress, screen, goToStep, phase } = useHelp();
   const router = useRouter();
   const step = tour.steps[index];
   const last = index === tour.steps.length - 1;
@@ -49,7 +49,18 @@ export function TourCard({ tour, index }: { tour: Tour; index: number }) {
       if (el) bringIntoView(el);
     });
     return () => { cancelled = true; };
-  }, [step, tour.href, screen, goToStep, router]);
+    // El paso se vuelve a crear en cada pintado, pero no cambia mientras no cambie su posición.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour.id, index, tour.href, screen, goToStep, router]);
+
+  // Durante el primer acceso, el recorrido acompaña: si la persona pasa de fase, la explicación la sigue.
+  const seen = useRef(phase);
+  useEffect(() => {
+    if (phase === seen.current) return;
+    seen.current = phase;
+    const next = tour.steps.findIndex((s, i) => i > index && s.phase === phase);
+    if (step.phase && phase !== step.phase && next > 0) actions.current.go(next);
+  }, [phase, tour.steps, index, step.phase]);
 
   // Al practicar la acción, el recorrido sigue solo.
   useEffect(() => {
@@ -62,7 +73,8 @@ export function TourCard({ tour, index }: { tour: Tour; index: number }) {
     };
     document.addEventListener("click", onClick, true);
     return () => { clearTimeout(timer); document.removeEventListener("click", onClick, true); };
-  }, [step, index, last]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour.id, index, last]);
 
   return (
     <>

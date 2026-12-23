@@ -11,7 +11,7 @@ import { actions, triggers } from "@/features/pickups/config";
 import { attemptTitle } from "@/features/pickups/files";
 import { Assignments } from "@/components/assign/Assignments";
 import { dayText, daysBetween, nextAction, nowIso, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
-import { moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
+import { changeCrews, moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
 import { approveBatch, closeIncident, retrySend } from "@/features/pickups/service";
 import { usePickups } from "@/features/pickups/store";
 import type { Order, Visit } from "@/features/pickups/types";
@@ -23,7 +23,7 @@ import { openRequests, Requests, ReviewSection, toReview } from "./Review";
 type Section = "ordenes" | "asignaciones" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos";
 
 /** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
-export function CompanyView({ embedded = false }: { embedded?: boolean }) {
+export function CompanyView({ embedded = false, paused = false }: { embedded?: boolean; /** Funcionalidad desactivada: se consulta y se termina lo que hay, sin crear nada nuevo. */ paused?: boolean }) {
   const { server, config } = usePickups();
   const [section, setSection] = useState<Section>("ordenes");
   const [open, setOpen] = useState<string>();
@@ -42,7 +42,7 @@ export function CompanyView({ embedded = false }: { embedded?: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold tracking-tight">Recogidas de la empresa</h1>
-        <div className="flex flex-wrap gap-2" data-tour="alta">
+        <div className="flex flex-wrap gap-2" data-tour="alta" hidden={paused}>
           {config.shared.intro.includes("manual") && <button type="button" className={buttonClass("primary", "sm")} onClick={() => setSheet("nueva")}><Plus className="size-4" aria-hidden="true" /> Nueva orden</button>}
           {config.shared.intro.some((m) => m !== "manual") && <button type="button" className={buttonClass("soft", "sm")} onClick={() => setSheet("importar")}><Upload className="size-4" aria-hidden="true" /> Importar</button>}
         </div>
@@ -142,8 +142,9 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
 export function PickupAssignments() {
   const { server, config, office } = usePickups();
   return (
-    <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => ({ ...d, deliveries: change(d.deliveries) }))}
-      work={(id, date) => openVisits(server, config, id, date)} onMove={(from, to, date) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date))} />
+    <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => changeCrews(d, config, change))}
+      work={(id, date) => openVisits(server, config, id, date).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date }))}
+      onMove={(from, to, date, only) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => reassignVisit(d, config, id, to, nowIso(d.today)))} />
   );
 }
 
@@ -174,7 +175,7 @@ function VisitsSection() {
             return (
               <li key={v.id} className="space-y-2 rounded-xl border border-line p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b>{shop.name}</b><Badge tone={v.status === "prevista" ? "blue" : "neutral"}>{visitStatus[v.status]}</Badge></div>
-                <p>{dayText(v.date)} {config.modules.entregas && (v.stopId ? " · con entrega" : " · sin entrega")} · {tasks.length ? `recoger ${tasks.map((o) => o.code).join(", ")}` : "nada por recoger"}</p>
+                <p>{dayText(v.date)} {(config.modules.entregas || v.stopId) && (v.stopId ? " · con entrega" : " · sin entrega")} · {tasks.length ? `recoger ${tasks.map((o) => o.code).join(", ")}` : "nada por recoger"}</p>
                 {v.status === "prevista" ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <select className={`${inputClass} min-w-0 flex-1`} aria-label={`Quién va a ${name}`} value={v.assigned[unit] ?? ""} onChange={(e) => office((d) => reassignVisit(d, config, v.id, e.target.value || undefined, nowIso(d.today)))}><option value="">Sin asignar</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
@@ -196,7 +197,7 @@ function SendsSection() {
   const sends = box === "internos" ? server.sends : box === "tienda" ? server.receipts : server.deliveries.sends;
   return (
     <Panel title="Envíos (simulados)" action={<InfoTip id="recogidas.envios" />}>
-      <Segmented label="Tipo de envío" value={box} onChange={setBox} options={[{ id: "internos", label: `Expediente interno (${server.sends.length})` }, { id: "tienda", label: `Copias para la tienda (${server.receipts.length})` }, ...(config.modules.entregas ? [{ id: "entregas" as const, label: `Entregas (${server.deliveries.sends.length})` }] : [])]} />
+      <Segmented label="Tipo de envío" value={box} onChange={setBox} options={[{ id: "internos", label: `Expediente interno (${server.sends.length})` }, { id: "tienda", label: `Copias para la tienda (${server.receipts.length})` }, ...(config.modules.entregas || server.deliveries.sends.length ? [{ id: "entregas" as const, label: `Entregas (${server.deliveries.sends.length})` }] : [])]} />
       <div className="my-3"><Choice checked={failSend} onChange={setFailSend} label="Simular que falla el próximo envío" hint="Quedará en error y podrás reintentarlo sin duplicarlo." /></div>
       {sends.length ? <SendList sends={sends} nameOf={destinationName} onRetry={(id) => office((d) => retrySend(d, id, nowIso(d.today)))} onApprove={(first) => office((d) => approveBatch(d, first.batch, nowIso(d.today)))} /> : <p className="text-sm text-ink-500">{box === "tienda" ? "Ninguna. Se activan en Configurar, al elegir correo o WhatsApp de la tienda." : "Todavía no hay envíos."}</p>}
     </Panel>
