@@ -1,21 +1,7 @@
-import { FileClock } from "lucide-react";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Eyebrow } from "@/components/ui/SectionHeading";
 
 export type LegalSection = { id: string; title: string; content: React.ReactNode };
-
-/** Aviso visible de contenido que falta o que debe revisar un profesional. */
-export function Pending({ children }: { children: React.ReactNode }) {
-  return (
-    <div role="note" className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-[0.95rem] text-amber-950">
-      <FileClock className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-      <p>
-        <strong className="font-bold">Pendiente de revisión: </strong>
-        {children}
-      </p>
-    </div>
-  );
-}
 
 export function LegalPage({ title, sections }: { title: string; sections: LegalSection[] }) {
   return (
@@ -24,7 +10,7 @@ export function LegalPage({ title, sections }: { title: string; sections: LegalS
         <div className="container-page py-12 lg:py-16">
           <Eyebrow>Legal</Eyebrow>
           <h1 className="mt-3 text-[clamp(2rem,8vw,3.5rem)] leading-tight font-extrabold tracking-[-0.04em]">{title}</h1>
-          <p className="mt-3 text-ink-700">Borrador de diciembre de 2026, pendiente de revisión legal.</p>
+          <p className="mt-3 text-ink-700">Documento provisional, pendiente de finalización. Última actualización: diciembre de 2026.</p>
         </div>
       </div>
 

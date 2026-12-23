@@ -2,7 +2,6 @@ import { Check } from "lucide-react";
 import { buttonClass } from "@/components/ui/Button";
 import { ComingSoonButton } from "@/components/ui/ComingSoon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { site } from "@/content/site";
 
 const plans = [
   { name: "Inicial", audience: "Para equipos pequeños", items: ["Entregas y recogidas", "Incidencias y fotografías", "Aplicación para trabajadores"] },
@@ -35,7 +34,6 @@ export function Pricing() {
                 notice={{
                   title: `Plan ${plan.name} en preparación`,
                   message: "Aún no se puede contratar ni reservar. No hay ningún cobro asociado.",
-                  link: { href: site.contactHref, label: "Contactar" },
                 }}
                 className={buttonClass(plan.featured ? "primary" : "soft", "md", "mt-8 w-full")}
               >

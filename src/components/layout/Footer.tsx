@@ -20,7 +20,6 @@ const columns: { title: string; items: Item[] }[] = [
       { label: "Contacto", href: site.contactHref },
       { label: "Ayuda", notice: notices.help },
       { label: "Preguntas frecuentes", href: "/#preguntas" },
-      { label: "Herramientas gratuitas", href: site.freeToolsHref },
     ],
   },
   {
@@ -29,7 +28,7 @@ const columns: { title: string; items: Item[] }[] = [
       { label: "Aviso legal", href: "/aviso-legal" },
       { label: "Política de privacidad", href: "/privacidad" },
       { label: "Política de cookies", href: "/cookies" },
-      { label: "Términos y condiciones", notice: notices.terms },
+      { label: "Términos y condiciones", href: "/terminos" },
     ],
   },
 ];

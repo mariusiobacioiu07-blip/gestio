@@ -7,9 +7,6 @@ export const site = {
   description:
     "Plataforma en desarrollo para gestionar entregas, recogidas, incidencias y documentación de equipos en ruta.",
   contactHref: "/contacto",
-  /** Servicio que entrega los mensajes del formulario de contacto (el que ya se usaba). */
-  formEndpoint: "https://formspree.io/f/xvznvakw",
-  freeToolsHref: "/herramientas.html",
 };
 
 // Con "/" delante para que funcionen desde cualquier página.
@@ -22,8 +19,6 @@ export const navigation = [
   { href: "/contacto", label: "Contacto" },
 ];
 
-const contactLink = { href: site.contactHref, label: "Contactar" };
-
 export const notices = {
   demo: {
     title: "La demo todavía no está disponible",
@@ -35,19 +30,14 @@ export const notices = {
     title: "La prueba gratuita todavía no está abierta",
     message:
       "El registro de empresas está en preparación. No se recoge ningún dato ni se crea ninguna cuenta desde este botón.",
-    link: contactLink,
   },
   login: {
     title: "Inicio de sesión en preparación",
     message: "Las cuentas de empresa y de trabajador aún no existen. Este acceso se activará más adelante.",
   },
-  terms: {
-    title: "Términos y condiciones en preparación",
-    message: "Se publicarán antes de ofrecer cualquier suscripción.",
-  },
   help: {
     title: "Centro de ayuda en preparación",
-    message: "Mientras tanto puedes consultar las preguntas frecuentes o escribirnos.",
-    link: contactLink,
+    message: "Mientras tanto puedes consultar las preguntas frecuentes.",
+    link: { href: "/#preguntas", label: "Ver preguntas" },
   },
 } satisfies Record<string, Notice>;

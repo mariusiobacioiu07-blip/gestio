@@ -6,7 +6,7 @@ import { Eyebrow } from "@/components/ui/SectionHeading";
 
 export const metadata: Metadata = {
   title: "Contacto — Gestio",
-  description: "Cuéntanos cómo trabaja tu equipo y qué necesita tu empresa.",
+  description: "Página de contacto de Gestio. El formulario todavía no está operativo.",
   alternates: { canonical: "/contacto" },
 };
 
@@ -28,7 +28,7 @@ export default function Page() {
               <span className="block text-brand-600">trabaja tu equipo.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-700">
-              Gestio está en desarrollo. Escríbenos si quieres saber más o explicarnos qué necesita tu empresa.
+              Gestio está en desarrollo. Desde aquí podrás contarnos qué necesita tu empresa.
             </p>
             <ul className="mt-9 space-y-5">
               {hints.map(({ icon: Icon, title, text }) => (

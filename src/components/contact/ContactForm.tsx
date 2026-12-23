@@ -1,77 +1,47 @@
 "use client";
 
-import { Check, CircleAlert, Send } from "lucide-react";
+import { Info, Send } from "lucide-react";
 import { useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
-import { site } from "@/content/site";
 
 const field =
   "mt-2 w-full rounded-xl border border-line bg-snow px-4 py-3 text-base text-ink-900 transition-colors " +
   "placeholder:text-ink-500/70 hover:border-ink-500/50 focus:border-brand-600 focus:bg-white";
 
+/**
+ * Demostración visual: no envía ni guarda nada. Los campos no tienen "name" y no hay botón
+ * de envío, así que el navegador tampoco puede enviarlos sin JavaScript.
+ */
 export function ContactForm() {
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-
-  async function send(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setStatus("sending");
-    try {
-      const response = await fetch(site.formEndpoint, {
-        method: "POST",
-        body: new FormData(form),
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) throw new Error(String(response.status));
-      form.reset();
-      setStatus("sent");
-    } catch {
-      setStatus("error");
-    }
-  }
-
-  if (status === "sent") {
-    return (
-      <div role="status" className="py-8 text-center">
-        <span className="mx-auto grid size-16 place-items-center rounded-full bg-ok text-white">
-          <Check className="size-8" strokeWidth={3} aria-hidden="true" />
-        </span>
-        <h2 className="mt-5 text-2xl font-extrabold tracking-tight">Mensaje enviado</h2>
-        <p className="mt-2 text-ink-500">Gracias por escribirnos. Te responderemos al correo que has indicado.</p>
-        <button type="button" onClick={() => setStatus("idle")} className={buttonClass("soft", "md", "mt-6")}>
-          Escribir otro mensaje
-        </button>
-      </div>
-    );
-  }
+  const [tried, setTried] = useState(false);
 
   return (
-    // action y method permiten enviar el formulario aunque no cargue JavaScript.
-    <form action={site.formEndpoint} method="POST" onSubmit={send} className="space-y-5">
+    <form onSubmit={(event) => event.preventDefault()} className="space-y-5">
+      <p className="flex gap-3 rounded-xl bg-mist p-4 text-[0.95rem] text-ink-700">
+        <Info className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" />
+        El formulario todavía no está operativo: no envía ni guarda lo que escribas.
+      </p>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="font-semibold">
           Nombre
-          <input className={field} name="name" autoComplete="name" required />
+          <input className={field} autoComplete="off" />
         </label>
         <label className="font-semibold">
           Correo electrónico
-          <input className={field} name="email" type="email" autoComplete="email" required />
+          <input className={field} type="email" autoComplete="off" />
         </label>
       </div>
       <label className="block font-semibold">
         Asunto <span className="font-normal text-ink-500">(opcional)</span>
-        <input className={field} name="subject" />
+        <input className={field} autoComplete="off" />
       </label>
       <label className="block font-semibold">
         Mensaje
-        <textarea className={`${field} min-h-36 resize-y`} name="message" required />
+        <textarea className={`${field} min-h-36 resize-y`} />
       </label>
 
-      {/* Trampa para robots: las personas no ven este campo. */}
-      <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-
       <label className="flex items-start gap-3 text-[0.95rem] text-ink-700">
-        <input type="checkbox" name="privacidad" required className="mt-1 size-5 shrink-0 accent-brand-600" />
+        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-brand-600" />
         <span>
           He leído la{" "}
           <a href="/privacidad" className="font-semibold text-brand-600 underline underline-offset-2">
@@ -81,17 +51,14 @@ export function ContactForm() {
         </span>
       </label>
 
-      {status === "error" && (
-        <p role="alert" className="flex gap-3 rounded-xl bg-red-50 p-4 text-red-800">
-          <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          No se ha podido enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.
-        </p>
-      )}
-
-      <button type="submit" disabled={status === "sending"} className={buttonClass("primary", "md", "w-full disabled:opacity-60 sm:w-auto")}>
-        {status === "sending" ? "Enviando…" : "Enviar mensaje"}
+      <button type="button" onClick={() => setTried(true)} className={buttonClass("primary", "md", "w-full sm:w-auto")}>
+        Enviar mensaje
         <Send className="size-5" aria-hidden="true" />
       </button>
+
+      <p role="status" className="font-semibold text-brand-700 empty:hidden">
+        {tried ? "No se ha enviado nada: el formulario todavía no está operativo." : ""}
+      </p>
     </form>
   );
 }

@@ -1,87 +1,49 @@
 import type { Metadata } from "next";
-import { LegalPage, Pending, type LegalSection } from "@/components/legal/LegalPage";
+import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
 import { owner } from "@/content/legal";
 
 export const metadata: Metadata = {
   title: "Aviso legal — Gestio",
-  description: "Titular, objeto y condiciones de uso de gestio.com.es.",
+  description: "Titular y condiciones de este sitio web de Gestio.",
   alternates: { canonical: "/aviso-legal" },
 };
 
 const sections: LegalSection[] = [
   {
     id: "titular",
-    title: "1. Titular del sitio web",
+    title: "1. Titular del sitio",
     content: (
       <>
         <p>
-          El sitio web gestio.com.es es operado a título personal por {owner.name}, con domicilio en {owner.location} (en adelante, «el Titular»). Para cualquier consulta legal puedes escribir a{" "}
-          <a href={`mailto:${owner.email}`}>{owner.email}</a> o usar el <a href="/contacto">formulario de contacto</a>.
+          gestio.com.es es el sitio web de presentación de Gestio. Su titular es {owner.name}, con domicilio en {owner.location}.
         </p>
-        <p>El acceso y uso de este sitio implica la aceptación de las condiciones recogidas en este aviso legal.</p>
-        <Pending>
-          faltan datos identificativos que la normativa (entre ella, la LSSI) puede exigir, como el NIF y el domicilio completo, y confirmar la forma jurídica con la que se comercializará Gestio.
-        </Pending>
+        <p>Los datos identificativos completos y el correo de contacto se incorporarán antes de finalizar este documento.</p>
       </>
     ),
   },
   {
-    id: "objeto",
-    title: "2. Objeto y naturaleza del servicio",
+    id: "proyecto",
+    title: "2. Estado del proyecto",
     content: (
-      <>
-        <p>
-          gestio.com.es presenta Gestio, una plataforma de gestión para empresas que está en desarrollo y todavía no se puede contratar.
-        </p>
-        <p>
-          El sitio ofrece además herramientas web gratuitas de generación de documentos (facturas, albaranes, presupuestos, nóminas y similares) para autónomos y pequeñas empresas, sin necesidad de registro. Los datos introducidos en esas herramientas se procesan en el navegador del usuario y los PDF se generan en su dispositivo.
-        </p>
-        <Pending>
-          el sitio también tiene a la venta una plantilla de Excel con pago a través de Stripe. Faltan sus condiciones de venta, entrega, desistimiento y reembolso.
-        </Pending>
-      </>
+      <p>
+        Gestio es una plataforma en desarrollo. Todavía no se puede contratar, no admite registros y no hay pagos. Las funciones y pantallas que se muestran son las previstas y pueden cambiar; los datos que aparecen en las maquetas son ficticios.
+      </p>
     ),
   },
   {
-    id: "propiedad",
-    title: "3. Propiedad intelectual",
+    id: "contenidos",
+    title: "3. Contenidos",
     content: (
       <>
-        <p>
-          El diseño, código fuente, textos y elementos visuales de gestio.com.es son propiedad del Titular y están protegidos por la legislación española e internacional sobre propiedad intelectual.
-        </p>
-        <p>
-          Queda prohibida su reproducción total o parcial, distribución, transformación o comunicación pública sin autorización expresa del Titular, salvo para uso personal y privado.
-        </p>
-        <p>Los documentos PDF generados por el usuario con sus propios datos son de su exclusiva propiedad.</p>
-        <Pending>confirmar los derechos y licencias de las fotografías e ilustraciones de la página comercial.</Pending>
-      </>
-    ),
-  },
-  {
-    id: "responsabilidad",
-    title: "4. Exclusión de responsabilidad",
-    content: (
-      <>
-        <p>Las herramientas gratuitas tienen carácter meramente orientativo. El Titular no se responsabiliza de:</p>
-        <ul>
-          <li>La validez legal, fiscal o laboral de los documentos generados para casos concretos. Se recomienda consultar con un asesor fiscal o laboral ante cualquier duda.</li>
-          <li>Errores en los cálculos derivados de datos incorrectos introducidos por el usuario.</li>
-          <li>Cambios normativos que puedan afectar a los tipos impositivos, tramos o porcentajes mostrados en las herramientas.</li>
-          <li>Interrupciones en la disponibilidad del servicio por causas técnicas o de mantenimiento.</li>
-        </ul>
-        <p>Las funciones de Gestio que se describen en este sitio son previstas y pueden cambiar durante el desarrollo.</p>
+        <p>La información de este sitio es orientativa y no constituye una oferta comercial ni un compromiso de disponibilidad.</p>
+        <p>Los contenidos no pueden reproducirse con fines comerciales sin autorización del titular o de quien tenga los derechos sobre ellos.</p>
       </>
     ),
   },
   {
     id: "legislacion",
-    title: "5. Legislación aplicable",
-    content: (
-      <p>
-        Este aviso legal se rige por la legislación española. Para cualquier controversia derivada del uso del sitio, las partes se someten a los juzgados y tribunales del domicilio del Titular, salvo que la normativa de protección al consumidor establezca otro fuero.
-      </p>
-    ),
+    title: "4. Legislación aplicable",
+    content: <p>Este aviso legal se rige por la legislación española.</p>,
   },
 ];
 

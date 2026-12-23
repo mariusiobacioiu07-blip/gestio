@@ -11,11 +11,11 @@ export function Contact() {
             Cuéntanos cómo trabaja tu equipo
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-slate-300">
-            Gestio está en desarrollo. Si quieres saber más o explicarnos qué necesita tu empresa, escríbenos.
+            Gestio está en desarrollo. El formulario de contacto todavía no está operativo.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <a href={site.contactHref} className={buttonClass("primary", "md")}>
-              Contactar
+              Ver contacto
               <ArrowRight className="size-5" aria-hidden="true" />
             </a>
           </div>

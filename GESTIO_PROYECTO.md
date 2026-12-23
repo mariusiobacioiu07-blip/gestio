@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 1 publicada en producción
+Última actualización: 23-12-2026 · Limpieza de la web anterior, pendiente de aprobación
 
 ## Normas de trabajo
 
@@ -31,17 +31,23 @@ Componentes previstos:
 
 ## Estado actual
 
-- **Fase 1:** completada y pendiente de revisión del propietario. Incluye inicio, contacto, aviso
-  legal, privacidad y cookies con la misma identidad. El diseño de la portada ya está aprobado.
-- **Fase 2:** definida a grandes rasgos, **no autorizada**.
-- **Rama de trabajo:** `claude/focused-mayer-4fkokx`.
-- **Producción:** el propietario autorizó el 23-12-2026 publicar la web nueva en `main`
-  (gestio.com.es), aun con tareas de la lista "Antes de publicar" sin resolver. La web anterior es
-  el commit `f6c459a`; se puede restaurar con "Instant Rollback" en Vercel. Cada publicación
-  posterior en `main` necesita una autorización nueva.
+- **Fase 1:** publicada en producción el 23-12-2026.
+- **Limpieza de la web anterior:** hecha en la rama `claude/focused-mayer-4fkokx`, **pendiente de
+  aprobación**. Mientras no se publique, gestio.com.es sigue sirviendo las páginas antiguas.
+- **Producción:** `main` (commit `f023ccc`). Cada publicación necesita una autorización nueva.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
-- **No existe todavía:** base de datos de Gestio, autenticación, registro, paneles, PWA ni pagos
-  de suscripción.
+- **Fase 2:** **no autorizada**.
+- **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
+  paneles, PWA, pagos ni almacenamiento.
+
+## Metodología
+
+1. Primero se desarrolla **visualmente** toda la plataforma, con sus pantallas interiores y
+   navegación, usando datos ficticios.
+2. Después se conectan los servicios reales: bases de datos, autenticación, pagos, correo,
+   Cloudflare y almacenamiento.
+
+No se contratan ni configuran servicios nuevos por ahora.
 
 ## Arquitectura y tecnologías
 
@@ -55,35 +61,26 @@ Componentes previstos:
 | Alojamiento | Vercel (`vercel.json` fija `framework: nextjs`) |
 | Node | 20.9 o superior |
 
-- Las cinco páginas públicas se generan como HTML estático y comparten armazón
-  (`components/layout/SiteShell.tsx`): mismo encabezado, navegación y pie.
-- El formulario de contacto envía a Formspree (el mismo formulario que ya se usaba), sin scripts
-  externos.
+- Todas las páginas se generan como HTML estático y comparten armazón
+  (`components/layout/SiteShell.tsx`). No hay funciones de servidor.
+- El formulario de contacto es una demostración: no envía ni guarda nada.
+- Sin publicidad, analítica, cookies, base de datos ni servicios externos.
 - Textos y listas separados de la presentación (`src/content/`).
 - Lo que aún no existe abre un único diálogo "En preparación".
-- Las páginas nuevas no cargan publicidad, analítica ni cookies, y no hay base de datos.
-
-Heredado de la web anterior (se mantiene mientras existan esas páginas):
-
-- `src/pages/api/producto.js` y `verificar-pago.js` (Supabase y Stripe), sin cambios de código.
-- Variables de entorno en Vercel: `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`.
 
 ## Estructura de archivos
 
 ```
 GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
-src/app/                  Rutas: inicio, contacto, aviso-legal, privacidad y cookies
+src/app/                  Inicio, contacto, aviso-legal, privacidad, cookies, terminos y 404
 src/assets/               Fotografía principal
 src/components/layout/    Armazón común, cabecera y pie
 src/components/sections/  Una sección de la portada por archivo
-src/components/contact/   Formulario de contacto
-src/components/legal/     Plantilla legal y aviso "Pendiente de revisión"
+src/components/contact/   Formulario de contacto (demostración)
+src/components/legal/     Plantilla de las páginas legales
 src/components/ui/        Logotipo, botones, encabezados y aviso "En preparación"
-src/content/              Menú, funciones, sectores, preguntas y datos del titular
-src/pages/api/            Funciones de servidor heredadas
-public/                   Herramientas gratuitas (HTML heredado)
+src/content/              Menú, funciones, sectores, preguntas y titular
 ```
 
 Orden de la portada: Hero, Funcionalidades, Cómo funciona, Sectores, Aplicación móvil, Panel
@@ -141,60 +138,55 @@ Ninguna está desarrollada. Las seis primeras se muestran de entrada.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Web comercial: inicio, contacto y páginas legales | Completada, pendiente de aprobación |
-| 2 | Inicio de la plataforma, priorizando el reparto | Sin autorizar |
-| 3 en adelante | Resto de módulos, de forma progresiva | Sin definir |
-
-**Decisión del propietario sobre la fase 2:**
+| 1 | Web comercial y páginas legales | Publicada |
+| 2 | Plataforma visual con datos ficticios, priorizando el reparto | Sin autorizar |
+| 3 | Conexión de servicios reales | Sin autorizar |
 
 - Se mantienen las 18 funcionalidades.
 - Gestio es una plataforma modular y configurable para distintos sectores.
-- Las funciones se desarrollan progresivamente, primero las relacionadas con el reparto.
-- Se conserva una arquitectura universal: el reparto no puede condicionar el núcleo.
-
-**Propuesta técnica para la fase 2, no aprobada:**
-
-1. Núcleo común, independiente del sector: empresas (separación estricta de datos), usuarios,
-   roles y activación de módulos por empresa.
-2. Primeros módulos: entregas, recogidas, incidencias, fotografías y firmas.
-3. Panel de empresa mínimo y PWA de trabajador para esos módulos.
-
-Antes de construirlo conviene contrastar esos módulos con varias empresas de reparto reales.
+- El reparto se desarrolla primero, pero no puede condicionar el núcleo común.
+- Conviene contrastar los primeros módulos con varias empresas de reparto reales.
 
 ## Decisiones tomadas
 
 - Los textos y el menú siguen la especificación escrita; la imagen de referencia manda en el estilo.
-- Sin precios ni pagos en Gestio. Los nombres y contenidos de los planes son provisionales.
-- La web no menciona la versión anterior: el cliente nuevo no la conoce.
-- Las herramientas gratuitas se mantienen **provisionalmente**, sin rediseñar, enlazadas solo en
-  el pie y fuera del sitemap. Probablemente se eliminen antes del lanzamiento.
+- Sin precios ni pagos. Los nombres y contenidos de los planes son provisionales.
+- **La web anterior se elimina por completo** (herramientas, plantilla Excel, AdSense, Cloudflare
+  Web Analytics, Stripe, Supabase y Formspree). Solo se conserva el dominio. Las cuentas y bases
+  de datos externas no se han tocado.
+- Las direcciones antiguas responden 404. Única excepción: `/index.html` lleva a la portada.
+- Los textos legales son nuevos y provisionales. No llevan correo hasta que exista uno de empresa.
+  Conservan el nombre y la ciudad del titular.
 - La fotografía actual es provisional.
 - La maqueta del móvil usa proporciones de iPhone (9:19).
-- `/index.html` redirige (307) a `/herramientas.html` porque las herramientas enlazan así.
-- "Contacto" del menú abre la página `/contacto`. Las direcciones antiguas terminadas en `.html`
-  redirigen (307).
-- Los textos legales conservan los datos que ya estaban publicados; no se ha añadido ningún dato
-  del titular. Lo que falta está marcado en cada página como "Pendiente de revisión".
-- Términos y condiciones no tiene página: el enlace muestra "En preparación".
 
 ## Tareas pendientes
 
-Pendiente desde antes de publicar (la web ya está publicada, así que es prioritario):
+### En paneles externos (las hace el propietario)
 
+- [ ] **Stripe: desactivar los enlaces de pago de la plantilla Excel.** Sin la función de entrega,
+      quien pague desde un enlace antiguo no recibirá el archivo.
+- [ ] Revisar si algún comprador anterior necesita que se le envíe el archivo.
+- [ ] Vercel: borrar `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y
+      `STRIPE_SECRET_KEY`, **después** de publicar la limpieza.
+- [ ] Formspree: desactivar el formulario antiguo (su identificador sigue en el historial de Git).
+- [ ] Cloudflare: comprobar que no haya analítica de inserción automática en el dominio.
+- [ ] Search Console: pedir la retirada de las direcciones antiguas si siguen apareciendo.
+
+### Legal (revisión profesional antes de ofrecer el servicio)
+
+- [ ] NIF, domicilio completo y forma jurídica del titular.
+- [ ] Correo de empresa en aviso legal y privacidad: ahora **no hay ninguna vía de contacto**.
+- [ ] Base jurídica y conservación de datos; contrato de encargo y transferencias con Vercel.
+- [ ] Tratamiento de datos de la plataforma y del formulario, antes de activarlos.
+- [ ] Términos de contratación y uso, antes de abrir registro o suscripciones.
+
+### Producto y diseño
+
+- [ ] Activar el envío del formulario de contacto.
 - [ ] Foto definitiva: mínimo 1600 px de ancho y uso comercial confirmado. La actual es un recorte
       retocado de la imagen de referencia (795 × 490 px).
 - [ ] Imagen para compartir en redes (Open Graph).
-- [ ] Revisión legal profesional y **retirada de todos los avisos "Pendiente de revisión"**:
-      NIF, domicilio y forma jurídica; condiciones de venta de la plantilla Excel; base jurídica,
-      conservación y encargados (Formspree, Vercel, Google, Cloudflare, Stripe, Supabase).
-- [ ] Consentimiento de cookies: las herramientas cargan AdSense sin forma de aceptar o rechazar.
-      Implantarlo o quitar la publicidad.
-- [ ] Redactar términos y condiciones.
-- [ ] Usar un correo de empresa en lugar del publicado ahora (`src/content/legal.ts`).
-- [ ] Enviar un mensaje de prueba real desde el formulario.
-- [ ] Decidir si las páginas nuevas medirán visitas (hoy no miden nada) y declararlo.
-- [ ] Decidir sobre herramientas gratuitas, plantilla Excel y sus ingresos (AdSense, Stripe).
-      Si se eliminan: quitar también `/api`, `ads.txt`, las redirecciones y el enlace del pie.
 - [ ] Valorar hacer privado el repositorio.
 - [ ] Probar en Android real.
 
@@ -207,4 +199,5 @@ npm run build
 npm run typecheck
 ```
 
-La web anterior está intacta en `main` (`f6c459a`): `git switch --detach f6c459a`.
+La web anterior sigue recuperable en el historial de Git (commit `f6c459a`):
+`git switch --detach f6c459a`.
