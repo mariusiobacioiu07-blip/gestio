@@ -20,12 +20,6 @@ export const navigation = [
 ];
 
 export const notices = {
-  demo: {
-    title: "La demo todavía no está disponible",
-    message:
-      "Estamos preparando la demo interactiva. Mientras tanto puedes ver una maqueta del panel con datos ficticios.",
-    link: { href: "/#panel", label: "Ver la maqueta" },
-  },
   trial: {
     title: "La prueba gratuita todavía no está abierta",
     message:

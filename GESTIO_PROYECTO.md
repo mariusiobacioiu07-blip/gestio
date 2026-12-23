@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · Fase 1 aprobada; a la espera de instrucciones de la fase 2
+Última actualización: 23-12-2026 · Fase 2.1 (Entregas) terminada; pendiente de aprobación
 
 ## Normas de trabajo
 
@@ -31,17 +31,19 @@ Componentes previstos:
 
 ## Estado actual
 
-- **Fase 1:** terminada. El propietario ha aprobado la limpieza de la web anterior.
-- **Producción:** `main` (commit `f969552`) ya contiene la web limpia, publicada el 23-12-2026 tras
-  autorizarlo el propietario. **No hay autorización para nuevas publicaciones**: cada una se pide
-  aparte.
+- **Fase 1:** terminada y aprobada.
+- **Fase 2.1 (Entregas):** terminada como demostración visual con datos ficticios. Publicada en
+  `main` con autorización del propietario (23-12-2026). **Pendiente de su aprobación.**
+- **Publicaciones:** cada una se autoriza aparte. La autorización de la fase 2.1 no vale para las
+  siguientes.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **Revisión externa:** el propietario quiere un enlace compartido de la vista previa para que
   ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
   link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
-- **Fase 2:** **no autorizada**. Se esperan las instrucciones del propietario.
+- **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 17.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
-  paneles, PWA, pagos ni almacenamiento.
+  paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas son
+  una demostración.
 
 ## Metodología
 
@@ -73,6 +75,8 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 - Sin publicidad, analítica, cookies, base de datos ni servicios externos.
 - Textos y listas separados de la presentación (`src/content/`).
 - Lo que aún no existe abre un único diálogo "En preparación".
+- La demostración de Entregas se ejecuta entera en el navegador y guarda el estado solo en
+  memoria: ni cookies ni almacenamiento local, y se pierde al recargar.
 
 ## Estructura de archivos
 
@@ -80,17 +84,80 @@ Supabase, hosting y textos legales definitivos. No modificar servicios externos 
 GESTIO_PROYECTO.md        Este documento
 CLAUDE.md                 Instrucciones para las sesiones de trabajo
 src/app/                  Inicio, contacto, aviso-legal, privacidad, cookies, terminos y 404
+src/app/funcionalidades/  Página comercial de cada módulo y su demostración (/demo, noindex)
+src/features/deliveries/  Entregas sin interfaz: tipos, opciones, datos de ejemplo y lógica
+src/components/demo/      Piezas reutilizables para cualquier demostración
+src/components/deliveries/ Pantallas de Entregas: asistente, empresa, trabajador y almacén
 src/assets/               Fotografía principal
 src/components/layout/    Armazón común, cabecera y pie
 src/components/sections/  Una sección de la portada por archivo
 src/components/contact/   Formulario de contacto (demostración)
 src/components/legal/     Plantilla de las páginas legales
 src/components/ui/        Logotipo, botones, encabezados y aviso "En preparación"
-src/content/              Menú, funciones, sectores, preguntas y titular
+src/content/              Menú, funciones, sectores, preguntas, titular y textos por módulo
 ```
 
 Orden de la portada: Hero, Funcionalidades, Cómo funciona, Sectores, Aplicación móvil, Panel
 empresarial, Precios, Preguntas frecuentes, Contacto y pie.
+
+## Módulo Entregas (fase 2.1)
+
+Rutas: `/funcionalidades/entregas` (comercial) y `/funcionalidades/entregas/demo`. Se llega desde
+la tarjeta "Entregas" y el botón "Ver demo" de la portada.
+
+### Cómo está separado
+
+| Archivo | Contenido | Al conectar servicios reales |
+|---|---|---|
+| `features/deliveries/types.ts` | Modelo de datos | Base del esquema de la base de datos |
+| `features/deliveries/config.ts` | Opciones y plantillas Esencial, Profesional y Personalizada | Configuración por empresa |
+| `features/deliveries/logic.ts` | Cantidades, requisitos, reglas, visitas, sincronización | Las reglas deben ejecutarse en el servidor |
+| `features/deliveries/seed.ts` | Datos ficticios | Se elimina |
+| `features/deliveries/service.ts` | Acciones de oficina y almacén | Se sustituye por la API |
+| `features/deliveries/store.tsx` | Estado, cola sin cobertura y envío simulado | Se sustituye por la sincronización |
+
+Reutilizable en otros módulos: `components/demo/` (armazón con perspectivas y reinicio, paneles,
+campos, ventanas, fotos y firma simuladas) y la estructura de página comercial.
+
+La separación facilita el cambio, pero no lo hace automático: las pantallas dan por hecho que los
+datos están disponibles al instante y habrá que añadirles estados de carga y de error.
+
+### Decisiones
+
+- Las tres plantillas son modelos de configuración, no planes de precios. Todo se puede cambiar.
+- La unidad de trabajo es la **visita**: un establecimiento y un día, con varios documentos. Las
+  facturas nuevas se suman a la visita abierta; dos direcciones son dos establecimientos.
+- Una factura repetida se descarta (alta, importación, entrega rápida y reintentos).
+- La empresa no ve nada registrado en el móvil hasta que se simula la sincronización.
+- Las automatizaciones se ejecutan al recibir la operación. Las devoluciones, avisos e
+  incidencias automáticas existen solo si hay una regla activa.
+- Con entrega parcial siempre se indican los productos rechazados, también con confirmación general.
+- Lo no disponible se presenta como "previsto", "en desarrollo" o simulado.
+
+### Qué es solo demostración
+
+- La configuración cambia de verdad en el móvil: nivel y detalle de control, requisitos por
+  resultado, orden de paradas, conductor y ayudante, datos visibles, entregas sin asignar, modo
+  rápido, campos y resultados propios y las reglas que exigen requisitos.
+- **No cambia el comportamiento** (solo se muestra o se resume): destinos, destinatarios,
+  organización de archivos y la mayoría de métodos de introducción. Los modos de asignación por
+  vehículo, equipo, zona, etc. cambian rótulos, pero usan las mismas tres jornadas.
+- Importación: un archivo de ejemplo fijo. No se leen archivos reales.
+- Cámara, escáner, reconocimiento, llamada, navegación, ubicación y envíos: simulados.
+- Conductor y ayudante comparten un único dispositivo simulado.
+
+### Pendiente de implementar de verdad
+
+- [ ] Autenticación, roles y aislamiento de datos entre empresas.
+- [ ] Base de datos, API y almacenamiento de fotos y firmas.
+- [ ] PWA con almacenamiento local, sincronización y resolución de conflictos entre dos móviles.
+- [ ] Importadores de PDF, Excel y CSV; lectura de códigos y reconocimiento de documentos.
+- [ ] WhatsApp Business, correo, Drive, OneDrive, Dropbox, ERP, API y webhooks (requieren
+      cuentas, costes y revisión de condiciones).
+- [ ] Editor de reglas con varias condiciones y ejecución en servidor.
+- [ ] Textos legales sobre fotos, firmas, ubicación y datos de clientes antes de usar datos reales.
+- [ ] Probar en iPhone (Safari) y Android reales.
+- [ ] Contrastar el flujo con empresas de reparto antes de construir el servidor.
 
 ## Identidad visual
 
@@ -119,7 +186,8 @@ con "Gestio" en Inter extranegrita.
 
 ## Las 18 funcionalidades previstas
 
-Ninguna está desarrollada. Las seis primeras se muestran de entrada.
+Ninguna está operativa. Entregas tiene página propia y demostración. Las seis primeras se muestran de
+entrada.
 
 1. Entregas — estado y confirmación de cada entrega.
 2. Recogidas — planificación y registro por trabajador.
@@ -145,7 +213,8 @@ Ninguna está desarrollada. Las seis primeras se muestran de entrada.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Web comercial y páginas legales | Publicada |
-| 2 | Plataforma visual con datos ficticios, priorizando el reparto | Sin autorizar |
+| 2.1 | Entregas: página comercial y demostración con datos ficticios | Publicada, pendiente de aprobación |
+| 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 
 - Se mantienen las 18 funcionalidades.

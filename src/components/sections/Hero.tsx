@@ -25,10 +25,10 @@ export function Hero() {
             Entregas, recogidas, incidencias y documentación. Todo conectado en una sola plataforma.
           </p>
           <div className="mt-7 flex flex-col gap-3 min-[26rem]:flex-row min-[26rem]:gap-5">
-            <ComingSoonButton notice={notices.demo} className={buttonClass("primary", "lg")}>
+            <a href="/funcionalidades/entregas/demo" className={buttonClass("primary", "lg")}>
               Ver demo
               <ArrowUpRight className="size-6" aria-hidden="true" />
-            </ComingSoonButton>
+            </a>
             <ComingSoonButton notice={notices.trial} className={buttonClass("outline", "lg")}>
               Probar gratis
             </ComingSoonButton>

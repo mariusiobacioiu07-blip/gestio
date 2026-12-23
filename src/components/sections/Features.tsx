@@ -12,28 +12,40 @@ function FeatureCard({ feature }: { feature: Feature }) {
   const comingSoon = useComingSoon();
   const Icon = feature.icon;
 
+  const className =
+    "group flex min-h-20 w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 text-left shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift xl:min-h-[6.7rem] xl:gap-5 xl:px-6";
+  const content = (
+    <>
+      <Icon className="size-9 shrink-0 text-brand-600 xl:size-14" strokeWidth={1.6} aria-hidden="true" />
+      <span className="flex-1 text-lg leading-tight font-bold tracking-[-0.02em] xl:text-[1.5rem]">{feature.name}</span>
+      <ArrowRight
+        className="size-6 shrink-0 text-brand-600 transition-transform duration-200 group-hover:translate-x-1 xl:size-8"
+        aria-hidden="true"
+      />
+    </>
+  );
+
   return (
     <li className="flex">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() =>
-          comingSoon({
-            title: feature.name,
-            message: `${feature.summary} Esta función está prevista y todavía no está disponible.`,
-          })
-        }
-        className="group flex min-h-20 w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 text-left shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift xl:min-h-[6.7rem] xl:gap-5 xl:px-6"
-      >
-        <Icon className="size-9 shrink-0 text-brand-600 xl:size-14" strokeWidth={1.6} aria-hidden="true" />
-        <span className="flex-1 text-lg leading-tight font-bold tracking-[-0.02em] xl:text-[1.5rem]">
-          {feature.name}
-        </span>
-        <ArrowRight
-          className="size-6 shrink-0 text-brand-600 transition-transform duration-200 group-hover:translate-x-1 xl:size-8"
-          aria-hidden="true"
-        />
-      </button>
+      {feature.href ? (
+        <a href={feature.href} className={className}>
+          {content}
+        </a>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() =>
+            comingSoon({
+              title: feature.name,
+              message: `${feature.summary} Esta función está prevista y todavía no está disponible.`,
+            })
+          }
+          className={className}
+        >
+          {content}
+        </button>
+      )}
     </li>
   );
 }
