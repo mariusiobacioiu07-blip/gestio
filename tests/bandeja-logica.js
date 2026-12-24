@@ -113,6 +113,12 @@ try {
   ok(ids(paradas).every((id) => { const o = planeada.orders.find((x) => x.id === id); return o.task && planeada.visits.find((v) => v.id === o.task.visitId).date === manana; }), "una recogida programada sigue sin visita");
   const porTienda = new Map(); for (const v of planeada.visits) if (v.date === manana && v.status === "prevista") porTienda.set(v.shopId, (porTienda.get(v.shopId) ?? 0) + 1);
   ok([...porTienda.values()].every((n) => n === 1), "crea dos visitas a la misma tienda el mismo día");
+  // Programar no puede cambiar 80 decisiones por otras 80: las visitas nuevas salen con quien suele ir.
+  const conHabitual = conjunta("programar con quien suele ir", g, (x) => A.planOrders(x, cfg, { ids: ids(paradas), choice, create: true, usual: true }, at), false);
+  const huerfanas = (x) => de(pend(x), "sin_asignar").length;
+  ok(huerfanas(conHabitual) === huerfanas(g) && huerfanas(planeada) > huerfanas(g), `programar deja ${huerfanas(conHabitual) - huerfanas(g)} visitas más sin asignar`);
+  const dobles = new Map(); for (const v of conHabitual.visits) if (v.date === manana && v.status === "prevista") dobles.set(v.shopId, (dobles.get(v.shopId) ?? 0) + 1);
+  ok([...dobles.values()].every((n) => n === 1), "con quien suele ir crea dos visitas a la misma tienda");
 
   const vuelta = de(grande, "no_entregado");
   const otra = conjunta("volver a entregar", g, (x) => A.redeliverMany(x, cfg, { ids: ids(vuelta), date: manana, by: jefa }, at));

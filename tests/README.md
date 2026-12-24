@@ -43,6 +43,9 @@ Termina con `Todo correcto` y código 0. Si algo no se cumple, indica qué y ter
 | `recogidas-logica.js` | Lógica: órdenes, intentos, saldos, reprogramación, anulación, imprevistas, almacén, dos móviles, envíos, plantillas, sectores y cada opción |
 | `recogidas-recorrido.js` | **Escenarios A a F** en el navegador, alta, importación, visitas, configuración y reinicio |
 | `recogidas-diseno.js` | **Responsive** en 14 tamaños, zonas táctiles y accesibilidad con axe |
+| `custodia-logica.js` | **Simplificación:** mercancía no entregada (almacén, vehículo, traspaso), volver a entregar, confirmaciones conjuntas, envíos con condiciones y cierre de jornada |
+| `bandeja-logica.js` | **Bandeja y volumen:** 1.000 facturas y 200 recogidas, resolución conjunta, quien suele ir, reparto, importación. Que programar no deje más trabajo sin asignar |
+| `bandeja-recorrido.js` | **Bandeja y volumen en el navegador:** filtros, decisiones conjuntas, empresa grande, almacén. Que se vea todo antes de «Confirmar entrega» y no haya que escribir dos veces |
 | `mercancia-logica.js` | **Mercancía y documentos:** Supermercado La Plaza, todas las visitas y órdenes, las cuatro vistas, parciales, rechazos, registros distintos, permisos (también dentro del PDF) y que consultar no cambie nada |
 | `mercancia-recorrido.js` | Lo mismo en el navegador: visor, gestos, descargas, versión sin precios, empresa, trabajador, ayudante y almacén, Recogidas y primer acceso |
 | `catalogo-logica.js` | **Catálogo:** opciones sin explicación o sin efecto, dependencias, incompatibilidades, plantillas, resumen y guardado. **Recomendaciones:** ningún motivo afirma algo sin contestar, y la serie solo se exige si se pide. **Perfiles de transporte:** autónomo, pequeña distribución, palés, gran empresa, subcontratas y ninguna funcionalidad útil |

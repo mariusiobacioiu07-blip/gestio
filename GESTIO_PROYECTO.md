@@ -53,8 +53,10 @@ La empresa debe hacer lo mismo con menos trabajo, menos pulsaciones y menos inte
 perfiles y a toda funcionalidad, existente o nueva:
 
 - **Por excepciones:** si casi todo está bien, solo se gestiona lo que falla. El resto se confirma junto, con una acción expresa.
-- **No pedir lo que Gestio ya sabe.** Se propone, y la persona lo confirma cuando importa.
-- **No trasladar trabajo.** Una mejora que ahorra a uno y carga a otro no es una mejora.
+- **Nadie introduce dos veces lo que Gestio ya sabe** (principio permanente, 24-12-2026). Se propone, y la persona lo confirma cuando
+  importa. Vale para nombres, productos, columnas, quién suele ir y lo que se dejó a medias. Nunca se rellena solo un dato que da fe de algo.
+- **No trasladar trabajo** (principio permanente, 24-12-2026). Cada automatización debe reducir el trabajo **total** de la empresa. Si
+  ahorra a un departamento y carga a otro, no vale. Se comprueba contando lo que queda pendiente después, no solo las pulsaciones.
 - **Los asuntos pendientes van a la persona,** no al revés. Se separan información, avisos y decisiones.
 - **Nunca se automatiza** lo que exige autorización, comprobación física o consentimiento. El silencio no aprueba nada.
 - **Sin perder rastro:** lo confirmado en conjunto o hecho por una regla se guarda como tal, con quién y cuándo.
@@ -73,7 +75,7 @@ Mediciones, fallos y propuestas: [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPL
   publicación directa autorizada para esta fase. Correcciones del propietario aplicadas (23-12-2026):
   asignaciones, recomendaciones y textos. Añadido el cambio estratégico: web, asistente inicial y ayuda
   especializados en transporte. Corregido que quien reparte no veía la mercancía ni los documentos antes de confirmar
-  (ver «Mercancía y documentos de cada visita»). **Sigue abierta: pendiente de aprobación para cerrarla.**
+  (ver «Mercancía y documentos de cada visita»). Añadida la simplificación integral (ver «Simplificación integral»). **Sigue abierta: pendiente de aprobación para cerrarla.**
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
@@ -83,8 +85,8 @@ Mediciones, fallos y propuestas: [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPL
 - **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
 - **Pendiente de decisión:** [`PROPUESTA_FUNCIONALIDADES.md`](PROPUESTA_FUNCIONALIDADES.md), con el inventario de las 18 y
   los cambios propuestos. No aplicar nada sin aprobación.
-- **Pendiente de decisión:** [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md). Incluye nueve fallos (F1–F9) sin corregir
-  y 18 mejoras (M1–M18). No implementar nada sin aprobación.
+- **Simplificación:** los nueve fallos (F1–F9) están corregidos. Qué mejoras faltan, en el apartado 0 de
+  [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md). M5 y M6 son las que más ayudarían al repartidor: sin autorizar.
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas y
   Recogidas son demostraciones.
@@ -356,6 +358,36 @@ almacén, en Entregas, Recogidas y el panel de primer acceso.
 - [ ] La oficina debe poder marcar qué adjuntos puede ver quien reparte: Gestio no sabe qué contiene un PDF ajeno.
 - [ ] Probar los gestos y la descarga en un iPhone real. Se han probado simulando los toques en Chromium.
 
+## Simplificación integral (ampliación de la fase 2.2, 24-12-2026)
+
+Autorizada por el propietario tras la auditoría. Mediciones antes y después: apartado 0 de `AUDITORIA_SIMPLIFICACION.md`.
+
+### Decisiones
+
+- **«El resto está bien»** y **«Ha llegado todo»** vienen activados y cada empresa puede quitarlos. No sustituyen a lo obligatorio: series,
+  códigos, estado y fotos se siguen pidiendo. Queda escrito «confirmado en conjunto», nunca «contado».
+- **Envíos sin revisión:** desactivados de fábrica. Al activarlos, la empresa elige las condiciones, y lo que no las cumple espera.
+- **Mercancía no entregada:** vuelve al almacén, se queda en el vehículo o pasa a otro. Una sola ficha por factura (`custody.ts`) con
+  ubicación, responsable e historial. Volver a entregarla usa la misma factura: no se crea otra.
+- **Bandeja «Necesita tu decisión»:** está en Inicio del panel. No guarda copias: lee lo que hay. Los avisos no suman. Solo se juntan
+  asuntos que admiten la misma decisión. Permisos, discrepancias, anulaciones y diferencias van siempre de uno en uno.
+- **Quien suele ir:** sale de las visitas anteriores de cada cliente. Se propone y se confirma. Al programar recogidas es lo
+  elegido de entrada, para no dejar visitas sin asignar.
+- **Antes de «Confirmar entrega»** se ven productos, cantidades, facturas y albaranes, y una línea resume lo que se va a confirmar.
+- **Borradores:** volver atrás no borra lo escrito en una confirmación.
+- La firma del conductor se puede reutilizar dentro de la misma visita y solo por él. La del comercio, nunca.
+
+### Dónde está
+
+`src/features/inbox/` y `src/components/inbox/` (bandeja), `src/features/deliveries/custody.ts`, `autosend.ts` y `suggest.ts`,
+`src/features/common/drafts.ts`, `src/components/assign/AssignMany.tsx` y `src/features/scale/company.ts` (empresa grande de ejemplo).
+
+### Límites
+
+- La empresa grande se simula en un solo navegador. No prueba la capacidad de un servicio real con personas a la vez.
+- «Quién decide» se recuerda en el navegador: no identifica a nadie. Hará falta acceso propio.
+- Los avisos no se pueden posponer todavía.
+
 ## Configuración de la empresa (ampliación de la fase 2.2)
 
 Ruta: `/primer-acceso`. Recorre la entrada simulada, las preguntas, la propuesta, los ajustes, el resumen
@@ -592,7 +624,8 @@ se desactivan, y la web ya no entrega el archivo.
 
 ### Producto y diseño
 
-- [ ] **Fallos F1–F9 de la auditoría de simplificación.** Los cuatro primeros impiden terminar un trabajo real.
+- [ ] Simplificación pendiente de autorizar: recoger varias órdenes con un guardado, terminar la visita al guardar lo último, repetir la
+      última entrega, pegar una lista de productos y resumen del día.
 - [ ] Observar a repartidores y personal de oficina reales: la auditoría cuenta pasos, no mide a personas.
 - [ ] **Documento de control digital (DeCA):** obligatorio en transporte público de mercancías y sin desarrollar. Confirmar
       excepciones con un profesional.

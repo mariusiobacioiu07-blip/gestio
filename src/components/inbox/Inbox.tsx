@@ -21,6 +21,7 @@ import { unitName } from "@/features/deliveries/config";
 import { redeliveryProblem } from "@/features/deliveries/custody";
 import { nowIso, shopOf, time } from "@/features/deliveries/logic";
 import { addDays } from "@/features/deliveries/seed";
+import { usualGroups } from "@/features/deliveries/suggest";
 import { closeAll, planBlocks, planOrders, redeliverMany, releaseSends, rescheduleStops, reviewProofs, seeClosings, setRecipient, validRecipient } from "@/features/inbox/actions";
 import { decisions, filterDecisions, isNotice, jointOf, kinds, noFilters, priorities, type Decision, type Joint, type Kind, type Priority } from "@/features/inbox/inbox";
 import { dayText, shopById } from "@/features/pickups/logic";
@@ -197,16 +198,26 @@ function JointForm({ joint, items, onDone }: { joint: Joint; items: Decision[]; 
     );
   }
   if (joint === "programar") {
+    const shops = [...new Set(items.flatMap((d) => server.orders.filter((o) => d.ids.includes(o.id)).map((o) => o.shopId)))];
+    const suggest = usualGroups(server.deliveries, config.shared, server.visits);
+    const known = config.shared.solo ? 0 : shops.filter((id) => suggest(id)).length;
+    const chosen = groupId || (known ? "habitual" : "");
+    const unknown = mode === "fecha" && chosen === "habitual" ? shops.length - known : 0;
     const choice: PlanChoice = mode === "fecha" ? { mode, date } : mode === "confirmacion" ? { mode, review: date } : { mode };
     const blocked = planBlocks(server, { ids, choice });
     const ready = ids.length - blocked.length;
     return (
       <div className="space-y-2">
         <Field label="Cuándo se vuelve"><select className={inputClass} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="fecha">Un día concreto, con visita</option><option value="proxima">Cuando haya otra visita a esa tienda</option><option value="confirmacion">Esperar a que la tienda confirme</option></select></Field>
-        {mode !== "proxima" && <div className={box}>{day(mode === "fecha" ? "Día de la visita" : "Volver a revisarlo el")}{mode === "fecha" && who("Quién va", config.shared.autoAssign ? "Según la zona" : "Sin asignar todavía")}</div>}
+        {mode !== "proxima" && <div className={box}>{day(mode === "fecha" ? "Día de la visita" : "Volver a revisarlo el")}{mode === "fecha" && !config.shared.solo && (
+          <Field label="Quién va"><select className={inputClass} value={chosen} onChange={(e) => setGroupId(e.target.value)}>
+            {known > 0 && <option value="habitual">{shops.length > 1 ? "Quien suele ir a cada tienda" : `Quien suele ir: ${groups.find((g) => g.id === suggest(shops[0])!.groupId)?.name}`}</option>}
+            <option value={known ? "nadie" : ""}>{config.shared.autoAssign ? "Según la zona" : "Sin asignar todavía"}</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>)}</div>}
+        {unknown > 0 && <p className="text-sm font-semibold text-amber-900">{count(unknown, "tienda")} sin nadie que suela ir: {config.shared.autoAssign ? "se asigna según la zona" : "su visita quedará sin asignar"}.</p>}
         {mode === "fecha" && <p className="text-sm text-ink-700">Si ya hay una visita ese día a esa tienda, se usa la misma. Si no, se crea.</p>}
         {blocked.length > 0 && <div role="status" className="text-sm font-semibold text-amber-900"><p>{count(blocked.length, "no se puede", "no se pueden")} programar así:</p><ul>{blocked.slice(0, 5).map((b) => <li key={b.code}>{b.code}: {b.text}</li>)}</ul></div>}
-        {save(`Programar ${count(ready, "recogida")}`, !ready, () => run((d, at) => planOrders(d, config, { ids, choice, create: true, groupId: groupId || undefined }, at), `${count(ready, "recogida programada", "recogidas programadas")}.`))}
+        {save(`Programar ${count(ready, "recogida")}`, !ready, () => run((d, at) => planOrders(d, config, { ids, choice, create: true, usual: chosen === "habitual", groupId: ["", "habitual", "nadie"].includes(chosen) ? undefined : chosen }, at), `${count(ready, "recogida programada", "recogidas programadas")}.`))}
       </div>
     );
   }

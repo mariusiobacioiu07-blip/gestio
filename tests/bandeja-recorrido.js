@@ -106,6 +106,14 @@ const { ok, fin } = contador();
       await p.btn("Confirmar: asignar 30 visitas").click();
       await p.waitForFunction((n) => document.body.innerText.includes(`Por decidir (${n})`), antes - 30);
       ok((await p.getByText(/^30 visitas asignadas a \d+ jornadas\./).count()) === 1, "no confirma a cuántas jornadas van");
+      // Ochenta recogidas con fecha y con quien suele ir: bajan ochenta, no se convierten en otras decisiones.
+      await p.getByLabel("Tipo de asunto").selectOption({ label: "Recogida sin visita (80)" });
+      await p.fichas.first().getByRole("checkbox").check();
+      await p.btn("Elegir los 80 iguales").click();
+      ok((await p.getByLabel(/^Quién va/).locator("option:checked").innerText()) === "Quien suele ir a cada tienda", "no propone a quien suele ir");
+      await revisar(p, "programar 80");
+      await p.btn("Programar 80 recogidas").click();
+      await p.waitForFunction((n) => document.body.innerText.includes(`Por decidir (${n})`), antes - 110);
       // Importar un lote de 1.000 facturas para mañana, ya asignadas.
       await p.sec("Apartado del panel", /^Entregas/);
       await ligera(p, "entregas grande");
@@ -156,6 +164,20 @@ const { ok, fin } = contador();
       await revisar(p, "repartir una baja");
       await p.btn(/^Confirmar: pasar \d+ visitas/, false, p.ventana).click();
       await p.getByText(/visitas asignadas a \d+ jornadas\./).first().waitFor();
+      await p.keyboard.press("Escape");
+      /* ---------- Pasar solo tres visitas ---------- */
+      await p.locator('[data-tour="jornadas"] button').nth(1).click();
+      await p.ventana.getByLabel("Qué trabajo se pasa").selectOption("varias");
+      ok(await p.btn("Pasar trabajo", true, p.ventana).isDisabled(), "deja pasar sin elegir ninguna");
+      const lista = p.ventana.getByRole("group", { name: "Cuáles se pasan" }).getByRole("checkbox");
+      const total = await lista.count();
+      for (let i = 0; i < 3; i++) await lista.nth(i).check();
+      await revisar(p, "pasar tres visitas");
+      await p.btn("Pasar 3 visitas", true, p.ventana).click();
+      await p.keyboard.press("Escape");
+      await p.locator('[data-tour="jornadas"] button').nth(1).click();
+      ok((await p.ventana.getByLabel("Qué trabajo se pasa").locator("option").first().innerText()).includes(`Todo: ${total - 3} `), "no se han pasado exactamente tres");
+      await p.keyboard.press("Escape");
       /* ---------- Almacén ---------- */
       await p.tab("Almacén");
       await ligera(p, "almacén grande");
@@ -207,6 +229,15 @@ const { ok, fin } = contador();
         while (await p.ventana.count()) await p.ventana.last().getByRole("button", { name: /^Cerrar/ }).first().click();
         ok((await A.locator('[data-tour="resultado"] select').inputValue()) === estado && (await boton.count()) === 1, `${nombre}: consultar cambia o confirma algo`);
         await revisar(p, nombre);
+        if (plantilla === "Profesional") {
+          // El motivo ya se ha elegido: la observación obligatoria no se teclea.
+          await A.locator('[data-tour="resultado"] select').selectOption("ausente");
+          const frase = A.getByRole("group", { name: "Frases frecuentes" }).getByRole("button").first();
+          const escrito = await frase.innerText();
+          ok((await A.getByLabel("Observaciones").inputValue()) === "" && (await p.btn("Registrar resultado", true, A).isDisabled()), "la observación se rellena sola");
+          await frase.click();
+          ok((await A.getByLabel("Observaciones").inputValue()) === escrito && (await p.btn("Registrar resultado", true, A).isEnabled()), "la frase elegida no queda escrita");
+        }
         limpia(p, nombre);
         await p.context().close();
       }

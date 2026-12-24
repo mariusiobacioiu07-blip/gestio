@@ -87,6 +87,15 @@ export const outcomes: Record<Outcome, string> = {
   otro: "Otro motivo",
 };
 export const failedOutcomes: FailedOutcome[] = ["ausente", "cerrado", "direccion", "acceso", "cancelado", "aplazada", "otro"];
+/** Observaciones frecuentes de cada motivo, para no teclearlas en la calle. Las elige quien está allí: nunca se rellenan solas. */
+export const usualNotes: Partial<Record<Outcome, string[]>> = {
+  ausente: ["No abre nadie", "He llamado y no contesta", "Pide que se vuelva otro día"],
+  cerrado: ["Persiana bajada", "Cerrado por descanso", "Cerrado por vacaciones"],
+  direccion: ["El número no existe", "El cliente se ha mudado"],
+  acceso: ["Calle cortada", "El vehículo no cabe", "Sin zona de descarga"],
+  cancelado: ["El cliente dice que lo ha anulado"],
+  aplazada: ["Pide que se vuelva otro día", "No tienen sitio hoy"],
+};
 export const groupOf = (outcome: Outcome): OutcomeGroup =>
   outcome === "completa" ? "completa" : outcome === "parcial" || outcome === "rechazada" ? "parcial" : "fallida";
 

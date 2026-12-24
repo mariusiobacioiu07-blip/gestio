@@ -3,6 +3,7 @@ import { count } from "../common/text";
 import { place } from "../deliveries/assign";
 import { redeliver, type Redelivery } from "../deliveries/custody";
 import { closeIncidents as closeDeliveryIncidents } from "../deliveries/service";
+import { usualGroups } from "../deliveries/suggest";
 import type { PickupConfig } from "../pickups/config";
 import { dayText, edit } from "../pickups/logic";
 import { addVisit, linkWaiting, planProblem, withDeliveries, type PlanChoice } from "../pickups/planning";
@@ -53,7 +54,7 @@ export const rescheduleStops = (source: PickupData, config: PickupConfig, input:
   return withDeliveries(source, config, deliveries, at);
 };
 
-export type PlanInput = { ids: string[]; choice: PlanChoice; /** Si ese día no hay visita a la tienda, se crea. */ create?: boolean; groupId?: string };
+export type PlanInput = { ids: string[]; choice: PlanChoice; /** Si ese día no hay visita a la tienda, se crea. */ create?: boolean; groupId?: string; /** Las visitas nuevas van a quien suele ir a esa tienda. Sin eso, programar solo cambiaría de sitio el trabajo de la oficina. */ usual?: boolean };
 /** Cuáles no se pueden programar así y por qué. */
 export function planBlocks(data: PickupData, input: PlanInput) {
   const wanted = new Set(input.ids);
@@ -64,11 +65,14 @@ export const planOrders = (source: PickupData, config: PickupConfig, input: Plan
     const wanted = new Set(input.ids);
     const list = data.orders.filter((o) => wanted.has(o.id) && !planProblem(data, o, input.choice));
     if (!list.length) return false;
+    const suggest = input.usual ? usualGroups(data.deliveries, config.shared, source.visits) : undefined;
+    // Si ese día ya va alguien a la tienda, la lleva esa misma visita.
+    const going = (shopId: string, date: string) => data.visits.some((v) => v.shopId === shopId && v.date === date && v.status === "prevista" && (v.org || v.assigned[config.shared.assignBy]));
     for (const order of list) {
       order.task = undefined;
       order.wait = structuredClone(input.choice);
       order.history.push({ at, text: input.choice.mode === "fecha" ? `La oficina elige el ${dayText(input.choice.date)}` : input.choice.mode === "confirmacion" ? `A la espera de que la tienda confirme. Revisar el ${dayText(input.choice.review)}` : input.choice.mode === "proxima" ? "La oficina elige: próxima visita a esta tienda" : "La oficina la deja sin fecha" });
-      if (input.choice.mode === "fecha" && input.create) addVisit(data, config, { shopId: order.shopId, date: input.choice.date, groupId: input.groupId }, at);
+      if (input.choice.mode === "fecha" && input.create) addVisit(data, config, { shopId: order.shopId, date: input.choice.date, groupId: suggest ? (going(order.shopId, input.choice.date) ? undefined : suggest(order.shopId)?.groupId) : input.groupId }, at);
     }
     linkWaiting(data, at);
   });

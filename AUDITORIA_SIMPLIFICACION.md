@@ -1,7 +1,102 @@
 # Auditoría de simplificación: reducir el trabajo de toda la empresa
 
-> **Solo investigación y propuestas (23-12-2026). No se ha cambiado nada de la aplicación.** Pendiente de aprobación del
-> propietario. El repositorio es público: no escribir aquí datos de clientes.
+> **Estado (24-12-2026).** Los apartados 1 a 11 y los anexos A y B son la auditoría original del 23-12-2026 y describen la
+> aplicación **antes** de los cambios. El [apartado 0](#0-resultado-después-de-aplicar-las-mejoras) recoge lo que se ha hecho después y lo que
+> se ha medido. El repositorio es público: no escribir aquí datos de clientes.
+
+## 0. Resultado después de aplicar las mejoras
+
+### Conclusión
+
+1. **Mejora mucho la excepción y la oficina.** Una entrega de 30 productos con uno mal pasa de 130 pulsaciones a 12. Con 292
+   decisiones pendientes, la oficina resuelve 282 con 30 pulsaciones; las otras 10 son permisos y se deciden una a una.
+2. **El día sin problemas del repartidor no mejora: 77 pulsaciones antes y 77 después.** Recoger varias órdenes con un solo guardado
+   (M5) y terminar la visita al guardar lo último (M6) no se han hecho. La estimación de 64 sigue sin cumplirse.
+3. **Tres tareas cuestan más, a propósito:** cerrar una incidencia (ahora pide cómo se resolvió), finalizar la jornada con
+   trabajo pendiente (ahora avisa) y asignar una sola visita (ahora se confirma).
+4. **Nada de esto demuestra la capacidad de un servicio real.** La empresa grande se simula entera en un navegador: sin servidor,
+   sin red y sin personas trabajando a la vez.
+
+### Pulsaciones, antes y después
+
+Las dos columnas están **medidas** con el mismo programa y las mismas reglas del apartado 2.
+
+| Proceso | Antes | Después | Observaciones |
+|---|---|---|---|
+| Entrega de 30 productos × 4 unidades, 1 mal (Z04) | 130 | **12** | «El resto está bien» |
+| Entrega de 30 productos × 1 unidad, 1 mal (Z02) | 40 | **12** | |
+| 3 facturas juntas, 9 productos, 1 unidad mal (T08) | 42 | **12** | |
+| 1 factura de 3 productos, 1 unidad mal (T07) | 21 | **12** | |
+| Cliente ausente (T10) | 6, 1 campo | **6, sin teclear** | Frases frecuentes |
+| Ver qué necesita atención (C01) | 15, 13 vistas | **0, 1 vista** | Al entrar en el panel |
+| Pasar 3 visitas a otra ruta (C07) | 19 | **10** | «Elegir varias» |
+| Reprogramar una recogida fallida (C17) | 3 | **2** | Desde la bandeja |
+| Aprobar un permiso de la calle (C20) | 2 | **1** | Desde la bandeja |
+| Volver a entregar algo no entregado | No se podía | **2** | Con la misma factura |
+| Volver a entregar 4 a la vez | No se podía | **3** | |
+| Importar un Excel la segunda vez (C03) | 8 | **5** | Recuerda la columna |
+| Recibir recogidas sin diferencias (A03) | 13 | **3** | «Ha llegado todo», un toque por vehículo |
+| Recibir lo que vuelve del reparto (A02) | 5 para 5 líneas | **2** para 9 líneas | No es la misma carga: ahora incluye lo no entregado |
+| 2.º registro del ayudante en una recogida (K02) | 7, 1 campo | **7, sin teclear** | El escáner ya funciona |
+| Jornada entera sin problemas (J01) | 77 | **77** | Sin mejora |
+| Entrega completa con atajos (T06) | 7 | **7** | Igual |
+| Asignar la visita que no tiene nadie (C11) | 3 | **4** | Un paso más: confirmar |
+| Cerrar una incidencia (C13) | 2 | **4**, 1 campo | Explica cómo se resolvió |
+| Finalizar jornada con pendientes (T12) | 1 | **2** | Dice qué falta |
+
+Los demás procesos del anexo A se han repetido y dan las mismas pulsaciones que antes.
+
+### Empresa con 100 repartidores, 100 vehículos, 1.000 facturas y 200 recogidas
+
+Datos inventados que se cargan desde «Reiniciar», «Probar con una empresa grande». «Antes» es una **estimación**: las pulsaciones por
+unidad del anexo A multiplicadas por la cantidad. «Después» está **medido**.
+
+| Trabajo | Antes (estimado) | Después (medido) |
+|---|---|---|
+| Asignar 30 visitas a quien suele ir a cada cliente | 61 | 5 |
+| Programar 80 recogidas sin visita | 82 | 5 |
+| Aprobar 50 envíos | 51 | 5 |
+| Reintentar 26 envíos con error | 27 | 5 |
+| Pasar de fecha 20 entregas de días anteriores | 80 o más | 5 |
+| Volver a entregar 76 no entregadas | No se podía | 5 |
+| Importar 1.000 facturas y asignarlas a quien suele ir | 8, y asignar aparte | 9, todo incluido |
+| Repartir el trabajo de una baja entre varias rutas | Una visita cada vez | 6 |
+
+| Qué se ha revisado | Qué fallaba con este tamaño | Qué se ha hecho |
+|---|---|---|
+| Importación masiva | El lote se revisaba entero, sin prioridad, y se asignaba después | Primero lo dudoso y lo repetido, elegir día y asignar a quien suele ir |
+| Asignaciones habituales | Solo había combinaciones guardadas | Propuesta según las visitas anteriores de cada cliente. Siempre se confirma |
+| Preparación de jornadas | 100 jornadas sin buscador ni filtro | Buscador, filtro «Sin personas» y páginas |
+| Cambios de última hora | Todo o una | Todo, varias elegidas o una |
+| Reasignaciones masivas | Una a una | «Repartir su trabajo entre varias jornadas», con vista previa |
+| Recogidas pendientes y reintentos | Una a una | Conjunta, con quien suele ir a cada tienda |
+| Recepción de mercancía | Línea a línea | Por vehículo, con «Ha llegado todo». Buscador de vehículos |
+| Gestión documental | Listas de miles de archivos | Buscador y carpetas que se cargan al abrirlas |
+| Cierre y comprobación de jornadas | Sin aviso de lo pendiente | El móvil dice qué falta y la oficina lo recibe en la bandeja |
+| Resolución de excepciones | 13 vistas | Una bandeja con prioridad, filtros y resolución conjunta |
+
+**Rapidez, medida en el ordenador de pruebas** (Chromium, 428 × 926). Un móvil real será más lento.
+
+| Operación | Tiempo |
+|---|---|
+| Reunir la bandeja completa | 3 ms |
+| Importar 1.000 facturas | 0,1 a 0,3 s |
+| Asignar 30 visitas | 11 a 38 ms |
+| Abrir cada apartado del panel | 0,1 a 0,6 s |
+| Almacén | De 8.015 elementos en pantalla a 3.033 |
+
+**Dos defectos encontrados al medir, ya corregidos:** el almacén juntaba la carga de todos los conductores si la empresa no se
+organiza por vehículos, y programar 80 recogidas creaba 80 visitas sin asignar, que era cambiar un trabajo por otro.
+
+### Qué se ha hecho de cada propuesta
+
+| Estado | Mejoras |
+|---|---|
+| Hecho | M0 (F1–F9), M1, M2, M3, M9, M10 |
+| En parte | M4: en la bandeja y en Asignaciones, no en el listado de Entregas · M7: recuerda la columna y propone quién va, no el remitente · M8: sugiere productos ya usados; falta repetir la última entrega y pegar una lista · M16: recuerda quién decide y quién recibe en ese navegador; la identidad real exige cuentas · M17: aviso de lo pendiente al terminar; falta el resumen del día |
+| Sin hacer | M5 (varias recogidas con un guardado; solo se reutiliza la firma propia dentro de la visita), M6, M11, M12, M13, M14, M15, M18. Posponer avisos (apartado 7) |
+
+**Lo siguiente más útil:** M5 y M6, porque son lo único que reduce el día normal del repartidor, y pegar una lista de productos (M8).
 
 ## 1. Conclusión
 

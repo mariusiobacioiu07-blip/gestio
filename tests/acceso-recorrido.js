@@ -228,7 +228,8 @@ const URL_ACCESO = BASE + "/primer-acceso";
       ok(persona || (await p.ventana.getByRole("checkbox").count()) > 0, "se puede cambiar a las personas");
       if (await p.ventana.getByLabel(/^Solo /).count()) {
         const una = p.ventana.getByLabel("Qué trabajo se pasa");
-        ok((await una.locator("option").count()) === Number(pendientes) + 1, "se puede pasar una sola operación");
+        ok((await una.locator('option:not([value="varias"])').count()) === Number(pendientes) + 1, "se puede pasar una sola operación");
+        ok((await una.locator('option[value="varias"]').count()) === (Number(pendientes) > 2 ? 1 : 0), "se pueden elegir varias");
       }
       await p.ventana.getByLabel("Qué trabajo se pasa").selectOption({ index: 1 });
       await p.ventana.getByRole("button", { name: "Pasar trabajo" }).click();
@@ -352,6 +353,7 @@ const URL_ACCESO = BASE + "/primer-acceso";
       await p.btn("Empezar", true).click();
       for (const t of [
         "Tu empresa, hoy",
+        "Necesita tu decisión",
         "Tus entregas",
         "Tus recogidas",
         "Asignaciones de cada día",

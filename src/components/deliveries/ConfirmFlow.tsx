@@ -5,7 +5,7 @@ import { count } from "@/features/common/text";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
-import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type ControlDetail, type RequirementId } from "@/features/deliveries/config";
+import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type ControlDetail, type RequirementId, usualNotes } from "@/features/deliveries/config";
 import { hasRecordBy } from "@/features/deliveries/discrepancies";
 import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
@@ -280,7 +280,8 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
             <Suggestions label="Quién recibió otras veces" items={receivers} value={evidence.receiver} onPick={(receiver) => note({ receiver })} /></>)}
           {requirement("pin", <Field label="PIN del cliente (ejemplo: 1234)"><input className={inputClass} inputMode="numeric" maxLength={4} value={evidence.pin ?? ""} onChange={(e) => note({ pin: e.target.value })} /></Field>)}
           {requirement("ubicacion", action(Boolean(evidence.location), evidence.location ? "Ubicación autorizada" : "Comprobar ubicación (simulada)", () => note({ location: true }), MapPin))}
-          {requirement("observaciones", <textarea className={`${inputClass} min-h-20`} aria-label="Observaciones" value={evidence.notes ?? ""} onChange={(e) => note({ notes: e.target.value })} />)}
+          {requirement("observaciones", <><textarea className={`${inputClass} min-h-20`} aria-label="Observaciones" value={evidence.notes ?? ""} onChange={(e) => note({ notes: e.target.value })} />
+            {!own && <Suggestions label="Frases frecuentes" items={usualNotes[outcome] ?? []} value={evidence.notes} onPick={(notes) => note({ notes })} />}</>)}
           {requirement("campos", (
             <div className="space-y-2">
               {config.customFields.map((f) => <Field key={f} label={f}><input className={inputClass} value={evidence.custom[f] ?? ""} onChange={(e) => note({ custom: { ...evidence.custom, [f]: e.target.value } })} /></Field>)}

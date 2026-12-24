@@ -154,7 +154,7 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
           <div className="space-y-5">
             <CrewForm key={`${editing.id}-${day}`} data={data} config={config} groupId={editing.id} day={day} dated={dated}
               onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); { const n = work(editing.id, date).length; say(`${editing.name}: cambios guardados.${n ? ` ${count(n, word)} ${n === 1 ? "conserva" : "conservan"} sus documentos.` : ""}`); }; }} />
-            {work(editing.id, date).length > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} items={work(editing.id, date)} word={word} onMove={(to, only) => { onMove(editing.id, to, date, only); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
+            {work(editing.id, date).length > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} items={work(editing.id, date)} word={word} onMove={(to, only) => { if (Array.isArray(only)) onReorganize(only.map((id) => ({ id, groupId: to }))); else onMove(editing.id, to, date, only); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
             {work(editing.id, date).length > 1 && groups.length > 2 && (
               <details className="rounded-2xl border border-line bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center font-extrabold">Repartir su trabajo entre varias jornadas</summary>
                 <p className="mb-2 text-sm text-ink-500">Para una baja o una avería. Ves cómo queda antes de confirmar.</p>
@@ -235,18 +235,21 @@ function CrewForm({ data, config, groupId, day, dated, onSave }: { data: Data; c
   );
 }
 
-function Move({ data, config, from, items, word, onMove }: { data: Data; config: DeliveryConfig; from: string; items: WorkItem[]; word: string; onMove: (to: string, only?: string) => void }) {
+function Move({ data, config, from, items, word, onMove }: { data: Data; config: DeliveryConfig; from: string; items: WorkItem[]; word: string; onMove: (to: string, only?: string | string[]) => void }) {
   const [only, setOnly] = useState("");
+  const [some, setSome] = useState<string[]>([]);
+  const several = only === "varias";
   const others = data.groups[config.assignBy].filter((g) => g.id !== from);
   const [to, setTo] = useState(others[0].id);
   return (
     <div className="rounded-2xl border border-line bg-white p-3">
       <h3 className="font-extrabold">Pasar su trabajo a otra jornada</h3>
       <p className="mb-2 text-sm text-ink-500">Para una avería, una baja o para repartir mejor. Solo se mueve lo que falta por hacer.</p>
-      <select className={`${inputClass} mb-2`} aria-label="Qué trabajo se pasa" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Todo: {count(items.length, word)}</option>{items.map((w) => <option key={w.id} value={w.id}>Solo {w.name}</option>)}</select>
+      <select className={`${inputClass} mb-2`} aria-label="Qué trabajo se pasa" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Todo: {count(items.length, word)}</option>{items.map((w) => <option key={w.id} value={w.id}>Solo {w.name}</option>)}{items.length > 2 && <option value="varias">Elegir varias…</option>}</select>
+      {several && <fieldset className="mb-2 max-h-72 overflow-y-auto"><legend className="sr-only">Cuáles se pasan</legend>{items.map((w) => <Choice key={w.id} label={w.name} checked={some.includes(w.id)} onChange={(on) => setSome(on ? [...some, w.id] : some.filter((id) => id !== w.id))} />)}</fieldset>}
       <div className="flex flex-wrap gap-2">
         <select className={`${inputClass} min-w-0 flex-1`} aria-label="Jornada que recibe el trabajo" value={to} onChange={(e) => setTo(e.target.value)}>{others.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-        <button type="button" className={buttonClass("soft", "md")} onClick={() => onMove(to, only || undefined)}>Pasar trabajo</button>
+        <button type="button" className={buttonClass("soft", "md", "disabled:opacity-50")} disabled={several && !some.length} onClick={() => onMove(to, several ? some : only || undefined)}>{several && some.length ? `Pasar ${count(some.length, word)}` : "Pasar trabajo"}</button>
       </div>
     </div>
   );

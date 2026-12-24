@@ -167,7 +167,7 @@ function ComingItem({ row, onReceive, onMove, vehicles }: { row: Row; vehicles: 
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-brand-600">Falta algo o no se descarga<span className="sr-only">: {row.title}</span></summary>
         <div className="space-y-3">
           {row.lines.map((l) => <div key={l.key} className="flex flex-wrap items-center justify-between gap-2"><span>No ha aparecido: {l.product}</span><NumberStepper label={`Faltan de ${l.product}`} value={missing[l.key] ?? 0} max={l.qty} onChange={(qty) => setMissing({ ...missing, [l.key]: qty })} /></div>)}
-          <button type="button" disabled={!gone} className={buttonClass("primary", "sm", "disabled:opacity-50")} onClick={() => onReceive(missing)}>Recibir lo demás y avisar de lo que falta</button>
+          <button type="button" disabled={!gone} className={buttonClass("primary", "sm", "max-w-full max-sm:whitespace-normal disabled:opacity-50")} onClick={() => onReceive(missing)}>Recibir lo demás y avisar de lo que falta</button>
           <MoveGoods vehicles={vehicles} current={row.vehicleId} label={row.title} onMove={onMove} />
         </div>
       </details>
