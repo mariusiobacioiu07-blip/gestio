@@ -750,7 +750,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
 
   const resolveStop = (stop: Stop, records: Resolution[]) => {
     // Un documento ya registrado no se registra dos veces (conductor y ayudante, reintentos).
-    for (const r of records) r.stamp ??= stampOf(data, config, stop);
+    for (const r of records) r.stamp ??= stampOf(data, config, stop, stop.establishmentId);
     const fresh = records.filter((r) => !stop.resolutions[r.docId]);
     const again = records.filter((r) => stop.resolutions[r.docId]);
     for (const r of again) recordAgain(data, config, stop, r, server, at);
@@ -808,7 +808,7 @@ export function applyOperation(source: Data, config: DeliveryConfig, incoming: O
       data.stops.push(stop);
     }
     const resolution = incoming.resolutions[doc.id];
-    if (resolution) (stop.resolutions[doc.id] ?? resolution).stamp ??= stampOf(data, config, incoming);
+    if (resolution) (stop.resolutions[doc.id] ?? resolution).stamp ??= stampOf(data, config, incoming, incoming.establishmentId);
     if (server && resolution) deliver(stop, [resolution.batch]);
     else if (server) stop.receivedAt = at;
     syncHeld(data, config, stop, at);

@@ -6,7 +6,9 @@ import { deliveryPackage } from "@/features/goods/documents";
 import { deliveryRights } from "@/features/goods/goods";
 import { Merchandise } from "@/components/goods/Merchandise";
 import { useState } from "react";
-import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
+import { PhotoThumb } from "@/components/demo/Evidence";
+import { SignedContent, SignSlot, useSigning } from "@/components/demo/Signing";
+import type { Seals } from "@/features/common/signing";
 import { CrewPhones, DeviceBar, PhoneFrame } from "@/components/demo/Phone";
 import { Badge, Choice, Field, inputClass, Panel, ProgressBar, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -404,13 +406,13 @@ type CreateProps = { /** Sin jornada, la entrega queda pendiente de asignar en l
 /** Modalidad rápida: fotografiar, confirmar y enviar. */
 function PhotoDelivery({ groupId, member, onDone }: CreateProps) {
   const { view, config, enqueue } = useDevice();
-  const [pages, setPages] = useState(0);
-  const [client, setClient] = useState("Tienda Sol");
-  const [invoice, setInvoice] = useState("");
-  const [checked, setChecked] = useState(false);
-  const [signature, setSignature] = useState<string>();
+  const [form, setForm] = useState<{ pages: number; client: string; invoice: string; checked: boolean; seals: Seals }>({ pages: 0, client: "Tienda Sol", invoice: "", checked: false, seals: {} });
+  const { pages, client, invoice, checked } = form;
   const suggested = `F-${9001 + view.stops.filter((s) => s.quick).length}`;
   const reference = invoice.trim() || suggested;
+  const signing = useSigning({ value: form, set: setForm, name: () => "la firma", contents: (d) => ({ todas: { text: [`Documento ${d.invoice.trim() || suggested}`, `Cliente: ${d.client.trim()}`, count(d.pages, "página")] } }) });
+  const set = (change: Partial<typeof form>) => signing.change((d) => ({ ...d, ...change }));
+  const signature = signing.valid("todas");
   const existing = view.stops.find((s) => s.docs.some((d) => d.invoiceRef.toLowerCase() === reference.toLowerCase()));
   const existingDoc = existing?.docs.find((d) => d.invoiceRef.toLowerCase() === reference.toLowerCase());
   // Si la registró otra persona, se admite como segundo registro; la misma persona no la repite.
@@ -419,21 +421,22 @@ function PhotoDelivery({ groupId, member, onDone }: CreateProps) {
   const signed = config.rules.some((r) => r.active && r.action === "impedir" && r.condition === "siempre");
   return (
     <>
-      <button type="button" className={buttonClass(pages ? "outline" : "primary", "lg", "w-full")} onClick={() => setPages(pages + 1)}>
+      {signing.dialog}
+      <button type="button" className={buttonClass(pages ? "outline" : "primary", "lg", "w-full")} onClick={() => set({ pages: pages + 1 })}>
         <Camera className="size-6" aria-hidden="true" /> {pages ? "Añadir otra página" : "Fotografiar documento"}
       </button>
       {pages > 0 && (
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap gap-2">{Array.from({ length: pages }, (_, i) => <PhotoThumb key={i} kind="documento" />)}</div>
-          <Field label="Cliente reconocido"><input className={inputClass} value={client} onChange={(e) => setClient(e.target.value)} /></Field>
-          <Field label="Número de documento"><input className={inputClass} placeholder={suggested} value={invoice} onChange={(e) => setInvoice(e.target.value)} /></Field>
-          <Choice label={`He revisado el número ${reference}`} hint="Lectura simulada con dudas: conviene comprobarla." checked={checked} onChange={setChecked} />
-          {signed && <><p className="font-bold">Firma <Badge tone="amber">Obligatoria por regla</Badge></p><SignaturePad value={signature} onChange={setSignature} /></>}
+          <Field label="Cliente reconocido"><input className={inputClass} value={client} onChange={(e) => set({ client: e.target.value })} /></Field>
+          <Field label="Número de documento"><input className={inputClass} placeholder={suggested} value={invoice} onChange={(e) => set({ invoice: e.target.value })} /></Field>
+          <Choice label={`He revisado el número ${reference}`} hint="Lectura simulada con dudas: conviene comprobarla." checked={checked} onChange={(checked) => set({ checked })} />
+          {signed && <><p className="font-bold">Firma <Badge tone="amber">Obligatoria por regla</Badge></p><SignedContent text={signing.contents.todas.text} /><SignSlot signing={signing} id="todas" /></>}
           {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Ya has registrado {reference}. No se duplica.</p>}
           {existing && !repeated && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{reference} ya existe: tu registro se unirá a esa factura, sin crear otra entrega.</p>}
           <button type="button" disabled={!checked || !client.trim() || repeated || (signed && !signature)} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}
             onClick={() => {
-              enqueue({ type: "add", label: `Entrega rápida · ${client}`, ...mobileStop(view, config, { client: client.trim(), invoiceRef: reference, groupId, by: member, pages, signature }, nowIso(view.today)) });
+              enqueue({ type: "add", label: `Entrega rápida · ${client}`, ...mobileStop(view, config, { client: client.trim(), invoiceRef: reference, groupId, by: member, pages, signature: signature?.image, signed: signature?.text }, nowIso(view.today)) });
               onDone();
             }}>
             <Check className="size-6" aria-hidden="true" /> Confirmar y enviar

@@ -4,10 +4,12 @@
 import { Camera } from "lucide-react";
 import { Autosaved, Recovered } from "@/components/demo/Autosave";
 import { PhotoThumb } from "@/components/demo/Evidence";
+import { useSigning } from "@/components/demo/Signing";
 import { Choice, Field, inputClass, Panel, Segmented } from "@/components/demo/ui";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { buttonClass } from "@/components/ui/Button";
 import { useDraft } from "@/features/common/drafts";
+import type { Seals } from "@/features/common/signing";
 import { count, listed, word } from "@/features/common/text";
 import { orderPackage } from "@/features/goods/documents";
 import { pickupRights } from "@/features/goods/goods";
@@ -15,31 +17,24 @@ import { conditionsFor, evaluate, isQuestion, nowIso, uid } from "@/features/pic
 import { emptyPickupEvidence } from "@/features/pickups/seed";
 import { usePickupDevice } from "@/features/pickups/store";
 import type { Attempt, AttemptEvidence, Order, Visit } from "@/features/pickups/types";
-import { EvidenceFields, finalEvidence, known, LineFields, Problems, proofProblems, type LineState } from "./AttemptForm";
+import { EvidenceFields, finalEvidence, known, LineFields, pickedContent, pickupContents, Problems, proofProblems, sealed, signerNames, type LineState } from "./AttemptForm";
 import { Conditions, productText } from "./parts";
 
 type Item = { lines: Record<string, LineState>; checks: Record<string, string>; photos: number };
-type JointDraft = { out: string[]; items: Record<string, Item>; evidence: AttemptEvidence; /** Qué órdenes y cantidades había en pantalla al firmar. */ signedFor: string };
+type JointDraft = { out: string[]; items: Record<string, Item>; evidence: AttemptEvidence; seals: Seals };
 const inShop = (order: Order, lineId?: string) => order.units.filter((u) => u.state === "tienda" && (!lineId || u.lineId === lineId)).length;
 const fresh = (order: Order): Item => ({ lines: Object.fromEntries(order.lines.map((l) => [l.id, { qty: inShop(order, l.id), serials: [], damaged: false }])), checks: {}, photos: 0 });
 
 export function JointPickForm({ visit, orders, member, onDone }: { visit: Visit; /** Las que quedan por recoger en esta visita. */ orders: Order[]; member: string; onDone: (attempts?: Attempt[]) => void }) {
   const { view, config, enqueue } = usePickupDevice();
-  const draft = useDraft<JointDraft>(`recogidas|${visit.id}|${member}|${view.today}`, () => ({ out: [], items: {}, evidence: emptyPickupEvidence(), signedFor: "" }));
+  const draft = useDraft<JointDraft>(`recogidas|${visit.id}|${member}|${view.today}`, () => ({ out: [], items: {}, evidence: emptyPickupEvidence(), seals: {} }));
   const { out, items } = draft.value;
-  const patch = (order: Order, change: (item: Item) => Item) => draft.set((d) => ({ ...d, items: { ...d.items, [order.id]: change(d.items[order.id] ?? fresh(order)) } }));
+  const patch = (order: Order, change: (item: Item) => Item) => signing.change((d) => ({ ...d, items: { ...d.items, [order.id]: change(d.items[order.id] ?? fresh(order)) } }));
   // La foto de la mercancía es de cada orden; la firma, el sello y el nombre valen para todas.
   const shared = { ...config, proofs: { ...config.proofs, retirada: { ...config.proofs.retirada, foto_mercancia: "no" as const } } };
 
-  // Una firma solo vale para lo que se veía al firmar. Si cambian las órdenes o las cantidades, se firma otra vez.
-  const qtyOf = (order: Order) => order.lines.map((l) => (items[order.id] ?? fresh(order)).lines[l.id].qty).join("+");
-  const covering = orders.filter((o) => !out.includes(o.id)).map((o) => `${o.code}:${qtyOf(o)}`).join("|");
-  const stored = draft.value.evidence;
-  const stale = Boolean(stored.driverSignature || stored.shopSignature) && draft.value.signedFor !== covering;
-  const evidence: AttemptEvidence = stale ? { ...stored, driverSignature: undefined, shopSignature: undefined } : stored;
-
-  const rows = orders.map((order) => {
-    const item = items[order.id] ?? fresh(order);
+  const rowsOf = (d: JointDraft, evidence: AttemptEvidence) => orders.map((order) => {
+    const item = d.items[order.id] ?? fresh(order);
     const record = order.lines.map((l) => ({ lineId: l.id, qty: item.lines[l.id].qty, serials: item.lines[l.id].serials.filter((s) => s?.trim()), damaged: item.lines[l.id].damaged }));
     const own: AttemptEvidence = { ...evidence, photos: [...Array.from({ length: item.photos }, () => "mercancia" as const), ...evidence.photos] };
     const { breaches, missing } = evaluate(config, order, record, item.checks, own);
@@ -50,8 +45,12 @@ export function JointPickForm({ visit, orders, member, onDone }: { visit: Visit;
     // Lo que no cumple se decide aparte: pedir permiso o justificar la visita. No entra en una firma conjunta.
     const stuck = breaches.length > 0 && config.onBreach !== "incidencia";
     const problems = [...missing, ...(total ? [] : ["Indica al menos una unidad"]), ...((config.proofs.retirada.foto_mercancia === "obligatorio" || damaged) && !item.photos ? [damaged ? "Una foto de los daños" : "Foto de la mercancía"] : [])];
-    return { order, item, record, own, breaches, total, conditions, photo, stuck, problems: [...new Set(problems)], chosen: !out.includes(order.id) && !stuck };
+    return { order, item, record, own, breaches, total, conditions, photo, stuck, problems: [...new Set(problems)], chosen: !d.out.includes(order.id) && !stuck };
   });
+  // La firma vale para las órdenes elegidas, tal como están. Con otra orden, cantidad, serie o comprobación, se firma otra vez.
+  const signing = useSigning({ value: draft.value, set: draft.set, name: signerNames, contents: (d) => pickupContents(config, "retirada", rowsOf(d, d.evidence).filter((r) => r.chosen).flatMap((r) => pickedContent(r.order, r.record, r.item.checks)), d.evidence) });
+  const evidence = sealed(draft.value.evidence, signing);
+  const rows = rowsOf(draft.value, evidence);
   const chosen = rows.filter((r) => r.chosen);
   const left = rows.filter((r) => !r.chosen);
   const codes = chosen.map((r) => r.order.code);
@@ -70,6 +69,7 @@ export function JointPickForm({ visit, orders, member, onDone }: { visit: Visit;
   };
   return (
     <>
+      {signing.dialog}
       <Recovered draft={draft} />
       <p className="rounded-xl bg-white p-3 text-sm shadow-card">Comprueba cada recogida por separado. La firma y el guardado son uno solo. Si alguna no te la llevas, quítala: sigue pendiente en la visita.</p>
       <div className="space-y-3" data-tour="recogidas-juntas">
@@ -77,7 +77,7 @@ export function JointPickForm({ visit, orders, member, onDone }: { visit: Visit;
           const setChecks = (id: string, value: string) => patch(order, (i) => ({ ...i, checks: { ...i.checks, [id]: value } }));
           return (
             <section key={order.id} aria-label={`Recogida ${order.code}`} className="space-y-3 rounded-2xl bg-white p-4 shadow-card">
-              <Choice label={`Recoger ${order.code}`} hint={productText(order)} checked={!out.includes(order.id)} onChange={(on) => draft.set((d) => ({ ...d, out: on ? d.out.filter((id) => id !== order.id) : [...d.out, order.id] }))} />
+              <Choice label={`Recoger ${order.code}`} hint={productText(order)} checked={!out.includes(order.id)} onChange={(on) => signing.change((d) => ({ ...d, out: on ? d.out.filter((id) => id !== order.id) : [...d.out, order.id] }))} />
               {!out.includes(order.id) && (
                 <>
                   {order.instructions && <p className="rounded-xl bg-brand-50 p-3 text-sm">{order.instructions}</p>}
@@ -116,8 +116,7 @@ export function JointPickForm({ visit, orders, member, onDone }: { visit: Visit;
           {left.length > 0 && <span className="block font-semibold">No cubre {listed(left.map((r) => r.order.code))}: {word(left.length, "sigue pendiente", "siguen pendientes")}.</span>}
         </p>
       )}
-      {stale && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Ha cambiado lo que cubre la firma. Hay que firmar otra vez.</p>}
-      <EvidenceFields {...known(view, { order: orders[0], visitId: visit.id }, member)} config={shared} group="retirada" evidence={evidence} set={(change) => draft.set((d) => ({ ...d, evidence: { ...evidence, ...change }, signedFor: covering }))} />
+      <EvidenceFields {...known(view, { order: orders[0], visitId: visit.id }, member)} config={shared} group="retirada" signing={signing} evidence={evidence} set={(change) => signing.change((d) => ({ ...d, evidence: { ...d.evidence, ...change } }))} />
       <Problems list={problems} />
       <Autosaved draft={draft} pending="Hasta que guardes, todas siguen pendientes." />
       <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar {count(chosen.length, "recogida")}</button>

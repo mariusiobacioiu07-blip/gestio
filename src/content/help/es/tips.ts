@@ -16,6 +16,11 @@ export const tips: Tip[] = [
     examples: [s("Muebles", "ruta, camión, conductor y ayudante."), s("Paquetería", "por zona, con mucho volumen.")], when: "Marca lo que ya usáis hoy. Se puede cambiar más tarde.",
   },
   {
+    id: "comun.firmas", title: "Qué cubre una firma", what: "Una firma vale solo para lo que se leía al firmar: resultado, documentos, productos, cantidades, series, daños y observaciones.",
+    effects: [e("Cambiar algo de esa lista", "Avisa antes. Si sigues, se quita la firma y se pide otra."), e("Una nota interna, una foto o el recuento", "No tocan la firma."), e("Una firma por documento", "Solo se anula la del documento que cambia."), e("Después de guardar", "El documento firmado no cambia. Si la oficina decide otra cosa, se guarda aparte.")],
+    examples: [s("Muebles", "después de firmar rechazan una silla: el cliente firma otra vez, con una silla menos."), s("Bebidas", "se añade una foto del palé: la firma sigue valiendo.")], when: "Enseña la lista a quien firma antes de darle el móvil. Pide la firma al final.",
+  },
+  {
     id: "comun.consulta", title: "Mercancía y documentos", what: "Qué hay que descargar o recoger, y los papeles de la visita. Se puede mirar en cualquier momento: no confirma ni cambia nada.",
     effects: [e("Facturas, pedidos o albaranes", "La misma mercancía, agrupada por cada documento."), e("Todo", "Suma el producto que se repite y dice cuántas unidades vienen de cada factura."), e("Original importado", "El archivo que llegó de fuera."), e("Generado por Gestio", "Un comprobante, o una versión sin los datos que la empresa no enseña."), e("Ficha digital", "No hay archivo: se enseñan los datos.")],
     examples: [s("Alimentación", "11 cajas de pasta repartidas en dos facturas."), s("Subcontratas", "la factura sin precios.")], when: "La empresa decide qué se ve en Configuración, apartado «Qué ve quien reparte».",

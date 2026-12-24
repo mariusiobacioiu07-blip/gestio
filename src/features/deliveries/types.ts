@@ -28,7 +28,7 @@ export type Group = Crew & { id: string; name: string; /** Cambios que solo vale
 /** Reparto guardado por la empresa. `names` permite recuperar jornadas que se añadieron a mano. */
 export type Preset = { id: string; name: string; unit: Unit; groups: Record<string, Crew>; names: Record<string, string> };
 /** Situación en el momento de registrar. No cambia aunque después cambien el equipo o la configuración. */
-export type Stamp = { level: "general" | "establecimiento" | "pedido" | "factura" | "albaran"; group?: string; members: string[]; vehicleId?: string; shift?: Shift; warehouseId?: string; branchId?: string; /** Empresa subcontratada que hace la jornada. Sin ella, equipo propio. */ carrierId?: string };
+export type Stamp = { level: "general" | "establecimiento" | "pedido" | "factura" | "albaran"; group?: string; members: string[]; vehicleId?: string; shift?: Shift; warehouseId?: string; branchId?: string; /** Empresa subcontratada que hace la jornada. Sin ella, equipo propio. */ carrierId?: string; /** Dirección al registrar: cambiarla después no altera lo ya firmado. */ address?: string };
 
 /** Formato en el que llegó un documento de fuera. */
 export type FileFormat = "pdf" | "foto";
@@ -83,6 +83,8 @@ export type Evidence = {
   noTime?: boolean;
   /** Documentos que cubre esta firma, cuando se confirman varios a la vez: todos con una sola firma, o uno por firma. */
   covers?: string[];
+  /** Copia de lo que tenía delante quien firmó. No cambia aunque después se decida otra cosa. */
+  signed?: string[];
 };
 
 export type Resolution = {

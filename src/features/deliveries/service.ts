@@ -228,7 +228,7 @@ export function closeIncidents(source: Data, input: { ids: string[]; by: string;
 export function mobileStop(
   data: Data,
   config: DeliveryConfig,
-  input: { client: string; invoiceRef: string; groupId?: string; by: string; pages?: number; signature?: string; lines?: Draft["lines"] },
+  input: { client: string; invoiceRef: string; groupId?: string; by: string; pages?: number; signature?: string; signed?: string[]; lines?: Draft["lines"] },
   at: string,
 ) {
   const id = uid("m");
@@ -244,7 +244,7 @@ export function mobileStop(
     stop.quick = true;
     stop.resolutions[doc.id] = {
       docId: doc.id, batch: doc.id, outcome: "completa", lines: [], by: input.by, at,
-      evidence: { ...emptyEvidence(), photos: Array.from({ length: input.pages }, () => "documento" as const), recognized: input.invoiceRef, signature: input.signature },
+      evidence: { ...emptyEvidence(), photos: Array.from({ length: input.pages }, () => "documento" as const), recognized: input.invoiceRef, signature: input.signature, signed: input.signed },
     };
   }
   return { stop, establishment };

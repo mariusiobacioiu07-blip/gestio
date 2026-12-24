@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { coverText, listed } from "@/features/common/text";
 import { useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
+import { SignedCopy } from "@/components/demo/Signing";
 import { Badge, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { checkLabel, receiptChannels, type PickupConfig, type ReceiptChannel } from "@/features/pickups/config";
@@ -26,11 +27,12 @@ const Goods = ({ lines }: { lines: Copy["lines"] }) => (
 const Signatures = ({ r }: { r: Copy }) => (
   <>
     <div className="mt-3 flex flex-wrap gap-4">
-      {r.driverSignature && <figure><Signature value={r.driverSignature} /><figcaption className="text-xs text-ink-500">Firma del repartidor</figcaption></figure>}
+      {r.driverSignature && <figure><Signature value={r.driverSignature} /><figcaption className="text-xs text-ink-500">Firma del repartidor{r.driverAgain && ": la misma que ya hizo en esta visita"}</figcaption></figure>}
       {r.shopSignature && <figure><Signature value={r.shopSignature} /><figcaption className="text-xs text-ink-500">Firma del comercio{r.receiver && ` · ${r.receiver}`}</figcaption></figure>}
       {r.stamped && <PhotoThumb kind="sello" />}
     </div>
-    {r.exception && <p className="mt-2 rounded-lg bg-amber-50 p-2">Sin {proofNames(r.exception.missing)}: {r.exception.reason}</p>}
+    {r.exception && <p className="mt-2 rounded-lg bg-amber-50 p-2"><b>Nota del repartidor, fuera de lo firmado.</b> Sin {proofNames(r.exception.missing)}: {r.exception.reason}</p>}
+    {r.corrected && <p className="mt-2 rounded-lg bg-amber-50 p-2">Se conserva como se firmó. La oficina revisa la cantidad aparte.</p>}
     {r.covers && <p className="mt-2 rounded-lg bg-brand-50 p-2 font-semibold">{coverText(r.covers)}.</p>}
   </>
 );
@@ -163,6 +165,7 @@ export function AttemptDocuments({ data, config, order, attempt, internal }: { d
                 {r.evidence.driverSignature && <Signature value={r.evidence.driverSignature} />}
                 {r.evidence.shopSignature && <Signature value={r.evidence.shopSignature} />}
               </div>
+              {r.evidence.signed && <SignedCopy text={r.evidence.signed} />}
               {r.evidence.exception && <p className="mt-2 rounded-lg bg-amber-50 p-2">Falta {proofNames(r.evidence.exception.missing)}. Motivo: {r.evidence.exception.reason}</p>}
             </div>
           ))}

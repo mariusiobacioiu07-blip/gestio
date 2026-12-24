@@ -35,7 +35,7 @@ export const attemptTitle = (attempt: Attempt) =>
 /** Contenido de la copia para la tienda. Solo hechos: nada pendiente figura como retirado y no lleva notas internas. */
 export function receipt(data: PickupData, order: Order, attempt: Attempt) {
   const shop = shopById(data, order.shopId);
-  const lines = attempt.lines.filter((l) => l.qty > 0).map((l) => {
+  const lines = (attempt.signedLines ?? attempt.lines).filter((l) => l.qty > 0).map((l) => {
     const line = order.lines.find((x) => x.id === l.lineId)!;
     return { product: line.product, model: line.model, qty: l.qty, measure: line.measure, serials: l.serials.filter(Boolean), damaged: Boolean(l.damaged) };
   });
@@ -44,7 +44,7 @@ export function receipt(data: PickupData, order: Order, attempt: Attempt) {
     code: order.code,
     externalRef: order.externalRef,
     shop: shop.name,
-    address: shop.address,
+    address: attempt.stamp?.address ?? shop.address,
     at: attempt.at,
     worker: personName(data, attempt.by),
     lines: picksGoods(attempt) ? lines : [],
@@ -56,6 +56,8 @@ export function receipt(data: PickupData, order: Order, attempt: Attempt) {
     shopSignature: attempt.evidence.shopSignature,
     receiver: attempt.evidence.receiver,
     covers: attempt.evidence.covers,
+    driverAgain: attempt.evidence.driverAgain,
+    corrected: Boolean(attempt.signedLines),
     stamped: attempt.evidence.photos.includes("sello"),
     exception: attempt.evidence.exception,
   };

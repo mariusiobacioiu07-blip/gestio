@@ -7,7 +7,7 @@ import { coverText } from "../common/text";
 import { workerRights, outcomes, type DeliveryConfig } from "../deliveries/config";
 import { isDisputed } from "../deliveries/discrepancies";
 import { shopOf, slug, time, workerName } from "../deliveries/logic";
-import type { Data, Doc, Stop } from "../deliveries/types";
+import type { Data, Doc, Resolution, Stop } from "../deliveries/types";
 import { checkModes, type PickupConfig } from "../pickups/config";
 import { attemptTitle, receipt } from "../pickups/files";
 import { amount, conditionsFor, dayText, shopById } from "../pickups/logic";
@@ -60,6 +60,26 @@ const refOf = (doc: Doc, level: DocLevel) => ({ factura: doc.invoiceRef, pedido:
 const withPrices: Record<DocLevel, boolean> = { factura: true, pedido: false, albaran: false };
 const withTerms: Record<DocLevel, boolean> = { factura: true, pedido: true, albaran: false };
 
+/** Un comprobante por registro. `old` marca los que ya no están vigentes. */
+function deliveryProofs(data: Data, stop: Stop, rights: Rights, old?: { id: string; label: string }): SourceDoc[] {
+  const shop = shopOf(data, stop);
+  const goods = deliveryGoods(stop, rights);
+  const batches = [...new Set(stop.docs.filter((d) => !isDisputed(stop, d.id)).flatMap((d) => stop.resolutions[d.id]?.batch ?? []))];
+  return batches.map((batch): SourceDoc => {
+    const docs = stop.docs.filter((d) => stop.resolutions[d.id]?.batch === batch);
+    const r = stop.resolutions[docs[0].id];
+    const number = docs.map((d) => d.invoiceRef).join(", ");
+    const results = [...new Set(docs.map((d) => outcomes[stop.resolutions[d.id].outcome]))].join(" y ");
+    const lines = goods.lines.filter((l) => docs.some((d) => d.id === l.docId)).map((l) => ({ ...l, price: undefined }));
+    return { id: `${stop.id}-comprobante-${docs[0].id}${old ? `-${old.id}` : ""}`, kind: "comprobante", number, title: `Comprobante ${number}${old ? ` · ${old.label}` : ""}`, origin: "gestio", format: "pdf", docIds: docs.map((d) => d.id), file: `comprobante_${docs.map((d) => d.invoiceRef).join("_")}${old ? `_${slug(old.label)}` : ""}.pdf`,
+      pages: compose({
+        issuer: own, title: "Comprobante de entrega", number, kindNote: "Generado por Gestio al registrar la entrega",
+        meta: [["Cliente", shop.name], ["Dirección", r.stamp?.address ?? shop.address], ["Resultado", results], ...(r.evidence.noTime ? [] : [["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`] as [string, string]]), ["Registrado por", workerName(data, r.by)], ...(r.evidence.signature && r.evidence.covers ? [["Firma", r.evidence.covers.length > 1 ? coverText(r.evidence.covers) : docs.length > 1 ? "Una por documento" : coverText(r.evidence.covers)] as [string, string]] : []), ...(r.evidence.receiver ? [["Recibe", r.evidence.receiver] as [string, string]] : [])],
+        items: items(lines).map((i) => ({ ...i, note: undefined, description: undefined })), detail: outcomeText, empty: nothing(goods), sections: [{ title: "Anotado al entregar", lines: [r.reason, r.evidence.notes].filter((x): x is string => Boolean(x)) }],
+      }) };
+  });
+}
+
 export function deliveryPackage(data: Data, config: DeliveryConfig, stop: Stop, audience: Audience): VisitPackage {
   const rights = deliveryRights(config, audience);
   const shop = shopOf(data, stop);
@@ -90,19 +110,14 @@ export function deliveryPackage(data: Data, config: DeliveryConfig, stop: Stop, 
     }));
   }));
   // Lo que se registró al terminar. Con dos registros distintos no hay comprobante hasta que se decida.
-  const batches = [...new Set(stop.docs.filter((d) => !isDisputed(stop, d.id)).flatMap((d) => stop.resolutions[d.id]?.batch ?? []))];
-  const proofs = batches.map((batch): SourceDoc => {
-    const docs = stop.docs.filter((d) => stop.resolutions[d.id]?.batch === batch);
-    const r = stop.resolutions[docs[0].id];
-    const number = docs.map((d) => d.invoiceRef).join(", ");
-    const results = [...new Set(docs.map((d) => outcomes[stop.resolutions[d.id].outcome]))].join(" y ");
-    return { id: `${stop.id}-comprobante-${docs[0].id}`, kind: "comprobante", number, title: `Comprobante ${number}`, origin: "gestio", format: "pdf", docIds: docs.map((d) => d.id), file: `comprobante_${docs.map((d) => d.invoiceRef).join("_")}.pdf`,
-      pages: compose({
-        issuer: own, title: "Comprobante de entrega", number, kindNote: "Generado por Gestio al registrar la entrega",
-        meta: [["Cliente", shop.name], ["Dirección", shop.address], ["Resultado", results], ...(r.evidence.noTime ? [] : [["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`] as [string, string]]), ["Registrado por", workerName(data, r.by)], ...(r.evidence.signature && r.evidence.covers ? [["Firma", r.evidence.covers.length > 1 ? coverText(r.evidence.covers) : docs.length > 1 ? "Una por documento" : coverText(r.evidence.covers)] as [string, string]] : []), ...(r.evidence.receiver ? [["Recibe", r.evidence.receiver] as [string, string]] : [])],
-        items: items(linesOf(goods, docs, false)).map((i) => ({ ...i, note: undefined, description: undefined })), detail: outcomeText, empty: nothing(goods), sections: [{ title: "Anotado al entregar", lines: [r.reason, r.evidence.notes].filter((x): x is string => Boolean(x)) }],
-      }) };
-  });
+  const current = deliveryProofs(data, stop, rights);
+  // Lo ya registrado no se sustituye: cada intento anterior y cada versión descartada conserva su comprobante, con su firma.
+  const kept = (records: Resolution[], id: string, label: string) => deliveryProofs(data, { ...stop, docs: stop.docs.filter((d) => records.some((r) => r.docId === d.id)), resolutions: Object.fromEntries(records.map((r) => [r.docId, r])), discrepancies: [] }, rights, { id, label });
+  const tries = stop.attempts ?? [];
+  const keyOf = (r: Resolution) => `${r.batch}|${r.attempt ?? 0}`;
+  const past = [...new Set(tries.map(keyOf))].flatMap((key) => { const records = tries.filter((r) => keyOf(r) === key); return kept(records, `intento-${key}`, `intento ${(records[0].attempt ?? 0) + 1}`); });
+  const discarded = audience !== "oficina" ? [] : (stop.discrepancies ?? []).filter((d) => d.status === "resuelta").flatMap((d) => d.versions.flatMap((v, i) => (i === (d.chosen ?? 0) ? [] : kept([v], `${d.id}-${i}`, `versión descartada de ${workerName(data, v.by)}`))));
+  const proofs = [...current, ...past, ...discarded];
   return { goods, documents: [...documents, ...proofs], download: rights.has("descarga") };
 }
 function outcomeText({ amounts: a, result }: Item) {
@@ -140,7 +155,7 @@ export function orderPackage(data: PickupData, config: PickupConfig, order: Orde
     const moved = r.lines.map((l) => [`${amount(l.qty, l.measure)} · ${l.product}`, l.model && rights.has("modelos") && `modelo ${l.model}`, l.serials.length && rights.has("series") && `serie ${l.serials.join(", ")}`, l.damaged && "con daños"].filter(Boolean).join(", "));
     return { id: `${order.id}-comprobante-${a.id}`, kind: "comprobante", number: `${order.code}-${i + 1}`, title: `${r.title} · intento ${i + 1}`, origin: "gestio", format: "pdf", docIds: [order.id], file: `${slug(order.code)}_intento-${i + 1}.pdf`,
       pages: compose({ issuer: own, title: r.title, number: `${order.code} · intento ${i + 1}`, kindNote: "Generado por Gestio al registrar la visita",
-        meta: [["Tienda", r.shop], ["Dirección", r.address], ["Resultado", attemptTitle(a)], ["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`], ["Registrado por", r.worker], ...(r.covers ? [["Firma", coverText(r.covers)] as [string, string]] : []), ...(r.receiver ? [["Atendió", r.receiver] as [string, string]] : [])],
+        meta: [["Tienda", r.shop], ["Dirección", r.address], ["Resultado", attemptTitle(a)], ["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`], ["Registrado por", r.worker], ...(r.covers ? [["Firma", coverText(r.covers)] as [string, string]] : []), ...(r.driverAgain ? [["Firma del repartidor", "La misma que ya hizo en esta visita"] as [string, string]] : []), ...(r.receiver ? [["Atendió", r.receiver] as [string, string]] : [])],
         items: [], empty: moved.length ? moved.join(". ") : "No se retiró nada en esta visita.", sections: [{ title: "Anotado en la visita", lines: [r.detail, r.notes !== r.detail && r.notes].filter((x): x is string => Boolean(x)) }] }) };
   });
   return { goods, documents: [main, ...files, ...proofs], download: rights.has("descarga") };

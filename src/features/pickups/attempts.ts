@@ -75,7 +75,7 @@ export function recordAttempt(data: PickupData, config: PickupConfig, incoming: 
   const next = structuredClone(incoming);
   const author = personName(data, next.by);
   const visit = visitById(data, next.visitId);
-  if (visit) next.stamp ??= stampOf(data.deliveries, config.shared, visit);
+  if (visit) next.stamp ??= stampOf(data.deliveries, config.shared, visit, order.shopId);
   const current = order.attempts.find((a) => a.taskId === next.taskId);
   if (current) return recordAgain(data, config, order, current, next, server, at);
 
@@ -93,6 +93,8 @@ export function recordAttempt(data: PickupData, config: PickupConfig, incoming: 
         detail: `El móvil registra ${line.qty} de ${product} y en la tienda quedaban ${real}`, status: "abierta",
       });
       order.closedAt = undefined;
+      // El justificante sigue diciendo lo que se firmó: solo cambia la cantidad que cuenta.
+      next.signedLines ??= structuredClone(next.lines);
       line.qty = real;
     }
   }
@@ -188,7 +190,7 @@ export function decideDispute(data: PickupData, config: PickupConfig, input: { o
 
   for (const unit of order.units.filter((u) => u.state === "disputa" || (u.state === "transito" && u.attemptId === current.id))) unload(unit);
   const settled = order.units.filter((u) => u.attemptId === current.id);
-  Object.assign(current, { ...version, id: current.id, dispute, extras: version.extras });
+  Object.assign(current, { reason: undefined, detail: undefined, stamp: undefined, signedLines: undefined, ...version, id: current.id, dispute, extras: version.extras });
   const picks = pickUnits(order, current, [...settled, ...order.units.filter((u) => u.state === "tienda")]);
   // Lo que ya llegó a destino es una prueba física: ninguna decisión lo devuelve a la tienda.
   load(order, current, picks.filter((p) => !settled.includes(p.unit)));

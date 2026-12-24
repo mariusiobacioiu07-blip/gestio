@@ -58,6 +58,12 @@ export function SignaturePad({ value, onChange }: { value?: string; onChange: (v
     image.onload = () => canvas.current?.getContext("2d")?.drawImage(image, 0, 0);
     image.src = value;
   }, [value, dirty]);
+  // Al anularse la firma desde fuera, el recuadro queda en blanco.
+  useEffect(() => {
+    if (value) return;
+    canvas.current?.getContext("2d")?.clearRect(0, 0, 600, 220);
+    setDirty(false);
+  }, [value]);
   const finish = () => {
     if (!drawing.current) return;
     drawing.current = false;

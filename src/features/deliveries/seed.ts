@@ -189,7 +189,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
           : result === "parcial" || result === "rechazada"
             ? { ...emptyEvidence(), photos: ["mercancia"], signature: "demo", receiver: "Receptor de ejemplo" }
             : emptyEvidence();
-      stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence, stamp: stampOf(data, config, stop) };
+      stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome: result, lines, by, at, evidence, stamp: stampOf(data, config, stop, stop.establishmentId) };
       doc.lines.forEach((line, l) => {
         const qty = lines[l].rejected;
         if (qty) data.returns.push({ id: `ret-${line.id}`, lineId: line.id, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });

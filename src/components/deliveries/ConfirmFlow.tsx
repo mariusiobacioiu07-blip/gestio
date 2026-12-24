@@ -2,7 +2,8 @@
 
 import { Camera, Check, MapPin, ScanLine } from "lucide-react";
 import { count } from "@/features/common/text";
-import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
+import { PhotoThumb } from "@/components/demo/Evidence";
+import { SignedContent, SignSlot, useSigning } from "@/components/demo/Signing";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type ControlDetail, type RequirementId, usualNotes } from "@/features/deliveries/config";
@@ -12,6 +13,7 @@ import { emptyEvidence } from "@/features/deliveries/seed";
 import { attemptNo } from "@/features/deliveries/custody";
 import { knownReceivers } from "@/features/deliveries/suggest";
 import { useDraft } from "@/features/common/drafts";
+import type { Content, Contents, Seals } from "@/features/common/signing";
 import { Autosaved, Recovered } from "@/components/demo/Autosave";
 import { Suggestions } from "@/components/demo/Suggestions";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
@@ -22,8 +24,8 @@ import type { Doc, Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason,
 
 type LineState = { rejected: number; counted: number; checked: boolean; reason?: RejectReason; note?: string; photo?: boolean; seen: boolean; condition?: LineResult["condition"] };
 const blank: LineState = { rejected: 0, counted: 0, checked: false, seen: false };
-type Draft = { reviewed: string[]; withTime: boolean; outcome: Outcome; reason: string; allReason?: RejectReason; state: Record<string, LineState>; evidence: Evidence; /** Una firma por documento, si la empresa no admite una conjunta. */ signs: Record<string, string | undefined>; /** Los productos correctos se han confirmado de una vez. */ joint: boolean };
-const newDraft = (): Draft => ({ reviewed: [], withTime: true, outcome: "completa", reason: "", state: {}, evidence: emptyEvidence(), signs: {}, joint: false });
+type Draft = { reviewed: string[]; withTime: boolean; outcome: Outcome; reason: string; allReason?: RejectReason; state: Record<string, LineState>; evidence: Evidence; /** Una firma para todo o, si la empresa no admite una conjunta, una por documento. */ seals: Seals; /** Los productos correctos se han confirmado de una vez. */ joint: boolean };
+const newDraft = (): Draft => ({ reviewed: [], withTime: true, outcome: "completa", reason: "", state: {}, evidence: emptyEvidence(), seals: {}, joint: false });
 const photoFor: Partial<Record<PhotoKind, RequirementId>> = { albaran: "foto_albaran", factura: "foto_factura", mercancia: "foto_mercancia", extra: "varias_fotos" };
 
 function ReasonSelect({ value, onChange, label }: { value?: RejectReason; onChange: (v: RejectReason) => void; label: string }) {
@@ -45,17 +47,62 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const word = refWord(config.confirmLevel);
   const receivers = knownReceivers(view, shop.id);
   const draft = useDraft<Draft>(`entrega|${stop.id}|${actorId}|${view.today}|${docIds.join()}|${docIds.map((id) => attemptNo(stop, id)).join()}`, newDraft);
-  const { reviewed, withTime, outcome, reason, allReason, state, evidence, signs, joint } = draft.value;
-  const update = (change: Partial<Draft>) => draft.set((d) => ({ ...d, ...change }));
+  const { reviewed, withTime, outcome, reason, allReason, state, evidence, joint } = draft.value;
   // Confirmadas de una vez, las unidades siguen a lo que se rechace; en cuanto se cuenta una a mano, mandan las manuales.
-  const ok = (s: LineState, line: Line): LineState => ({ ...s, checked: true, seen: true, counted: line.qty - (outcome === "parcial" ? s.rejected : 0) });
-  const get = (id: string) => { const s = state[id] ?? blank; return joint ? ok(s, lines.find((l) => l.id === id)!) : s; };
+  const ok = (d: Draft, s: LineState, line: Line): LineState => ({ ...s, checked: true, seen: true, counted: line.qty - (d.outcome === "parcial" ? s.rejected : 0) });
+  const getOf = (d: Draft, id: string) => { const s = d.state[id] ?? blank; return d.joint ? ok(d, s, lines.find((l) => l.id === id)!) : s; };
+  const get = (id: string) => getOf(draft.value, id);
+  const deliveredOf = (d: Draft, line: Line) => (groupOf(d.outcome) === "fallida" || d.outcome === "rechazada" ? 0 : line.qty - (d.outcome === "parcial" ? getOf(d, line.id).rejected : 0));
+  const amount = docs.reduce((n, d) => n + docAmount(d), 0);
+  const requirementsOf = (d: Draft) => {
+    const rejectedLines = d.outcome === "parcial" ? lines.filter((l) => getOf(d, l.id).rejected > 0) : [];
+    return effectiveRequirements(config, d.outcome, amount, shop.sector, {
+      rejected: rejectedLines.length > 0,
+      damaged: rejectedLines.some((l) => getOf(d, l.id).reason === "danado") || lines.some((l) => deliveredOf(d, l) > 0 && getOf(d, l.id).condition === "desperfecto") || (d.outcome === "rechazada" && d.allReason === "danado"),
+    });
+  };
+
+  // Qué cubre cada firma. Con varios documentos se dice siempre y queda escrito en el registro.
+  const signRef = (doc: Doc) => docRef(doc, config.confirmLevel);
+  const signRefs = [...new Set(docs.map(signRef))];
+  const apart = !config.jointSign && signRefs.length > 1;
+  /** Lo que lee quien firma: resultado, documentos, productos, cantidades, series, desperfectos y observaciones. Fotos, recuentos y ubicación no. */
+  const contentOf = (d: Draft, of: Doc[]): Content => {
+    const failed = groupOf(d.outcome) === "fallida";
+    const { modes } = requirementsOf(d);
+    const why = failed ? d.reason.trim() : d.outcome === "rechazada" && d.allReason ? rejectReasons[d.allReason] : "";
+    const units = (doc: Doc) => count(doc.lines.reduce((n, l) => n + l.qty, 0), "unidad", "unidades");
+    const detail = seen.has("productos") || config.confirmLevel !== "general" || d.outcome === "parcial";
+    return {
+      text: [
+        `${outcomes[d.outcome]}${why ? `: ${why}` : ""}`,
+        ...of.flatMap((doc) => failed || !detail || !doc.lines.length ? [`${doc.invoiceRef}${doc.lines.length ? `: ${units(doc)}${failed || d.outcome === "rechazada" ? " sin entregar" : ""}` : ""}`] : doc.lines.map((line) => {
+          const s = getOf(d, line.id);
+          const done = deliveredOf(d, line);
+          const rejected = line.qty - done;
+          const extra = [
+            rejected > 0 && done > 0 && `se ${done === 1 ? "queda" : "quedan"} ${done}`,
+            rejected > 0 && `${count(rejected, "rechazada")}${d.outcome === "parcial" && s.reason ? ` (${rejectReasons[s.reason].toLowerCase()})` : ""}`,
+            done > 0 && s.condition === "desperfecto" && "con desperfecto",
+            d.outcome !== "rechazada" && (rejected > 0 || s.condition === "desperfecto") && s.note?.trim(),
+            done > 0 && d.evidence.serials[line.id] && `serie ${d.evidence.serials[line.id]}`,
+          ].filter(Boolean);
+          return `${doc.invoiceRef}: ${line.qty} × ${line.name}${extra.length ? `. ${extra.join(", ")}` : ""}`;
+        })),
+        ...(modes.observaciones !== "no" && d.evidence.notes?.trim() ? [`Observaciones: ${d.evidence.notes.trim()}`] : []),
+      ],
+      who: modes.receptor !== "no" ? d.evidence.receiver : undefined,
+    };
+  };
+  const contents = (d: Draft): Contents => (apart ? Object.fromEntries(signRefs.map((r) => [r, contentOf(d, docs.filter((doc) => signRef(doc) === r))])) : { todas: contentOf(d, docs) });
+  const signing = useSigning({ value: draft.value, set: draft.set, contents, name: (id) => (id === "todas" ? "la firma" : `la firma de ${id}`) });
+  const update = (change: Partial<Draft>) => signing.change((d) => ({ ...d, ...change }));
   const patch = (id: string, change: Partial<LineState>) => {
     const manual = joint && ("counted" in change || "checked" in change || "seen" in change);
-    draft.set((d) => ({ ...d, joint: d.joint && !manual, state: { ...(manual ? Object.fromEntries(lines.map((l) => [l.id, get(l.id)])) : d.state), [id]: { ...(manual ? get(id) : (d.state[id] ?? blank)), ...change } } }));
+    signing.change((d) => ({ ...d, joint: d.joint && !manual, state: { ...(manual ? Object.fromEntries(lines.map((l) => [l.id, get(l.id)])) : d.state), [id]: { ...(manual ? get(id) : (d.state[id] ?? blank)), ...change } } }));
   };
-  const note = (change: Partial<Evidence>) => draft.set((d) => ({ ...d, evidence: { ...d.evidence, ...change } }));
-  const photo = (kind: PhotoKind) => draft.set((d) => ({ ...d, evidence: { ...d.evidence, photos: [...d.evidence.photos, kind] } }));
+  const note = (change: Partial<Evidence>) => signing.change((d) => ({ ...d, evidence: { ...d.evidence, ...change } }));
+  const photo = (kind: PhotoKind) => signing.change((d) => ({ ...d, evidence: { ...d.evidence, photos: [...d.evidence.photos, kind] } }));
 
   const group = groupOf(outcome);
   const own = outcome === "otro" && config.customOutcomes.includes(reason);
@@ -63,23 +110,14 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const has = (id: ControlDetail) => detailed && config.control.includes(id);
   /** Hay comprobaciones que se pueden dar por buenas de una vez. Estado, códigos, series y pruebas van siempre aparte. */
   const wholesale = has("producto") || has("cantidades") || has("visual");
-  const delivered = (line: Line) => (group === "fallida" || outcome === "rechazada" ? 0 : line.qty - (outcome === "parcial" ? get(line.id).rejected : 0));
-  const amount = docs.reduce((n, d) => n + docAmount(d), 0);
-  const rejectedLines = outcome === "parcial" ? lines.filter((l) => get(l.id).rejected > 0) : [];
-  const { modes, reasons } = effectiveRequirements(config, outcome, amount, shop.sector, {
-    rejected: rejectedLines.length > 0,
-    damaged: rejectedLines.some((l) => get(l.id).reason === "danado") || lines.some((l) => delivered(l) > 0 && get(l.id).condition === "desperfecto") || (outcome === "rechazada" && allReason === "danado"),
-  });
+  const delivered = (line: Line) => deliveredOf(draft.value, line);
+  const { modes, reasons } = requirementsOf(draft.value);
   // Si una regla depende de la foto de la factura, se ofrece aunque no sea un requisito.
   if (group !== "fallida" && modes.foto_factura === "no" && config.rules.some((r) => r.active && r.trigger === "foto_factura")) modes.foto_factura = "opcional";
-  // Qué cubre cada firma. Con varios documentos se dice siempre y queda escrito en el registro.
-  const signRef = (doc: Doc) => docRef(doc, config.confirmLevel);
-  const signRefs = [...new Set(docs.map(signRef))];
-  const apart = !config.jointSign && signRefs.length > 1;
-  const signed = apart ? { ...evidence, signature: signRefs.every((r) => signs[r]) ? "todas" : undefined } : evidence;
+  const signed: Evidence = { ...evidence, signature: apart ? (signRefs.every((r) => signing.valid(r)) ? "todas" : undefined) : signing.valid("todas")?.image };
   const scanIds = lines.filter((l) => delivered(l) > 0).map((l) => l.id);
 
-  const problems: string[] = missingRequirements(config, modes, signed, scanIds).map((id) => apart && id === "firma" ? `Firma de ${signRefs.filter((r) => !signs[r]).join(", ")}` : requirements.find((r) => r.id === id)!.label);
+  const problems: string[] = missingRequirements(config, modes, signed, scanIds).map((id) => apart && id === "firma" ? `Firma de ${signRefs.filter((r) => !signing.valid(r)).join(", ")}` : requirements.find((r) => r.id === id)!.label);
   if (outcome === "parcial") {
     if (!lines.some((l) => get(l.id).rejected > 0)) problems.push("Indica al menos una unidad rechazada");
     if (lines.some((l) => get(l.id).rejected > 0 && !get(l.id).reason)) problems.push("Motivo de cada rechazo");
@@ -101,12 +139,14 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
 
   function submit() {
     const at = nowIso(view.today);
+    // Cada registro lleva su firma con la copia de lo que se leía al firmar.
+    const signature = (doc: Doc) => { const own = modes.firma === "no" ? undefined : signing.valid(apart ? signRef(doc) : "todas"); return { signature: own?.image, signed: own?.text }; };
     const batch = uid("lote");
     // Solo se guarda lo que esta pantalla enseña: una firma tomada antes de cambiar a «Cliente ausente» no acompaña a ese resultado.
     const shown = (id: RequirementId) => modes[id] !== "no";
     const kept: Evidence = {
       ...evidence, photos: evidence.photos.filter((p) => shown("varias_fotos") || !photoFor[p] || shown(photoFor[p])),
-      signature: shown("firma") ? evidence.signature : undefined, receiver: shown("receptor") ? evidence.receiver : undefined, pin: shown("pin") ? evidence.pin : undefined, notes: shown("observaciones") ? evidence.notes : undefined, location: shown("ubicacion") ? evidence.location : undefined,
+      signature: undefined, receiver: shown("receptor") ? evidence.receiver : undefined, pin: shown("pin") ? evidence.pin : undefined, notes: shown("observaciones") ? evidence.notes : undefined, location: shown("ubicacion") ? evidence.location : undefined,
       docScanned: shown("escaneo_documentos") ? evidence.docScanned : undefined, recognized: shown("reconocimiento") ? evidence.recognized : undefined, custom: shown("campos") ? evidence.custom : {},
       scannedLines: evidence.scannedLines.filter((id) => scanIds.includes(id)), serials: Object.fromEntries(Object.entries(evidence.serials).filter(([id]) => scanIds.includes(id))),
     };
@@ -123,7 +163,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           const told = outcome === "parcial" ? rejected > 0 || s.condition === "desperfecto" : outcome === "completa" && s.condition === "desperfecto";
           return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: told ? s.note : undefined, photo: told ? s.photo : undefined, condition: done > 0 ? s.condition : undefined };
         });
-        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: group === "fallida" ? reason.trim() || undefined : undefined, lines: results, by: actorId, at, evidence: { ...record, ...(apart && shown("firma") ? { signature: signs[signRef(doc)] } : {}), covers: signRefs.length > 1 && shown("firma") ? (apart ? [signRef(doc)] : signRefs) : undefined }, joint: (joint && group !== "fallida" && outcome !== "rechazada" && wholesale) || undefined, attempt: attemptNo(stop, doc.id) || undefined };
+        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: group === "fallida" ? reason.trim() || undefined : undefined, lines: results, by: actorId, at, evidence: { ...record, ...signature(doc), covers: signRefs.length > 1 && shown("firma") ? (apart ? [signRef(doc)] : signRefs) : undefined }, joint: (joint && group !== "fallida" && outcome !== "rechazada" && wholesale) || undefined, attempt: attemptNo(stop, doc.id) || undefined };
       }),
     });
     draft.clear();
@@ -165,6 +205,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
 
   return (
     <div className="space-y-3">
+      {signing.dialog}
       {/* El compañero puede haberlo registrado antes o mientras esta pantalla estaba abierta. */}
       {earlier.length > 0 && (
         <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
@@ -178,7 +219,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
         <Field label="Resultado de la entrega">
           <select className={`${inputClass} min-h-13 font-bold`} value={own ? `otro:${reason}` : outcome} onChange={(e) => {
             const [next, label = ""] = e.target.value.split(/:(.*)/);
-            // Cambiar el resultado no borra lo ya hecho: fotos, firma, recuentos y observaciones siguen.
+            // Cambiar el resultado no borra fotos, recuentos ni observaciones. La firma sí: era de otro resultado, y se avisa antes.
             update({ outcome: next as Outcome, reason: label || (own ? "" : reason) });
           }}>
             {(["completa", "parcial", "rechazada"] as Outcome[]).map((o) => <option key={o} value={o}>{outcomes[o]}</option>)}
@@ -282,23 +323,25 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
               {action(false, "Confirmar documento", () => note({ recognized: docs[0].invoiceRef }), ScanLine)}
             </div>
           ))}
-          {requirement("firma", apart ? (
-            <div className="space-y-3">
-              <p className="text-sm text-ink-500">La empresa pide una firma por documento.</p>
-              {signRefs.map((r) => <div key={r} role="group" aria-label={`Firma de ${r}`}><p className="mb-1 text-sm font-semibold">{word} {r}</p><SignaturePad value={signs[r]} onChange={(signature) => draft.set((d) => ({ ...d, signs: { ...d.signs, [r]: signature } }))} /></div>)}
-            </div>
-          ) : (
-            <>
-              {signRefs.length > 1 && <p className="mb-2 rounded-lg bg-brand-50 p-2 text-sm" data-tour="firma-cubre"><b>Una sola firma para {signRefs.length} documentos:</b> {signRefs.join(", ")}. Enséñaselos a quien firma.</p>}
-              <SignaturePad value={evidence.signature} onChange={(signature) => note({ signature })} />
-            </>
-          ))}
           {requirement("receptor", <><input className={inputClass} aria-label="Nombre del receptor" placeholder="Nombre de quien recibe" value={evidence.receiver ?? ""} onChange={(e) => note({ receiver: e.target.value })} />
             <Suggestions label="Quién recibió otras veces" items={receivers} value={evidence.receiver} onPick={(receiver) => note({ receiver })} /></>)}
           {requirement("pin", <Field label="PIN del cliente (ejemplo: 1234)"><input className={inputClass} inputMode="numeric" maxLength={4} value={evidence.pin ?? ""} onChange={(e) => note({ pin: e.target.value })} /></Field>)}
           {requirement("ubicacion", action(Boolean(evidence.location), evidence.location ? "Ubicación autorizada" : "Comprobar ubicación (simulada)", () => note({ location: true }), MapPin))}
           {requirement("observaciones", <><textarea className={`${inputClass} min-h-20`} aria-label="Observaciones" value={evidence.notes ?? ""} onChange={(e) => note({ notes: e.target.value })} />
             {!own && <Suggestions label="Frases frecuentes" items={usualNotes[outcome] ?? []} value={evidence.notes} onPick={(notes) => note({ notes })} />}</>)}
+          {/* Después del nombre y las observaciones: quien firma tiene que poder leerlo todo antes. */}
+          {requirement("firma", apart ? (
+            <div className="space-y-3">
+              <p className="text-sm text-ink-500">La empresa pide una firma por documento.</p>
+              {signRefs.map((r) => <div key={r} role="group" aria-label={`Firma de ${r}`}><p className="mb-1 text-sm font-semibold">{word} {r}</p><SignedContent text={signing.contents[r].text} /><SignSlot signing={signing} id={r} /></div>)}
+            </div>
+          ) : (
+            <>
+              {signRefs.length > 1 && <p className="mb-2 rounded-lg bg-brand-50 p-2 text-sm" data-tour="firma-cubre"><b>Una sola firma para {signRefs.length} documentos:</b> {signRefs.join(", ")}. Enséñaselos a quien firma.</p>}
+              <SignedContent text={signing.contents.todas.text} />
+              <SignSlot signing={signing} id="todas" />
+            </>
+          ))}
           {requirement("campos", (
             <div className="space-y-2">
               {config.customFields.map((f) => <Field key={f} label={f}><input className={inputClass} value={evidence.custom[f] ?? ""} onChange={(e) => note({ custom: { ...evidence.custom, [f]: e.target.value } })} /></Field>)}

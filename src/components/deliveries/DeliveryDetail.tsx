@@ -6,6 +6,7 @@ import { HeldCard } from "./Goods";
 import { PastAttempts } from "./PastAttempts";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
+import { SignedCopy } from "@/components/demo/Signing";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
 import { Merchandise } from "@/components/goods/Merchandise";
 import { deliveryPackage } from "@/features/goods/documents";
@@ -98,6 +99,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
                   {[result.evidence.receiver && `Recibe: ${result.evidence.receiver}`, result.evidence.notes, result.evidence.location, ...Object.entries(result.evidence.custom).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(" · ")}
                 </p>
               )}
+              {result?.evidence.signed && <SignedCopy text={result.evidence.signed} />}
               {result?.extras?.map((x) => (
                 <p key={x.batch} className="mt-2 rounded-lg bg-mist p-2">
                   <b>{name(x.by)}</b> registró lo mismo{x.evidence.noTime ? "" : ` a las ${time(x.at)}`}. {[x.evidence.receiver && `Recibe: ${x.evidence.receiver}`, x.evidence.notes, ...x.lines.map((l) => l.note), ...Object.entries(x.evidence.custom).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(" · ") || "Sin observaciones."}

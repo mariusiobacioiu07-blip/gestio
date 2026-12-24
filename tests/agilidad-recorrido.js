@@ -69,10 +69,17 @@ const { ok, fin } = contador();
       await A.getByRole("group", { name: "Firma del repartidor" }).getByRole("button", { name: "Usar firma de ejemplo" }).click();
       // La firma vale para lo que se veía al firmar: añadir otra orden obliga a firmar de nuevo.
       ok(await p.btn("Guardar 2 recogidas", true, A).isEnabled(), "no deja guardar con todo completo");
-      await A.getByRole("checkbox", { name: /^Recoger R-2003/ }).check();
-      ok((await A.getByText("Hay que firmar otra vez").count()) === 1 && (await A.getByRole("group", { name: "Firma del repartidor" }).getByRole("button", { name: "Usar firma de ejemplo" }).count()) === 1, "la firma pasa a cubrir una orden que no se había enseñado");
-      await A.getByRole("checkbox", { name: /^Recoger R-2003/ }).uncheck();
-      ok((await A.getByText("Hay que firmar otra vez").count()) === 0 && (await p.btn("Guardar 2 recogidas", true, A).isEnabled()), "volver a lo firmado obliga a repetir la firma");
+      // Avisa antes de anularla. Dejarlo como estaba conserva la firma; cambiarlo, no, aunque después se deshaga.
+      const R2003 = A.getByRole("checkbox", { name: /^Recoger R-2003/ }), avisoFirma = p.getByRole("dialog", { name: "Este cambio anula la firma" }), otraVez = A.getByRole("group", { name: "Firma del repartidor" }).getByRole("button", { name: "Usar firma de ejemplo" });
+      await R2003.click();
+      await p.btn("Dejarlo como está", true, avisoFirma).click();
+      ok(!(await R2003.isChecked()) && (await p.btn("Guardar 2 recogidas", true, A).isEnabled()), "rechazar el aviso cambia las órdenes o quita la firma");
+      await R2003.click();
+      await p.btn("Cambiar y firmar otra vez", true, avisoFirma).click();
+      ok((await R2003.isChecked()) && (await A.getByText("Hay que firmar otra vez").count()) === 1 && (await otraVez.count()) === 1, "la firma pasa a cubrir una orden que no se había enseñado");
+      await R2003.uncheck();
+      ok((await otraVez.count()) === 1 && (await p.btn("Guardar 2 recogidas", true, A).isDisabled()), "al deshacer el cambio reaparece una firma ya anulada");
+      await otraVez.click();
       await p.btn("Guardar 2 recogidas", true, A).click();
       const papel = A.getByRole("article", { name: "Justificante conjunto de recogida" });
       await papel.waitFor();

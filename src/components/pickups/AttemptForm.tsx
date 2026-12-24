@@ -4,20 +4,22 @@ import { count } from "@/features/common/text";
 import { Camera, ScanLine } from "lucide-react";
 import { useId, useState } from "react";
 import { Suggestions } from "@/components/demo/Suggestions";
-import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
+import { PhotoThumb } from "@/components/demo/Evidence";
+import { SignedContent, SignSlot, useSigning, type Signing } from "@/components/demo/Signing";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { orderPackage } from "@/features/goods/documents";
 import { Autosaved, Recovered } from "@/components/demo/Autosave";
 import { useDraft } from "@/features/common/drafts";
+import type { Contents, Seals } from "@/features/common/signing";
 import { knownReceivers } from "@/features/deliveries/suggest";
 import { pickupRights } from "@/features/goods/goods";
 import { buttonClass } from "@/components/ui/Button";
-import { failReasons, type PickupConfig, type ProofGroup } from "@/features/pickups/config";
-import { amount, conditionsFor, evaluate, isQuestion, missingProofs, nowIso, proofNames, uid } from "@/features/pickups/logic";
+import { checkLabel, failReasons, type PickupConfig, type ProofGroup } from "@/features/pickups/config";
+import { amount, conditionsFor, dayText, evaluate, isQuestion, missingProofs, nowIso, proofNames, uid } from "@/features/pickups/logic";
 import { emptyPickupEvidence } from "@/features/pickups/seed";
 import { usePickupDevice } from "@/features/pickups/store";
-import type { Attempt, AttemptEvidence, FailReason, Order, OrderLine, PickupData } from "@/features/pickups/types";
+import type { Attempt, AttemptEvidence, AttemptLine, FailReason, Order, OrderLine, PickupData } from "@/features/pickups/types";
 import { Conditions, productName } from "./parts";
 
 export type AttemptTarget = { order: Order; taskId: string; visitId: string };
@@ -26,7 +28,7 @@ export type LineState = { qty: number; serials: string[]; damaged: boolean };
 const photoKinds = { foto_mercancia: ["mercancia", "Foto de la mercancía"], foto_sello: ["sello", "Foto del papel sellado"] } as const;
 
 /** Pruebas que pide la empresa para cada resultado, y la excepción razonada si alguna no se puede obtener. */
-export function EvidenceFields({ config, group, evidence, set, conditionPhoto, receivers, ownSignature }: { /** Quién ha firmado antes en esta tienda. */ receivers: string[]; /** La firma que este repartidor ya ha hecho en esta visita. */ ownSignature?: string; config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
+export function EvidenceFields({ config, group, evidence, set, signing, conditionPhoto, receivers, ownSignature }: { signing: Signing; /** Quién ha firmado antes en esta tienda. */ receivers: string[]; /** La firma que este repartidor ya ha hecho en esta visita. */ ownSignature?: string; config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
   const modes = config.proofs[group];
   const missing = missingProofs(config, group, evidence);
   const [excused, setExcused] = useState(Boolean(evidence.exception));
@@ -48,14 +50,16 @@ export function EvidenceFields({ config, group, evidence, set, conditionPhoto, r
             {evidence.photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{evidence.photos.map((kind, i) => <PhotoThumb key={i} kind={kind} />)}</div>}
           </div>
         )}
-        {modes.firma_repartidor !== "no" && (
-          <div role="group" aria-label="Firma del repartidor"><p className="mb-1 text-sm font-semibold">Firma del repartidor{mark("firma_repartidor")}</p><SignaturePad value={evidence.driverSignature} onChange={(driverSignature) => set({ driverSignature })} />{ownSignature && !evidence.driverSignature && <button type="button" className={buttonClass("soft", "sm", "mt-2")} onClick={() => set({ driverSignature: ownSignature })}>Usar mi firma de esta visita</button>}</div>
-        )}
         {modes.receptor !== "no" && <div><Field label={`Nombre de quien firma en el comercio${mark("receptor")}`}><input className={inputClass} value={evidence.receiver ?? ""} onChange={(e) => set({ receiver: e.target.value })} /></Field><Suggestions label="Personas de esta tienda" items={receivers} value={evidence.receiver} onPick={(receiver) => set({ receiver })} /></div>}
-        {modes.firma_comercio !== "no" && (
-          <div role="group" aria-label="Firma del comercio"><p className="mb-1 text-sm font-semibold">Firma del comercio{mark("firma_comercio")}</p><SignaturePad value={evidence.shopSignature} onChange={(shopSignature) => set({ shopSignature })} /></div>
-        )}
         {modes.observaciones !== "no" && <Field label={`Observaciones de la tienda${mark("observaciones")}`}><textarea className={`${inputClass} min-h-20`} value={evidence.shopNotes ?? ""} onChange={(e) => set({ shopNotes: e.target.value })} /></Field>}
+        {/* Después del nombre y las observaciones: quien firma tiene que poder leerlo todo antes. */}
+        {(modes.firma_repartidor !== "no" || modes.firma_comercio !== "no") && <SignedContent text={signing.contents.repartidor.text} />}
+        {modes.firma_repartidor !== "no" && (
+          <div role="group" aria-label="Firma del repartidor"><p className="mb-1 text-sm font-semibold">Firma del repartidor{mark("firma_repartidor")}</p><SignSlot signing={signing} id="repartidor" />{ownSignature && !evidence.driverSignature && <><button type="button" className={buttonClass("soft", "sm", "mt-2")} onClick={() => signing.sign("repartidor", ownSignature, true)}>Usar mi firma de esta visita</button><p className="mt-1 text-sm text-ink-500">Con ella confirmas lo que pone en «Qué se firma».</p></>}</div>
+        )}
+        {modes.firma_comercio !== "no" && (
+          <div role="group" aria-label="Firma del comercio"><p className="mb-1 text-sm font-semibold">Firma del comercio{mark("firma_comercio")}</p><SignSlot signing={signing} id="comercio" /></div>
+        )}
         <Field label="Nota interna (no aparece en la copia de la tienda)"><input className={inputClass} value={evidence.internalNotes ?? ""} onChange={(e) => set({ internalNotes: e.target.value })} /></Field>
         {missing.length > 0 && (
           <div className="rounded-xl bg-amber-50 p-3">
@@ -89,6 +93,28 @@ export function known(view: PickupData, target: { order: Order; visitId: string 
     // Solo la del propio repartidor y solo en esta visita. La del comercio se pide siempre.
     ownSignature: attempts.filter((a) => a.visitId === visitId && a.by === member && a.evidence.driverSignature).at(-1)?.evidence.driverSignature,
   };
+}
+
+/* ---------- Qué firma cada parte ---------- */
+
+export const signerNames = (id: string) => (id === "comercio" ? "la firma del comercio" : "la firma del repartidor");
+/** Lo que se lleva de una orden, con sus comprobaciones. La nota interna, las fotos y las excepciones no se firman. */
+export function pickedContent(order: Order, lines: AttemptLine[], checks: Record<string, string>): string[] {
+  return [
+    ...order.lines.map((l) => { const x = lines.find((n) => n.lineId === l.id); return `${order.code}: ${[`${amount(x?.qty ?? 0, l.measure)} · ${l.product}`, x?.qty && x.serials.length && `serie ${x.serials.join(", ")}`, x?.qty && x.damaged && "con daños"].filter(Boolean).join(", ")}`; }),
+    ...Object.entries(checks).filter(([, v]) => v.trim()).map(([id, v]) => `${order.code}, ${checkLabel(id).toLowerCase()}: ${v === "si" ? "sí" : v}`),
+  ];
+}
+/** Las dos partes leen lo mismo. El nombre de quien firma en la tienda solo identifica a la tienda. */
+export function pickupContents(config: PickupConfig, group: ProofGroup, facts: string[], evidence: AttemptEvidence): Contents {
+  const modes = config.proofs[group];
+  const text = [...facts, ...(modes.observaciones !== "no" && evidence.shopNotes?.trim() ? [`Observaciones de la tienda: ${evidence.shopNotes.trim()}`] : []), ...(evidence.suggestedDate ? [`No volver antes del ${dayText(evidence.suggestedDate)}`] : [])];
+  return { repartidor: { text }, comercio: { text, who: modes.receptor !== "no" ? evidence.receiver : undefined } };
+}
+/** Las pruebas con las firmas que siguen valiendo y la copia de lo firmado. */
+export function sealed(evidence: AttemptEvidence, signing: Signing): AttemptEvidence {
+  const [driver, shop] = [signing.valid("repartidor"), signing.valid("comercio")];
+  return { ...evidence, driverSignature: driver?.image, shopSignature: shop?.image, signed: (shop ?? driver)?.text, driverAgain: driver?.again };
 }
 
 export const proofProblems = (config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence) => {
@@ -140,15 +166,18 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   const shopUnits = (id: string) => order.units.filter((u) => u.lineId === id && u.state === "tienda").length;
   // Al añadir un segundo registro, la mercancía ya no figura en la tienda: se parte de lo que dijo el primero.
   const before = order.attempts.find((a) => a.taskId === target.taskId);
-  const draft = useDraft<{ lines: Record<string, LineState>; checks: Record<string, string>; evidence: AttemptEvidence }>(`recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({
-    lines: Object.fromEntries(order.lines.map((l) => [l.id, { qty: shopUnits(l.id) + (before?.lines.find((x) => x.lineId === l.id)?.qty ?? 0), serials: [], damaged: false }])), checks: {}, evidence: emptyPickupEvidence(),
+  const draft = useDraft<{ lines: Record<string, LineState>; checks: Record<string, string>; evidence: AttemptEvidence; seals: Seals }>(`recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({
+    lines: Object.fromEntries(order.lines.map((l) => [l.id, { qty: shopUnits(l.id) + (before?.lines.find((x) => x.lineId === l.id)?.qty ?? 0), serials: [], damaged: false }])), checks: {}, evidence: emptyPickupEvidence(), seals: {},
   }));
-  const { lines, checks, evidence } = draft.value;
-  const setLines = (next: typeof lines) => draft.set((d) => ({ ...d, lines: next }));
-  const setChecks = (next: typeof checks) => draft.set((d) => ({ ...d, checks: next }));
-  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => draft.set((d) => ({ ...d, evidence: change(d.evidence) }));
+  const { lines, checks } = draft.value;
+  const recordOf = (from: typeof lines): AttemptLine[] => order.lines.map((l) => ({ lineId: l.id, qty: from[l.id].qty, serials: from[l.id].serials.filter((s) => s?.trim()), damaged: from[l.id].damaged }));
+  const signing = useSigning({ value: draft.value, set: draft.set, name: signerNames, contents: (d) => pickupContents(config, "retirada", pickedContent(order, recordOf(d.lines), d.checks), d.evidence) });
+  const evidence = sealed(draft.value.evidence, signing);
+  const setLines = (next: typeof lines) => signing.change((d) => ({ ...d, lines: next }));
+  const setChecks = (next: typeof checks) => signing.change((d) => ({ ...d, checks: next }));
+  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => signing.change((d) => ({ ...d, evidence: change(d.evidence) }));
   const conditions = conditionsFor(config, order).filter((c) => c.mode !== "informativo");
-  const record = order.lines.map((l) => ({ lineId: l.id, qty: lines[l.id].qty, serials: lines[l.id].serials.filter((s) => s?.trim()), damaged: lines[l.id].damaged }));
+  const record = recordOf(lines);
   const total = record.reduce((n, l) => n + l.qty, 0);
   const pending = order.units.filter((u) => u.state === "tienda").length;
   const [typing, setTyping] = useState(false);
@@ -170,6 +199,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   };
   return (
     <>
+      {signing.dialog}
       <Recovered draft={draft} />
       <div className="space-y-3" data-tour="comprobaciones">
         <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
@@ -221,7 +251,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
           </Panel>
       {!blocked && (
         <>
-          <EvidenceFields {...known(view, target, member)} config={config} group="retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
+          <EvidenceFields {...known(view, target, member)} config={config} group="retirada" signing={signing} evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
           <Problems list={problems} />
           <Autosaved draft={draft} pending="Hasta que guardes la recogida, sigue pendiente." />
           <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar recogida</button>
@@ -235,11 +265,13 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
 export function FailForm({ target, member, onDone }: { target: AttemptTarget; member: string; onDone: (attempt?: Attempt) => void }) {
   const { view, config, enqueue } = usePickupDevice();
   const { order } = target;
-  const draft = useDraft<{ reason?: FailReason; detail: string; evidence: AttemptEvidence }>(`no-recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({ detail: "", evidence: emptyPickupEvidence() }));
-  const { reason, detail, evidence } = draft.value;
-  const setReason = (next: FailReason) => draft.set((d) => ({ ...d, reason: next }));
-  const setDetail = (next: string) => draft.set((d) => ({ ...d, detail: next }));
-  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => draft.set((d) => ({ ...d, evidence: change(d.evidence) }));
+  const draft = useDraft<{ reason?: FailReason; detail: string; evidence: AttemptEvidence; seals: Seals }>(`no-recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({ detail: "", evidence: emptyPickupEvidence(), seals: {} }));
+  const { reason, detail } = draft.value;
+  const signing = useSigning({ value: draft.value, set: draft.set, name: signerNames, contents: (d) => pickupContents(config, "sin_retirada", [`${order.code}: no se retira nada`, ...(d.reason ? [`Motivo: ${failReasons[d.reason]}${d.detail.trim() ? `. ${d.detail.trim()}` : ""}`] : d.detail.trim() ? [d.detail.trim()] : [])], d.evidence) });
+  const evidence = sealed(draft.value.evidence, signing);
+  const setReason = (next: FailReason) => signing.change((d) => ({ ...d, reason: next }));
+  const setDetail = (next: string) => signing.change((d) => ({ ...d, detail: next }));
+  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => signing.change((d) => ({ ...d, evidence: change(d.evidence) }));
   const needsDetail = reason === "otro" || reason === "condiciones" || reason === "anulacion";
   const problems = [...(reason ? [] : ["Elige el motivo"]), ...(needsDetail && !detail.trim() ? ["Explica qué ha pasado"] : []), ...proofProblems(config, "sin_retirada", evidence)];
   const save = () => {
@@ -253,6 +285,7 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
   };
   return (
     <>
+      {signing.dialog}
       <Recovered draft={draft} />
       <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
       <Panel title={`No se ha podido recoger ${order.code}`}>
@@ -266,7 +299,7 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
           <Field label="Fecha que sugiere la tienda (opcional)"><input type="date" className={inputClass} min={view.today} value={evidence.suggestedDate ?? ""} onChange={(e) => setEvidence((v) => ({ ...v, suggestedDate: e.target.value || undefined }))} /></Field>
         </div>
       </Panel>
-      <EvidenceFields {...known(view, target, member)} config={config} group="sin_retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
+      <EvidenceFields {...known(view, target, member)} config={config} group="sin_retirada" signing={signing} evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
       <Problems list={problems} />
       <Autosaved draft={draft} pending="Hasta que guardes la visita, sigue pendiente." />
       <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar visita</button>

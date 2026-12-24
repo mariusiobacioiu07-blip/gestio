@@ -232,9 +232,9 @@ export function applyPreset(source: Data, config: DeliveryConfig, preset: Preset
 /* ---------- Constancia ---------- */
 
 /** Quién, con qué y desde dónde, tal como estaba al registrar. Los cambios posteriores no lo alteran. */
-export function stampOf(data: Data, config: DeliveryConfig, stop: Pick<Stop, "assigned" | "date" | "org">): Stamp {
+export function stampOf(data: Data, config: DeliveryConfig, stop: Pick<Stop, "assigned" | "date" | "org">, shopId?: string): Stamp {
   const group = itemJornada(data, config, stop);
-  return { level: config.confirmLevel, group: group?.name, members: group?.members ?? [], vehicleId: group?.vehicleId, shift: group?.shift, warehouseId: group?.warehouseId, branchId: group?.branchId, carrierId: group?.carrierId };
+  return { level: config.confirmLevel, group: group?.name, members: group?.members ?? [], vehicleId: group?.vehicleId, shift: group?.shift, warehouseId: group?.warehouseId, branchId: group?.branchId, carrierId: group?.carrierId, address: data.establishments.find((e) => e.id === shopId)?.address };
 }
 
 /* ---------- Cambio de forma de organizarse ---------- */

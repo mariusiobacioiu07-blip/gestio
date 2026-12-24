@@ -124,7 +124,9 @@ organiza por vehículos, y programar 80 recogidas creaba 80 visitas sin asignar,
 | Almacén | Confirmar lo que ha llegado | Ya era un toque por vehículo. **Sin cambios:** quitarlo sería dar por recibido lo que nadie ha visto |
 | Almacén | Segunda comprobación | **Sin cambios.** Su valor es que la haga otra persona |
 
-### «Repetir la última entrega»: propuesta sin implementar
+### «Repetir la última entrega»: descartada por ahora
+
+Decisión del propietario (24-12-2026). No se ha implementado nada. Se conserva el análisis por si se retoma.
 
 **Para qué serviría.** Para clientes que piden casi lo mismo cada semana y cuyo pedido no llega en un archivo. Se elegiría el cliente y
 se copiarían los productos de su última entrega. Quedarían por escribir el número de factura y las cantidades que cambien.

@@ -3,7 +3,7 @@
 > Fuente única de verdad. **Leer antes de trabajar y actualizar al cerrar cada fase.**
 > El repositorio es público: no escribir aquí claves, datos personales ni datos de clientes.
 
-Última actualización: 23-12-2026 · auditoría de simplificación terminada, sin cambios en la aplicación. Pendiente de que el propietario la apruebe. Fase 2.2 abierta
+Última actualización: 24-12-2026 · norma general de firmas publicada. **Fase 2.2 aprobada y cerrada.** Fase 2.3 sin autorizar
 
 ## Normas de trabajo
 
@@ -71,18 +71,18 @@ Mediciones, fallos y propuestas: [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPL
 - **Fase 1:** terminada y aprobada.
 - **Fase 2.1 (Entregas):** terminada, publicada en `main` y **aprobada por el propietario** como
   demostración interactiva (23-12-2026). No modificar sin que lo pida.
-- **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada como demostración, con
-  publicación directa autorizada para esta fase. Correcciones del propietario aplicadas (23-12-2026):
+- **Fase 2.2 (Recogidas, sistema universal de ayuda y configuración inicial del empresario):** terminada, publicada en `main` y **aprobada y cerrada por el propietario** como demostración
+  interactiva (24-12-2026). No modificar sin que lo pida. Correcciones del propietario aplicadas (23-12-2026):
   asignaciones, recomendaciones y textos. Añadido el cambio estratégico: web, asistente inicial y ayuda
   especializados en transporte. Corregido que quien reparte no veía la mercancía ni los documentos antes de confirmar
-  (ver «Mercancía y documentos de cada visita»). Añadida la simplificación integral (ver «Simplificación integral»). **Sigue abierta: pendiente de aprobación para cerrarla.**
+  (ver «Mercancía y documentos de cada visita»). Añadida la simplificación integral (ver «Simplificación integral»). Último cambio: la norma general de firmas (ver «Norma de firmas»).
 - **Publicaciones:** cada una se autoriza aparte. La autorización de una fase no vale para la
   siguiente.
 - **Vista previa:** Vercel la genera con cada push a la rama (requiere iniciar sesión en Vercel).
 - **Revisión externa:** el propietario quiere un enlace compartido de la vista previa para que
   ChatGPT revise el diseño. Lo crea en Vercel (botón **Share** del despliegue, "Anyone with the
   link", enlace de la rama). No guardar ese enlace en este repositorio: es público.
-- **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
+- **Siguiente fase, la 2.3:** **no autorizada**. No empezar ninguna de las otras 16.
 - **Pendiente de decisión:** [`PROPUESTA_FUNCIONALIDADES.md`](PROPUESTA_FUNCIONALIDADES.md), con el inventario de las 18 y
   los cambios propuestos. No aplicar nada sin aprobación.
 - **Simplificación:** completada en lo autorizado (24-12-2026). La jornada normal baja de 77 pulsaciones a 60. Qué falta y qué se ha descartado, en
@@ -375,7 +375,7 @@ Autorizada por el propietario tras la auditoría. Mediciones antes y después: a
   elegido de entrada, para no dejar visitas sin asignar.
 - **Antes de «Confirmar entrega»** se ven productos, cantidades, facturas y albaranes, y una línea resume lo que se va a confirmar.
 - **Borradores:** volver atrás no borra lo escrito en una confirmación.
-- La firma del conductor se puede reutilizar dentro de la misma visita y solo por él. La del comercio, nunca.
+- La firma del conductor se puede reutilizar dentro de la misma visita y solo por él. La del comercio, nunca. Condiciones en «Norma de firmas».
 
 Segunda parte, autorizada el 24-12-2026:
 
@@ -391,7 +391,7 @@ Segunda parte, autorizada el 24-12-2026:
 - **Posponer:** solo avisos y asuntos que pueden esperar. Nunca permisos, urgentes ni lo de hoy. Vuelven ese día, o antes si cambian.
 - **Preparar el día:** copia de otra jornada equipos, asignaciones y orden. No crea visitas, no quita trabajo a nadie y respeta lo ya cambiado para ese día.
 - **Quién va, propuesto** al crear entregas y visitas. Manda lo que elija la persona, también «Sin asignar».
-- **«Repetir la última entrega» no está implementada.** Utilidad, riesgos y condiciones, en el apartado 0 de la auditoría. Decide el propietario.
+- **«Repetir la última entrega»: descartada por ahora** por el propietario (24-12-2026). No implementarla sin que la pida. El análisis sigue en el apartado 0 de la auditoría.
 
 ### Dónde está
 
@@ -404,6 +404,27 @@ Segunda parte, autorizada el 24-12-2026:
 - La empresa grande se simula en un solo navegador. No prueba la capacidad de un servicio real con personas a la vez.
 - «Quién decide» se recuerda en el navegador: no identifica a nadie. Hará falta acceso propio.
 - El guardado automático no pasa de un móvil a otro y se pierde al cerrar la pestaña. En la versión real debe guardarse en el servidor, con cuentas.
+
+## Norma de firmas (decisión del propietario, 24-12-2026)
+
+Vale para toda la aplicación, también para lo que se haga después. **Una firma solo acredita lo que tenía delante quien firmó.**
+
+- **Exige otra firma** cambiar el resultado, los documentos, productos, cantidades, motivos, series, desperfectos, comprobaciones de la
+  recogida, fecha sugerida u observaciones que salen en el justificante. También cambiar el nombre de quien firmó: su firma no pasa a otra persona.
+- **Conserva la firma** lo que no se firma: nota interna, fotos, recuento, ubicación, campos propios, escribir después el nombre que faltaba
+  y explicar por qué falta una prueba. Esa explicación sale en el justificante como «fuera de lo firmado».
+- **Avisa antes.** Hasta aceptar no cambia nada. Al aceptar se quita la firma y no vuelve aunque se deshaga el cambio. Con una firma por
+  documento, solo cae la del que cambia.
+- **Quien firma ve todo lo que firma** («Qué se firma»), y la firma va después del nombre y las observaciones. Esa lista se guarda con la firma (`signed`).
+- **Lo registrado no se reescribe.** Si la oficina corrige una cantidad, el justificante sigue como se firmó y la diferencia va aparte. Conserva
+  también la dirección de ese día. Los intentos anteriores y las versiones descartadas mantienen su comprobante con su firma.
+- **«Usar mi firma de esta visita»** se mantiene: la pone el propio repartidor, orden a orden, con la lista delante, y el justificante lo dice.
+
+**Cómo se usa en algo nuevo:** el formulario declara con `contents` qué lee quien firma, y todos sus cambios pasan por `signing.change`. No hay
+que decidir campo a campo: si el cambio altera ese texto, avisa. Está en `src/features/common/signing.ts` y `src/components/demo/Signing.tsx`.
+
+**Límite:** la demostración no da validez legal ni impide manipular los datos en el navegador. La versión real debe sellar lo firmado en el
+servidor, con hora y huella del contenido.
 
 ## Configuración de la empresa (ampliación de la fase 2.2)
 
@@ -593,7 +614,7 @@ entrada.
 |---|---|---|
 | 1 | Web comercial y páginas legales | Publicada |
 | 2.1 | Entregas: página comercial y demostración con datos ficticios | Aprobada y cerrada (23-12-2026) |
-| 2.2 | Recogidas: página comercial y demostración. Sistema universal de ayuda. Configuración inicial y permanente de la empresa | Terminada; pendiente de aprobación |
+| 2.2 | Recogidas: página comercial y demostración. Sistema universal de ayuda. Configuración inicial y permanente de la empresa | Aprobada y cerrada (24-12-2026) |
 | 2 (resto) | Plataforma visual de las demás funcionalidades | Sin autorizar |
 | 3 | Conexión de servicios reales | Sin autorizar |
 
@@ -641,7 +662,6 @@ se desactivan, y la web ya no entrega el archivo.
 
 ### Producto y diseño
 
-- [ ] Decidir si se hace «Repetir la última entrega» (explicada en la auditoría; recomendación: esperar).
 - [ ] Observar a repartidores y personal de oficina reales: la auditoría cuenta pasos, no mide a personas.
 - [ ] **Documento de control digital (DeCA):** obligatorio en transporte público de mercancías y sin desarrollar. Confirmar
       excepciones con un profesional.

@@ -71,6 +71,10 @@ export type AttemptEvidence = {
   exception?: { missing: ProofId[]; reason: string };
   /** Órdenes que cubre esta firma, cuando es una sola para varias. */
   covers?: string[];
+  /** Copia de lo que tenía delante quien firmó. No cambia aunque después se decida otra cosa. */
+  signed?: string[];
+  /** El repartidor confirmó con su firma de otra orden de la misma visita. */
+  driverAgain?: boolean;
 };
 export type AttemptLine = { lineId: string; qty: number; serials: string[]; damaged?: boolean };
 export type Attempt = {
@@ -85,6 +89,8 @@ export type Attempt = {
   reason?: FailReason;
   detail?: string;
   lines: AttemptLine[];
+  /** Lo que se escribió y firmó, si la oficina tuvo que corregir la cantidad que cuenta. */
+  signedLines?: AttemptLine[];
   checks: Record<string, string>;
   evidence: AttemptEvidence;
   /** Unidades concretas que ha movido. */

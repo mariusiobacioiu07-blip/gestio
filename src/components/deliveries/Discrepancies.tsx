@@ -4,6 +4,7 @@ import { count, coverText } from "@/features/common/text";
 import { Check, Scale } from "lucide-react";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
+import { SignedCopy } from "@/components/demo/Signing";
 import { Badge, Choice, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { useRemembered } from "@/features/common/drafts";
@@ -48,7 +49,7 @@ function Comparison({ stop, item }: { stop: Stop; item: Discrepancy }) {
     { label: "Receptor", key: false, value: (r) => text(r.evidence.receiver), cell: (r) => text(r.evidence.receiver) },
     { label: "Observaciones", key: false, value: (r) => text(r.evidence.notes), cell: (r) => <>{text(r.evidence.notes)}{r.lines.filter((l) => l.note).map((l) => <span key={l.lineId} className="block">{l.note}</span>)}</> },
     { label: "Fotografías", key: false, value: () => "", cell: (r) => (r.evidence.photos.length || r.lines.some((l) => l.photo) ? <span className="flex flex-wrap gap-1">{r.evidence.photos.map((p, i) => <PhotoThumb key={i} kind={p} />)}{r.lines.filter((l) => l.photo).map((l) => <PhotoThumb key={l.lineId} kind="mercancia" />)}</span> : "—") },
-    { label: "Firma", key: false, value: () => "", cell: (r) => (r.evidence.signature ? <><Signature value={r.evidence.signature} /><span className="block text-xs">{coverText(r.evidence.covers)}</span></> : "—") },
+    { label: "Firma", key: false, value: () => "", cell: (r) => (r.evidence.signature ? <><Signature value={r.evidence.signature} /><span className="block text-xs">{coverText(r.evidence.covers)}</span>{r.evidence.signed && <SignedCopy text={r.evidence.signed} />}</> : "—") },
     { label: "Coinciden", key: false, value: () => "", cell: (r) => r.extras?.map((x) => workerName(server, x.by)).join(", ") || "Nadie más" },
   ];
   return (

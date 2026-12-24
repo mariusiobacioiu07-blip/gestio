@@ -69,7 +69,7 @@ export function bigCompany(today: string, config: PickupConfig, size: Size = big
       const g = crews.find((x) => x.id === stop.assigned[unit]);
       const by = g?.members[0] ?? "w1";
       for (const doc of stop.docs)
-        stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome, by, at: at("10:15"), stamp: stampOf(deliveries, config.shared, stop), lines: doc.lines.map((l) => ({ lineId: l.id, delivered: outcome === "completa" ? l.qty : 0, rejected: 0 })), evidence: outcome === "completa" ? { ...emptyEvidence(), photos: ["albaran"], signature: "demo", receiver: "Receptor de ejemplo" } : emptyEvidence() };
+        stop.resolutions[doc.id] = { docId: doc.id, batch: doc.id, outcome, by, at: at("10:15"), stamp: stampOf(deliveries, config.shared, stop, stop.establishmentId), lines: doc.lines.map((l) => ({ lineId: l.id, delivered: outcome === "completa" ? l.qty : 0, rejected: 0 })), evidence: outcome === "completa" ? { ...emptyEvidence(), photos: ["albaran"], signature: "demo", receiver: "Receptor de ejemplo" } : emptyEvidence() };
       stop.receivedAt = at("10:16");
       syncHeld(deliveries, config.shared, stop, at("10:15"));
     };
