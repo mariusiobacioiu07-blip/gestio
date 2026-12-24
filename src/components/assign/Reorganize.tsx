@@ -3,6 +3,7 @@
 /** Reorganizar lo ya asignado: se ve antes cómo quedaría, se elige visita a visita y se confirma. */
 import { ArrowRight, Shuffle } from "lucide-react";
 import { useState } from "react";
+import { usePager } from "@/components/demo/Pager";
 import { Badge, inputClass, Segmented, Sheet } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import { count, word } from "@/features/common/text";
@@ -29,7 +30,7 @@ export function Reorganize({ data, config, noun, items, onReorganize, onDone }: 
         <>
           <h3 className="font-extrabold">{count(held.length, noun)} con la organización anterior</h3>
           <p className="text-sm text-ink-700">{word(held.length, "Sigue", "Siguen")} con {word(held.length, "su persona, su vehículo y su ruta", "las mismas personas, vehículos y rutas")}. La configuración nueva vale para lo que se cree a partir de ahora.</p>
-          <ul className="my-2 space-y-1 text-sm">{groups.map((g) => <li key={`${g?.id}-${crewText(data, g)}`}><b>{g?.name}</b>: {crewText(data, g)}</li>)}</ul>
+          <ul className="my-2 space-y-1 text-sm">{groups.slice(0, 8).map((g) => <li key={`${g?.id}-${crewText(data, g)}`}><b>{g?.name}</b>: {crewText(data, g)}</li>)}{groups.length > 8 && <li>y {groups.length - 8} más.</li>}</ul>
         </>
       ) : <p className="mb-2 text-sm text-ink-700">Tener zonas no cambia de manos lo que ya está asignado. Si quieres repartirlo por zonas, puedes verlo antes de decidir.</p>}
       <button type="button" className={buttonClass("soft", "sm", "max-sm:whitespace-normal")} onClick={() => setOpen(true)}><Shuffle className="size-4 shrink-0" aria-hidden="true" /> Reorganizar lo ya asignado</button>
@@ -52,13 +53,14 @@ function Preview({ data, config, noun, items, zoned, heldAny, onCancel, onConfir
     return { item, suggested, groupId, now: itemJornada(data, config, item), next: jornada(data, config, groupId, item.date) };
   }).filter((r) => r.item.org || r.item.id in chosen || wouldMove(config, r.item, r.suggested));
   const moves = rows.filter((r) => wouldMove(config, r.item, r.groupId)).map((r) => ({ id: r.item.id, groupId: r.groupId }));
+  const { shown, pager } = usePager(rows, 20);
   return (
     <div className="space-y-3">
       <p className="text-ink-700">Todavía no ha cambiado nada. Revisa cómo quedaría y deja como está lo que prefieras.</p>
       {zoned && <Segmented label="Cómo reorganizar" value={by as string} onChange={(v) => { setBy(v as ReorderBy); setChosen({}); }} options={[...(heldAny ? [{ id: "personas", label: "Con las mismas personas si se puede" }] : []), { id: "zona", label: "Según la zona del cliente" }]} />}
       {rows.length === 0 && <p className="rounded-xl bg-white p-3 text-sm">Todo está ya con la jornada que le corresponde. No hay nada que reorganizar.</p>}
       <ul className="space-y-2" aria-label="Vista previa de los cambios">
-        {rows.map(({ item, now, next, groupId }) => {
+        {shown.map(({ item, now, next, groupId }) => {
           const people = next && next.members.join() !== now?.members.join();
           return (
             <li key={item.id} className="space-y-2 rounded-2xl border border-line bg-white p-3 text-sm">
@@ -76,6 +78,7 @@ function Preview({ data, config, noun, items, zoned, heldAny, onCancel, onConfir
           );
         })}
       </ul>
+      {pager}
       <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">Lo terminado no se toca. Los documentos, las fotos y el historial siguen en cada {noun}.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!moves.length} className={buttonClass("primary", "md", "disabled:opacity-40 max-sm:px-4 max-sm:whitespace-normal")} onClick={() => onConfirm(moves)}>{moves.length ? `Confirmar: reorganizar ${count(moves.length, noun)}` : "Nada que reorganizar"}</button>

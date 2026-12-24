@@ -111,6 +111,7 @@ export function sampleImport(data: PickupData, method: IntroMethod): { file: str
   });
   const first = data.orders[0];
   const repeated = row(first.shopId, first.externalRef, first.lines[0].product, first.lines[0].qty);
+  const shops = data.deliveries.establishments;
   const files: Partial<Record<IntroMethod, [string, ImportRow[]]>> = {
     pdf: ["devoluciones_proveedor.pdf", [row("e3", "DEV-611", "Silla tapizada", 2), row("e4", "DEV-612", "Caja de conservas", 3, {}, { measure: "bulto" }, "La cantidad podría ser 3 o 8"), repeated]],
     excel: ["recogidas_semana.xlsx", [row("e5", "DEV-621", "Palé vacío", 6, { reason: "Retorno de envases" }, { measure: "palé" }), row("e6", "DEV-622", "Paquete mediano", 4, { returnCode: "RET-4410" }, { measure: "bulto" }), repeated]],
@@ -123,7 +124,8 @@ export function sampleImport(data: PickupData, method: IntroMethod): { file: str
     erp: ["ERP de la empresa (ficticio)", [row("e11", "DEV-691", "Lavadora 8 kg", 1, {}, { serial: true, serials: ["LV-88120"] }), row("e15", "DEV-692", "Caja frágil", 2, {}, { measure: "bulto" })]],
     api: ["POST /v1/recogidas", [row("e12", "DEV-701", "Tubo portaplanos", 3, {}, { measure: "bulto" })]],
   };
-  const [file, rows] = files[method] ?? ["", []];
+  // Una empresa grande no importa cuatro órdenes: el lote trae doscientas.
+  const [file, rows]: [string, ImportRow[]] = shops.length > 100 && ["masiva", "excel", "csv"].includes(method) ? ["lote_recogidas (201 órdenes)", [...shops.slice(0, 200).map((e, i) => row(e.id, `DEV-${70001 + i}`, "Caja de retorno", 1 + (i % 3), {}, { measure: "bulto" })), repeated]] : (files[method] ?? ["", []]);
   const original = ({ pdf: "pdf", masiva: "pdf", correo: "pdf", foto: "foto" } as Partial<Record<IntroMethod, FileFormat>>)[method];
   return { file, rows: original ? rows.map((r) => ({ ...r, draft: { ...r.draft, original } })) : rows };
 }
@@ -235,7 +237,16 @@ export const approveBatch = (source: PickupData, batch: string, at: string) =>
       send.history.push({ at, text: "Aprobado en el panel; en cola de envío" });
     }
   });
-export const closeIncident = (source: PickupData, id: string) => edit(source, (data) => void (data.incidents.find((i) => i.id === id)!.open = false));
+/** Cierra incidencias de recogida con la misma explicación. Sin ella no se cierran. */
+export const closeIncidents = (source: PickupData, input: { ids: string[]; by: string; solution: string }, at: string) =>
+  edit(source, (data) => {
+    const list = data.incidents.filter((i) => input.ids.includes(i.id) && i.open);
+    if (!list.length || !input.solution.trim()) return false;
+    for (const incident of list) {
+      Object.assign(incident, { open: false, solution: input.solution.trim(), closedBy: input.by, closedAt: at });
+      orderById(data, incident.orderId)?.history.push({ at, text: `${input.by} resuelve «${incident.title}»: ${input.solution.trim()}` });
+    }
+  });
 
 type Box = "sends" | "receipts" | "deliveries";
 const boxes: Box[] = ["sends", "receipts", "deliveries"];

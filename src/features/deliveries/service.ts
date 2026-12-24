@@ -4,7 +4,7 @@
  */
 import { count } from "../common/text";
 import type { DeliveryConfig, IntroMethod } from "./config";
-import { isDisputed } from "./discrepancies";
+import { redeliver } from "./custody";
 import { itemJornada, place, soloGroup } from "./assign";
 import { destinationName, groupById, openVisit, ruleGroup, shopOf, uid } from "./logic";
 import { catalogLine, createSeed, emptyEvidence } from "./seed";
@@ -96,6 +96,10 @@ function sampleRows(data: Data, method: IntroMethod): { file: string; rows: Impo
   const fresh = (client: string, address: string, invoiceRef: string, name: string, qty: number, price: number, doubt?: string): ImportRow => ({ client, address, invoiceRef, lines: [{ name, qty, price }], doubt });
   const repeated = row("e1", data.stops[0].docs[0].invoiceRef, "Microondas 23 L", 1, 119);
 
+  // Una empresa grande no importa seis facturas: el lote trae dos por cliente.
+  if (["masiva", "excel", "csv"].includes(method) && data.establishments.length > 100)
+    return { file: `entregas_del_dia${method === "masiva" ? "" : method === "excel" ? ".xlsx" : ".csv"} (${data.establishments.length * 2 + 1} facturas)`, rows: [...data.establishments.flatMap((e, i) => ["Paquete mediano", "Paquete pequeño"].map((name, n): ImportRow => ({ client: e.name, address: e.address, invoiceRef: `F-${60001 + i * 2 + n}`, lines: [{ name, qty: 1 + (i % 4), price: 12 }] }))), repeated] };
+
   switch (method) {
     case "pdf":
       return { file: "albaranes_proveedor.pdf", rows: [row("e3", "F-3101", "Silla tapizada", 4, 55), fresh("Tienda Sol", "Calle Lima, 1?, Ciudad Demo", "F-3102", "Caja de conservas", 6, 28, "Número de calle poco legible"), repeated] };
@@ -142,10 +146,12 @@ export function updateStop(source: Data, config: DeliveryConfig, stopId: string,
   if (moved) stop.history.push({ at, text: `Reasignada: ${before} → ${name(changes.groupId)}` });
   if (stop.date !== changes.date) stop.history.push({ at, text: `Fecha cambiada a ${changes.date}` });
   if (shop.phone !== changes.phone || shop.address !== changes.address || shop.notes !== changes.notes) stop.history.push({ at, text: "Datos del cliente modificados" });
-  stop.date = changes.date;
+  const again = stop.date !== changes.date && changes.date >= data.today ? data.held.filter((h) => h.stopId === stop.id && h.status === "abierta" && stop.resolutions[h.docId]) : [];
+  if (!again.length || again.length < stop.docs.length) stop.date = changes.date;
   if (moved) place(stop, unit, changes.groupId);
   Object.assign(shop, { phone: changes.phone, address: changes.address, notes: changes.notes });
-  return data;
+  // Dar otra fecha a lo que no se entregó es programar otro intento: si no, llegaría al móvil sin poder confirmarse.
+  return again.length === stop.docs.length && again.length ? redeliver(data, config, { ids: again.map((h) => h.id), date: changes.date, by: "La oficina" }, at) : data;
 }
 
 /** Regla de asignación de ejemplo: cada entrega libre va al grupo de su zona. */
@@ -204,20 +210,14 @@ export function deliverSends<T extends Pick<Data, "sends">>(source: T, fail: boo
   return data;
 }
 
-export function receiveReturn(source: Data, returnId: string, at: string): Data {
+/** Cierra incidencias con la misma explicación. Sin ella no se cierran: nadie sabría cómo se resolvieron. */
+export function closeIncidents(source: Data, input: { ids: string[]; by: string; solution: string }, at: string): Data {
+  if (!input.solution.trim() || !source.incidents.some((i) => input.ids.includes(i.id) && i.open)) return source;
   const data: Data = structuredClone(source);
-  const item = data.returns.find((r) => r.id === returnId)!;
-  // Mientras no se sepa qué se rechazó, no se da entrada a la mercancía.
-  if (isDisputed(data.stops.find((s) => s.id === item.stopId)!, item.docId)) return source;
-  item.status = "recibido";
-  item.receivedAt = at;
-  data.stops.find((s) => s.id === item.stopId)?.history.push({ at, text: `Almacén recibe ${item.qty} × ${item.product}` });
-  return data;
-}
-
-export function closeIncident(source: Data, incidentId: string): Data {
-  const data: Data = structuredClone(source);
-  data.incidents.find((i) => i.id === incidentId)!.open = false;
+  for (const incident of data.incidents.filter((i) => input.ids.includes(i.id) && i.open)) {
+    Object.assign(incident, { open: false, solution: input.solution.trim(), closedBy: input.by, closedAt: at });
+    data.stops.find((s) => s.id === incident.stopId)?.history.push({ at, text: `${input.by} resuelve «${incident.title}»: ${input.solution.trim()}` });
+  }
   return data;
 }
 

@@ -14,6 +14,8 @@ import { count } from "@/features/common/text";
 import { addDays } from "@/features/deliveries/seed";
 import type { Crew, Data, Shift } from "@/features/deliveries/types";
 
+import { usePager } from "@/components/demo/Pager";
+import { AssignMany } from "./AssignMany";
 import { Reorganize, type AssignedItem } from "./Reorganize";
 
 type Props = {
@@ -29,13 +31,15 @@ type Props = {
   onPlace: (id: string, groupId: string) => void;
   /** Todo lo pendiente que ya tiene quien lo haga. */
   assigned: AssignedItem[];
+  /** Visitas anteriores, para proponer quién suele ir. */
+  past?: React.ComponentProps<typeof AssignMany>["past"];
   onReorganize: (moves: Reassign[]) => void;
 };
-export type WorkItem = { id: string; name: string; date: string };
+export type WorkItem = { id: string; name: string; date: string; shopId: string };
 type Scope = "dia" | "siempre";
 const dayText = (day: string) => day.split("-").reverse().join("/");
 
-export function Assignments({ data, config, office, word, work, onMove, onPlace, assigned, onReorganize }: Props) {
+export function Assignments({ data, config, office, word, work, onMove, onPlace, assigned, past, onReorganize }: Props) {
   const unit = config.assignBy;
   const dated = config.planByDate;
   const [day, setDay] = useState(data.today);
@@ -43,6 +47,8 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
+  const [lacking, setLacking] = useState(false);
   const date = dated ? day : undefined;
   const groups = shownGroups(data, config, (id) => work(id).length > 0);
   const all = usePresets();
@@ -51,6 +57,14 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
   const loose = work(undefined, date);
   const days = dayOptions(data.today, addDays(data.today, 1), data.stops.map((s) => s.date));
   const editing = groups.find((g) => g.id === open);
+  const loads = new Map(groups.map((g) => [g.id, work(g.id, date).length]));
+  const load = (id: string) => loads.get(id) ?? 0;
+  const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const plans = new Map(groups.map((g) => [g.id, jornada(data, config, g.id, day)!]));
+  const empty = groups.filter((g) => !plans.get(g.id)!.members.length);
+  const found = groups.filter((g) => (!lacking || !plans.get(g.id)!.members.length) && (!search.trim() || plain([g.name, ...plans.get(g.id)!.members.map((m) => workerName(data, m)), ...details(data, plans.get(g.id)!).map((d) => d.value)].join(" ")).includes(plain(search.trim()))));
+  const loosePage = usePager(loose, 10);
+  const groupPage = usePager(found, 12);
   const say = (text: string) => { setMessage(text); setOpen(undefined); setAdding(false); };
   return (
     <div className="space-y-4">
@@ -62,8 +76,10 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
           <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-amber-900" data-tour="sin-asignar">
             <h3 className="flex items-center gap-2 font-extrabold"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose.length} {word}{loose.length === 1 ? "" : "s"} sin asignar</h3>
             <p className="mb-2 text-sm">Nadie {loose.length === 1 ? "la" : "las"} tiene en su móvil. Elige quién se encarga.</p>
+            {loose.length > 1 && <details className="mb-2 rounded-xl bg-white p-3" open={loose.length > 10}><summary className="min-h-8 cursor-pointer font-bold text-brand-600">Asignar varias a la vez</summary>
+              <AssignMany key={`${day}-${loose.length}`} data={data} config={config} items={loose} noun={word} past={past} load={load} onConfirm={(moves, text) => { onReorganize(moves); setMessage(text); }} /></details>}
             <ul className="space-y-2">
-              {loose.map((w) => (
+              {loosePage.shown.map((w) => (
                 <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 pl-3 text-ink-900">
                   <span className="min-w-0"><b>{w.name}</b> <span className="text-sm text-ink-500">{dayText(w.date)}</span></span>
                   <select className={`${inputClass} max-w-48`} aria-label={`Asignar ${w.name}`} value="" onChange={(e) => { if (!e.target.value) return; onPlace(w.id, e.target.value); setMessage(`${w.name}: asignada a ${groups.find((g) => g.id === e.target.value)!.name}.`); }}>
@@ -72,13 +88,20 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
                 </li>
               ))}
             </ul>
+            {loosePage.pager}
           </div>
         )}
         <Reorganize data={data} config={config} noun={word} items={assigned} onReorganize={onReorganize} onDone={say} />
+        {(groups.length > 12 || search) && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input type="search" className={inputClass} aria-label="Buscar jornada, persona o vehículo" placeholder="Jornada, persona o vehículo" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button type="button" aria-pressed={lacking} className={buttonClass(lacking ? "primary" : "soft", "sm")} onClick={() => setLacking(!lacking)}>Sin personas ({empty.length})</button>
+          </div>
+        )}
         <ul className="mt-3 grid gap-3 lg:grid-cols-2" data-tour="jornadas">
-          {groups.map((g) => {
-            const plan = jornada(data, config, g.id, day)!;
-            const pending = work(g.id, date).length;
+          {groupPage.shown.map((g) => {
+            const plan = plans.get(g.id)!;
+            const pending = load(g.id);
             const only = Boolean(date && g.byDate?.[date]);
             return (
               <li key={g.id} aria-label={g.name} className="flex flex-col gap-2 rounded-2xl border border-line p-3">
@@ -95,6 +118,7 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
             );
           })}
         </ul>
+        {groupPage.pager}
         {canAddGroup(unit) && <button type="button" className={buttonClass("outline", "sm", "mt-3")} onClick={() => { setAdding(true); setMessage(""); }}><Plus className="size-4" aria-hidden="true" /> Añadir {unitName[unit].toLowerCase()}</button>}
       </Panel>
 
@@ -131,6 +155,11 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
             <CrewForm key={`${editing.id}-${day}`} data={data} config={config} groupId={editing.id} day={day} dated={dated}
               onSave={(crew, scope) => { office((d) => updateCrew(d, config, editing.id, crew, nowIso(d.today), dated && scope === "dia" ? day : undefined)); { const n = work(editing.id, date).length; say(`${editing.name}: cambios guardados.${n ? ` ${count(n, word)} ${n === 1 ? "conserva" : "conservan"} sus documentos.` : ""}`); }; }} />
             {work(editing.id, date).length > 0 && groups.length > 1 && <Move data={data} config={config} from={editing.id} items={work(editing.id, date)} word={word} onMove={(to, only) => { onMove(editing.id, to, date, only); say(`Pasadas a ${groups.find((g) => g.id === to)!.name}.`); }} />}
+            {work(editing.id, date).length > 1 && groups.length > 2 && (
+              <details className="rounded-2xl border border-line bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center font-extrabold">Repartir su trabajo entre varias jornadas</summary>
+                <p className="mb-2 text-sm text-ink-500">Para una baja o una avería. Ves cómo queda antes de confirmar.</p>
+                <AssignMany data={data} config={config} items={work(editing.id, date)} noun={word} past={past} load={load} from={editing.id} onConfirm={(moves, text) => { onReorganize(moves); say(text); }} /></details>
+            )}
             {editing.history?.length ? <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">Historial de cambios</summary><ol className="space-y-1 text-sm">{editing.history.map((h, i) => <li key={i}><span className="text-ink-500">{time(h.at)}</span> · {h.text}</li>)}</ol></details> : null}
           </div>
         )}

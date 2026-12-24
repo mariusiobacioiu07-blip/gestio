@@ -3,7 +3,7 @@
 /** Panel de una empresa ya configurada. Lo que se ve depende de su configuración permanente y del trabajo que tiene. */
 import { count } from "@/features/common/text";
 import { Building2, CalendarClock, Compass, Settings2, Smartphone, TriangleAlert, Warehouse } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DemoShell } from "@/components/demo/DemoShell";
 import { Badge, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { CompanyView as DeliveriesView } from "@/components/deliveries/CompanyView";
@@ -12,6 +12,7 @@ import { useHelp, useHelpScreen, type HelpScreen } from "@/components/help/HelpP
 import { CompanyView as PickupsView, PickupAssignments } from "@/components/pickups/CompanyView";
 import { NextVisit } from "@/components/pickups/NextVisit";
 import { WarehouseView as PickupsWarehouse } from "@/components/pickups/WarehouseView";
+import { Inbox } from "@/components/inbox/Inbox";
 import { buttonClass } from "@/components/ui/Button";
 import { planned } from "@/features/catalog/catalog";
 import type { Access } from "@/features/catalog/storage";
@@ -19,6 +20,7 @@ import type { GroupId, Module } from "@/features/catalog/types";
 import { withTour } from "@/features/help/progress";
 import type { Place } from "@/features/help/types";
 import { stopStatus } from "@/features/deliveries/logic";
+import { decisions, pendingDecisions } from "@/features/inbox/inbox";
 import { stats } from "@/features/pickups/logic";
 import { openVisits } from "@/features/pickups/planning";
 import { DeliveriesBridge, usePickups } from "@/features/pickups/store";
@@ -35,7 +37,7 @@ type Tab = (typeof tabs)[number]["id"];
 type Section = "inicio" | "asignaciones" | Module;
 /** Pasos de los asistentes de cada demostración, en el orden de sus apartados. */
 const wizard: Record<Module, GroupId[]> = {
-  entregas: ["funciones", "entrada", "asignacion", "control", "pruebas", "consulta", "destino", "reglas"],
+  entregas: ["funciones", "entrada", "asignacion", "control", "pruebas", "consulta", "destino", "reglas", "seguimiento"],
   recogidas: ["funciones", "entrada", "asignacion", "condiciones", "justificantes", "seguimiento", "consulta", "destino", "reglas_recogidas"],
 };
 const functions = [{ id: "entregas", name: "Entregas" }, { id: "recogidas", name: "Recogidas" }] as const;
@@ -58,6 +60,8 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
   const shown = functions.map((f): Module => f.id).filter((m) => config.modules[m] || exists[m]);
   const label = (m: Module) => (config.modules[m] ? nameOf(m) : `${nameOf(m)} (desactivada)`);
   const loose = openVisits(server, config).length;
+  const undecided = useMemo(() => pendingDecisions(decisions(server, config)), [server, config]);
+  const startOver = () => { setRound(round + 1); setSection("inicio"); show("empresa"); setConfirming(false); };
   const openGroup = (id: GroupId) => { setGroup(id); setConfigView("apartados"); show("config"); };
 
   const visit = (place: Partial<Place>) => {
@@ -85,8 +89,8 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
       <div key={round} className="space-y-4">
         {tab === "empresa" && (
           <>
-            <div data-tour="apartados"><Segmented label="Apartado del panel" value={section} onChange={setSection} options={[{ id: "inicio", label: "Inicio" }, ...shown.map((m) => ({ id: m, label: label(m) })), { id: "asignaciones", label: `Asignaciones${loose ? ` (${loose} sin asignar)` : ""}` }]} /></div>
-            {loose > 0 && section !== "asignaciones" && (
+            <div data-tour="apartados"><Segmented label="Apartado del panel" value={section} onChange={setSection} options={[{ id: "inicio", label: `Inicio${undecided ? ` (${undecided} por decidir)` : ""}` }, ...shown.map((m) => ({ id: m, label: label(m) })), { id: "asignaciones", label: `Asignaciones${loose ? ` (${loose} sin asignar)` : ""}` }]} /></div>
+            {loose > 0 && section !== "asignaciones" && section !== "inicio" && (
               <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose === 1 ? "1 visita sin asignar: nadie la tiene en su móvil." : `${loose} visitas sin asignar: nadie las tiene en su móvil.`}
                 <button type="button" className="min-h-11 underline" onClick={() => setSection("asignaciones")}>Asignar{loose === 1 ? "la" : "las"}</button></p>
             )}
@@ -114,8 +118,10 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
       </div>
       <Sheet open={confirming} onClose={() => setConfirming(false)} title="¿Qué quieres reiniciar?">
         <div className="space-y-3">
-          <button type="button" className={buttonClass("primary", "md", "w-full")} onClick={() => { reset(); setRound(round + 1); setSection("inicio"); show("empresa"); setConfirming(false); }}>Los datos de ejemplo</button>
+          <button type="button" className={buttonClass("primary", "md", "w-full")} onClick={() => { reset(); startOver(); }}>Los datos de ejemplo</button>
           <p className="text-sm text-ink-500">Tu configuración y tus asignaciones habituales se quedan como están.</p>
+          <button type="button" className={buttonClass("soft", "md", "w-full max-sm:whitespace-normal")} onClick={() => { void import("@/features/scale/company").then(({ bigCompany }) => { reset(bigCompany); startOver(); }); }}>Probar con una empresa grande</button>
+          <p className="text-sm text-ink-500">100 trabajadores, 100 vehículos, 1.000 facturas y 200 recogidas inventadas, con tu configuración. Así ves cómo se trabaja con mucho volumen.</p>
           <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={onRestart}>Todo: volver al primer acceso</button>
           <p className="text-sm text-ink-500">Borra también la configuración y las asignaciones habituales guardadas en este navegador.</p>
         </div>
@@ -133,6 +139,7 @@ function Home({ shown, label, onOpen, onConfig, onTour, invite, onDismiss }: { s
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold tracking-tight">Tu empresa, hoy</h1>
+      <DeliveriesBridge><Inbox /></DeliveriesBridge>
       {invite && (
         <section aria-labelledby="conoce" className="rounded-2xl bg-ink-900 p-4 text-white">
           <h2 id="conoce" className="flex items-center gap-2 text-lg font-extrabold"><Compass className="size-6 shrink-0" aria-hidden="true" /> Conoce tu panel</h2>

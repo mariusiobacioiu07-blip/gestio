@@ -7,9 +7,10 @@ import { PhotoThumb } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, Panel } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
+import { useRemembered } from "@/features/common/drafts";
 import { attemptDifferences } from "@/features/pickups/attempts";
 import { attemptTitle } from "@/features/pickups/files";
-import { amount, dayText, nowIso, openDispute, orderById, pendingCancellation, personName, proofNames, quantities, shopById, time } from "@/features/pickups/logic";
+import { amount, dayText, nowIso, openDispute, openExceptions, openRequests, orderById, pendingCancellation, personName, proofNames, quantities, shopById, time } from "@/features/pickups/logic";
 import { decideCancellation, decideRequest, resolveDispute, reviewException } from "@/features/pickups/service";
 import { usePickups } from "@/features/pickups/store";
 import type { Attempt, Difference, Order, PickupData, PickupRequest } from "@/features/pickups/types";
@@ -17,11 +18,9 @@ import { confirmReturned, resolutionsFor, resolveDifference } from "@/features/p
 import { productName } from "./parts";
 import { AttemptDocuments } from "./Receipt";
 
-export const openRequests = (data: PickupData) => data.requests.filter((r) => r.status === "pendiente" || r.status === "informacion");
-const exceptions = (data: PickupData) => data.orders.flatMap((order) => order.attempts.filter((a) => a.evidence.exception && !a.exceptionReviewed).map((attempt) => ({ order, attempt })));
 /** Cuántas cosas esperan una decisión, sin contar los permisos. */
 export const toReview = (data: PickupData) =>
-  data.orders.filter((o) => pendingCancellation(o) || openDispute(o) || quantities(o).returning).length + data.differences.filter((d) => d.status === "abierta").length + exceptions(data).length;
+  data.orders.filter((o) => pendingCancellation(o) || openDispute(o) || quantities(o).returning).length + data.differences.filter((d) => d.status === "abierta").length + openExceptions(data).length;
 
 function Who({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { server } = usePickups();
@@ -47,7 +46,7 @@ export function Requests({ by }: { by?: string }) {
   );
 }
 
-function RequestCard({ request, by }: { request: PickupRequest; by?: string }) {
+export function RequestCard({ request, by }: { request: PickupRequest; by?: string }) {
   const { server, office } = usePickups();
   const [text, setText] = useState("");
   const decide = (decision: "aprobar" | "rechazar" | "informacion") => { office((d) => decideRequest(d, { id: request.id, decision, by: by ?? server.deliveries.managers[1], text }, nowIso(d.today))); setText(""); };
@@ -74,7 +73,7 @@ function RequestCard({ request, by }: { request: PickupRequest; by?: string }) {
 export function CancellationCard({ order }: { order: Order }) {
   const { server, config, office } = usePickups();
   const request = pendingCancellation(order)!;
-  const [by, setBy] = useState(server.deliveries.managers[0]);
+  const [by, setBy] = useRemembered("quien-decide", server.deliveries.managers[0]);
   const [reason, setReason] = useState("");
   const q = quantities(order);
   const decide = (accept: boolean) => office((d) => decideCancellation(d, config, { orderId: order.id, accept, by, decision: reason }, nowIso(d.today)));
@@ -105,7 +104,7 @@ export function DisputeCard({ order }: { order: Order }) {
   const attempt = openDispute(order)!;
   const { versions, unitIds } = attempt.dispute!;
   const [chosen, setChosen] = useState(-1);
-  const [by, setBy] = useState(server.deliveries.managers[0]);
+  const [by, setBy] = useRemembered("quien-decide", server.deliveries.managers[0]);
   const [reason, setReason] = useState("");
   return (
     <div className="space-y-2 rounded-xl border-2 border-red-300 bg-white p-3 text-sm" role="group" aria-label={`Registros distintos de ${order.code}`}>
@@ -129,7 +128,7 @@ export function DifferenceCard({ item }: { item: Difference }) {
   const { server, config, office } = usePickups();
   const order = orderById(server, item.orderId)!;
   const [resolution, setResolution] = useState("");
-  const [by, setBy] = useState(server.deliveries.managers[0]);
+  const [by, setBy] = useRemembered("quien-decide", server.deliveries.managers[0]);
   const [reason, setReason] = useState("");
   return (
     <div className="space-y-2 rounded-xl border-2 border-red-300 bg-white p-3 text-sm" role="group" aria-label={`${kinds[item.kind]} en ${order.code}`}>
@@ -145,7 +144,7 @@ export function DifferenceCard({ item }: { item: Difference }) {
   );
 }
 
-function ExceptionCard({ order, attempt }: { order: Order; attempt: Attempt }) {
+export function ExceptionCard({ order, attempt }: { order: Order; attempt: Attempt }) {
   const { server, config, office } = usePickups();
   return (
     <div className="space-y-2 rounded-xl border border-line bg-white p-3 text-sm" role="group" aria-label={`Prueba que falta en ${order.code}`}>
@@ -163,7 +162,7 @@ export function ReviewSection() {
   const disputed = server.orders.filter(openDispute);
   const differences = server.differences.filter((d) => d.status === "abierta");
   const resolved = server.differences.filter((d) => d.status === "resuelta");
-  const missing = exceptions(server);
+  const missing = openExceptions(server);
   const returning = server.orders.filter((o) => quantities(o).returning > 0);
   if (!toReview(server) && !resolved.length) return <Panel title="Por revisar"><p className="text-sm text-ink-500">No hay nada que decidir.</p></Panel>;
   return (

@@ -1,4 +1,5 @@
 /** Almacén: lo que llega físicamente, su comprobación y las diferencias. */
+import { stampVehicle } from "../deliveries/custody";
 import { count } from "../common/text";
 import type { PickupConfig } from "./config";
 import { afterMove, runRules } from "./attempts";
@@ -79,6 +80,70 @@ export const receive = (source: PickupData, config: PickupConfig, input: Receive
       order.history.push({ at, text: `${input.by} recibe ${amount(received, line.measure)} de ${line.product}${config.control === "simple" ? " y lo verifica" : ". Falta la segunda comprobación"}` });
       runRules(data, config, order, new Set(["recibida"]), at, undefined, [], `${order.code}: recibido ${amount(received, line.measure)} de ${line.product}`);
     }
+  });
+
+export type Arrival = { key: string; vehicleId?: string; destination: string; orders: { order: Order; /** Basta con verlo. */ ready: number; /** Hay que leer la serie de cada unidad. */ read: number; since: string }[] };
+/** Si la empresa no organiza por vehículos, cuenta el de quien recogió: no se juntan furgonetas distintas. */
+const vehicleOf = (data: PickupData, order: Order, unit: GoodsUnit) => { const attempt = order.attempts.find((a) => a.id === unit.attemptId); return (attempt && stampVehicle(data.deliveries, attempt)) ?? ""; };
+/** Lo que falta por llegar, junto por vehículo y destino. Lo que ya está en una diferencia no se cuenta. */
+export function arrivals(data: PickupData, config: PickupConfig): Arrival[] {
+  const parked = new Set(data.differences.filter((d) => d.status === "abierta" && d.kind !== "tras_anulacion").flatMap((d) => d.unitIds));
+  const groups = new Map<string, Arrival>();
+  for (const order of data.orders) {
+    const units = order.units.filter((u) => u.state === "transito" && !parked.has(u.id));
+    if (!units.length) continue;
+    const bySerial = new Set(order.lines.filter((l) => l.serial && config.verifySerial).map((l) => l.id));
+    const trips = new Map<string, GoodsUnit[]>();
+    for (const u of units) {
+      const vehicle = vehicleOf(data, order, u);
+      trips.set(vehicle, [...(trips.get(vehicle) ?? []), u]);
+    }
+    for (const [vehicleId, own] of trips) {
+      const key = `${vehicleId}|${order.destination.name}`;
+      if (!groups.has(key)) groups.set(key, { key, vehicleId: vehicleId || undefined, destination: order.destination.name, orders: [] });
+      const read = own.filter((u) => bySerial.has(u.lineId)).length;
+      groups.get(key)!.orders.push({ order, ready: own.length - read, read, since: dayText(own.map((u) => u.pickedAt ?? "").sort()[0]) });
+    }
+  }
+  return [...groups.values()];
+}
+
+/** «Ha llegado todo»: recibe de una vez lo esperado de un vehículo. Las series exigidas y la segunda comprobación siguen pendientes. */
+export const receiveAll = (source: PickupData, config: PickupConfig, input: { key: string; by: string }, at: string) =>
+  edit(source, (data) => {
+    const group = arrivals(data, config).find((g) => g.key === input.key);
+    if (!group?.orders.some((o) => o.ready)) return false;
+    let total = 0;
+    for (const { order, ready } of group.orders) {
+      if (!ready) continue;
+      const parked = data.differences.filter((d) => d.orderId === order.id && d.status === "abierta" && d.kind !== "tras_anulacion");
+      const done: string[] = [];
+      for (const line of order.lines) {
+        if (line.serial && config.verifySerial) continue;
+        const units = waiting(order, line.id, parked).filter((u) => vehicleOf(data, order, u) === (group.vehicleId ?? ""));
+        if (!units.length) continue;
+        for (const unit of units) arrive(unit, config, input.by, at);
+        total += units.length;
+        done.push(`${amount(units.length, line.measure)} de ${line.product}`);
+      }
+      order.history.push({ at, text: `${input.by} recibe ${done.join(", ")} en una confirmación conjunta del vehículo${config.control === "simple" ? " y lo verifica" : ". Falta la segunda comprobación"}` });
+      runRules(data, config, order, new Set(["recibida"]), at, undefined, [], `${order.code}: recibido ${done.join(", ")}`);
+    }
+    data.log.unshift({ at, text: `${input.by} confirma de una vez ${count(total, "unidad llegada", "unidades llegadas")} de recogidas.` });
+  });
+
+/** Segunda comprobación de varias órdenes. Cada persona solo puede verificar lo que recibió otra. */
+export const verifyAll = (source: PickupData, by: string, at: string) =>
+  edit(source, (data) => {
+    let total = 0;
+    for (const order of data.orders) {
+      const units = order.units.filter((u) => u.state === "recibido" && u.receivedBy !== by);
+      if (!units.length) continue;
+      for (const unit of units) Object.assign(unit, { state: "verificado", verifiedBy: by });
+      order.history.push({ at, text: `${by} verifica ${count(units.length, "unidad", "unidades")} en una comprobación conjunta` });
+      total += units.length;
+    }
+    return total > 0;
   });
 
 /** Segunda comprobación, de una persona distinta a la que recibió. */

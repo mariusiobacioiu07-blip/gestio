@@ -1,6 +1,7 @@
 /** Datos ficticios. Ninguna empresa, persona, dirección, teléfono ni matrícula es real. */
 import { stampOf, uses } from "./assign";
 import type { DeliveryConfig } from "./config";
+import { syncHeld } from "./custody";
 import { createSends, docRef, filePath, shopOf, stopFiles, zones } from "./logic";
 import { productInfo } from "./products";
 import type { Data, Doc, Establishment, Evidence, Group, Line, Outcome, RejectReason, Sector, Stop, Unit } from "./types";
@@ -59,6 +60,31 @@ export function addDays(day: string, amount: number) {
   return date.toISOString().slice(0, 10);
 }
 
+/** Un pedido de ejemplo con su factura y su albarán. */
+export function sampleDoc(stopId: string, sector: Sector, index: number, seed: number, invoice: number): Doc {
+  const list = catalog[sector as keyof typeof catalog];
+  const lines: Line[] = [0, 1, 2].map((n) => {
+    const position = (seed + index * 2 + n) % list.length;
+    const [name, price, serial] = list[position];
+    return {
+      id: `${stopId}-d${index}-l${n}`,
+      ref: refOf(sector, position),
+      name, price, serial: Boolean(serial),
+      qty: sector === "electro" || sector === "muebles" ? 1 + ((seed + n) % 2) : 2 + ((seed + index + n) % 5),
+      barcode: barcodeOf(Object.keys(catalog).indexOf(sector), position),
+      ...productInfo(name),
+    };
+  });
+  lines.forEach((l, n) => { if (l.serial) l.serials = Array.from({ length: l.qty }, (_, u) => `SN-${invoice}${n + 1}${u + 1}`); });
+  return {
+    id: `${stopId}-d${index}`, orderRef: `P-${invoice + 4000}`, invoiceRef: `F-${invoice}`, noteRef: `A-${invoice + 2000}`, lines,
+    // De la mayoría llegó el archivo. De algunos solo se tienen los datos: se consultan en su ficha digital.
+    files: { factura: index === 1 ? "foto" : "pdf", ...(seed % 4 === 3 ? {} : { pedido: "pdf" }), ...(seed % 5 === 0 ? {} : { albaran: "pdf" }) },
+    ...docTexts[stopId]?.[index],
+    commercial: { payment: index % 2 ? "Transferencia a 60 días" : "Recibo a 30 días", agent: "Comercial de zona (ficticio)" },
+  };
+}
+
 export function createSeed(today: string, config: DeliveryConfig): Data {
   const establishments: Establishment[] = shops.map(([name, street, zone, sector, notes], i) => ({
     id: `e${i + 1}`, name, address: `${street}, Ciudad Demo`, zone, sector, notes,
@@ -66,32 +92,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
   }));
 
   let invoice = 1000;
-  const makeDoc = (stopId: string, sector: Sector, index: number, seed: number): Doc => {
-    invoice += 1;
-    const list = catalog[sector as keyof typeof catalog];
-    const number = invoice;
-    const lines: Line[] = [0, 1, 2].map((n) => {
-      const position = (seed + index * 2 + n) % list.length;
-      const [name, price, serial] = list[position];
-      return {
-        id: `${stopId}-d${index}-l${n}`,
-        ref: refOf(sector, position),
-        name, price, serial: Boolean(serial),
-        qty: sector === "electro" || sector === "muebles" ? 1 + ((seed + n) % 2) : 2 + ((seed + index + n) % 5),
-        barcode: barcodeOf(Object.keys(catalog).indexOf(sector), position),
-        ...productInfo(name),
-      };
-    });
-    lines.forEach((l, n) => { if (l.serial) l.serials = Array.from({ length: l.qty }, (_, u) => `SN-${number}${n + 1}${u + 1}`); });
-    return {
-      id: `${stopId}-d${index}`, orderRef: `P-${invoice + 4000}`, invoiceRef: `F-${invoice}`, noteRef: `A-${invoice + 2000}`, lines,
-      // De la mayoría llegó el archivo. De algunos solo se tienen los datos: se consultan en su ficha digital.
-      files: { factura: index === 1 ? "foto" : "pdf", ...(seed % 4 === 3 ? {} : { pedido: "pdf" }), ...(seed % 5 === 0 ? {} : { albaran: "pdf" }) },
-      ...docTexts[stopId]?.[index],
-      commercial: { payment: index % 2 ? "Transferencia a 60 días" : "Recibo a 30 días", agent: "Comercial de zona (ficticio)" },
-    };
-  };
-
+  const makeDoc = (stopId: string, sector: Sector, index: number, seed: number): Doc => sampleDoc(stopId, sector, index, seed, (invoice += 1));
 
   const workers = ["Laura Vidal", "Diego Ruiz", "Marta Solís", "Iván Prieto", "Nuria Cano", "Óscar Lema"].map((name, i) => ({ id: `w${i + 1}`, name, vehicleId: `v${Math.floor(i / 2) + 1}` }));
   const group = (id: string, name: string, members: string[], vehicleId?: string): Group => ({ id, name, members, vehicleId });
@@ -152,7 +153,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
     warehouses: [{ id: "al1", name: "Almacén Central" }, { id: "al2", name: "Almacén Norte" }],
     branches: [{ id: "dg1", name: "Delegación Centro" }, { id: "dg2", name: "Delegación Norte" }],
     carriers: [{ id: "tr1", name: "Transportes Demo Sur" }, { id: "tr2", name: "Autónomo de ejemplo" }],
-    stops, incidents: [], returns: [], alerts: [], log: [], sends: [], reports: [], runs: [],
+    stops, incidents: [], returns: [], held: [], closings: [], alerts: [], log: [], sends: [], reports: [], runs: [],
   };
 
   // Entregas de mañana.
@@ -194,6 +195,7 @@ export function createSeed(today: string, config: DeliveryConfig): Data {
         if (qty) data.returns.push({ id: `ret-${line.id}`, lineId: line.id, stopId, docId: doc.id, product: line.name, ref: line.ref, qty, reason: rejected!.reason, status: "transito", photo: lines[l].photo });
       });
     });
+    syncHeld(data, config, stop, at);
     stop.receivedAt = at;
     stop.history.push({ at, text: `Registrada en el móvil y recibida: ${outcome === "completa" ? "entrega completa" : outcome === "parcial" ? "entrega parcial" : outcome === "rechazada" ? "rechazada" : "no realizada"}` });
     for (const doc of stop.docs) {

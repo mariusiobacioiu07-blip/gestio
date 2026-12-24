@@ -14,7 +14,7 @@ const limit = 30;
 
 const record = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const text = (x: unknown) => (typeof x === "string" ? x.slice(0, 80) : "");
-const texts = (x: unknown) => (Array.isArray(x) ? x.slice(0, 30).map(text) : []);
+const texts = (x: unknown) => (Array.isArray(x) ? x.slice(0, 200).map(text) : []);
 const readCrew = (raw: unknown): Crew => {
   const c = record(raw);
   const crew: Crew = { members: texts(c.members) };
@@ -35,8 +35,8 @@ export function parsePresets(raw: string | null): Preset[] {
       const p = record(x);
       const unit = units.find((u) => u === p.unit);
       if (!text(p.id) || !text(p.name) || !unit) return [];
-      const crews = Object.entries(record(p.groups)).slice(0, 60).map(([id, c]) => [id, readCrew(c)] as const);
-      return [{ id: text(p.id), name: text(p.name), unit, groups: Object.fromEntries(crews), names: Object.fromEntries(Object.entries(record(p.names)).slice(0, 60).map(([id, n]) => [id, text(n)])) }];
+      const crews = Object.entries(record(p.groups)).slice(0, 500).map(([id, c]) => [id, readCrew(c)] as const);
+      return [{ id: text(p.id), name: text(p.name), unit, groups: Object.fromEntries(crews), names: Object.fromEntries(Object.entries(record(p.names)).slice(0, 500).map(([id, n]) => [id, text(n)])) }];
     });
   } catch { return []; }
 }

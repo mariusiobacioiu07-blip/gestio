@@ -190,6 +190,10 @@ export function wishes(raw: Answers): Record<string, Wish> {
     if (products && !is("numeros", "si")) w["control.producto"] = said("controlar", "Para controlar los productos hay que revisarlos uno a uno.");
   }
   if (!is("controlar", "series", "estado") && !fragile) w["control.conjunta"] = general("Agiliza las entregas en las que todo está bien.", "controlar");
+  w["control.resto"] = general("Si algo falla, solo hay que tocar lo que falla.");
+  w["seguimiento.vuelve"] = general("Es lo habitual: lo no entregado se descarga al volver. Cada caso se puede cambiar.");
+  w["seguimiento.todo"] = general("Descargar un vehículo completo es una pulsación. Las comprobaciones que exijas se mantienen.");
+  for (const id of ["completo", "danos", "pruebas", "incidencias"]) w[`envio.${id}`] = general("Está preparada, pero no actúa: hoy no has activado el envío con condiciones.");
   const proof = (id: string, wish: Wish, undone: Value = "no"): void => { w[`prueba.${id}`] = { ...wish, scopes: { completa: wish.value, parcial: wish.value, fallida: undone } }; };
   proof("fecha_hora", general("Se registra sola y no añade trabajo.", undefined, "obligatorio"), "obligatorio");
   proof("observaciones", general("Permite explicar cualquier imprevisto.", undefined, "opcional"), "opcional");

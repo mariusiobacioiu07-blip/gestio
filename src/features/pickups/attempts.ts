@@ -1,6 +1,7 @@
 /** Registro de intentos en la empresa: qué unidades se mueven, registros dobles y consecuencias. */
 import { count } from "../common/text";
 import { stampOf } from "../deliveries/assign";
+import { reviewFor, type SendFacts } from "../deliveries/autosend";
 import { createSends, newSend } from "../deliveries/logic";
 import type { Send } from "../deliveries/types";
 import { actions, checkLabel, failReasons, triggers, type PickupConfig, type Rule, type TriggerId } from "./config";
@@ -222,16 +223,22 @@ export function decideDispute(data: PickupData, config: PickupConfig, input: { o
 function consequences(data: PickupData, config: PickupConfig, order: Order, attempt: Attempt, at: string, rectified = false) {
   const files = attemptFiles(data, config, order, attempt);
   const shop = shopById(data, order.shopId);
+  const sending = reviewFor(config.shared, () => attemptFacts(data, order, attempt));
   const prefix = rectified ? "Rectificación · " : "";
-  createSends(data, config.shared, { stopId: order.id, batch: attempt.id, subject: `${prefix}${shop.name} · ${order.code}`, files, at, review: config.shared.review });
+  createSends(data, config.shared, { stopId: order.id, batch: attempt.id, subject: `${prefix}${shop.name} · ${order.code}`, files, at, ...sending });
   // La copia de la tienda va aparte: solo su justificante, nunca el expediente.
   const copy = files.filter((f) => /_(justificante|constancia-visita)\.pdf$/.test(f));
   for (const channel of config.receipts.filter((c) => c === "correo" || c === "whatsapp")) {
     const recipient = channel === "correo" ? `${shop.name} · tienda@ejemplo.test` : `${shop.name} · ${shop.phone}`;
     data.receipts.unshift(newSend({ stopId: order.id, batch: attempt.id, destination: channel, recipient, subject: `${prefix}${receiptName(attempt)} · ${order.code}`, files: copy, at, review: false }));
   }
-  runRules(data, config, order, attemptEvents(attempt), at, { attemptId: attempt.id }, files, `${shop.name}, ${order.code}: ${attemptTitle(attempt).toLowerCase()}${picksGoods(attempt) ? ` (${pickedText(order, attempt)})` : ""}`);
+  runRules(data, config, order, attemptEvents(attempt), at, { attemptId: attempt.id }, files, `${shop.name}, ${order.code}: ${attemptTitle(attempt).toLowerCase()}${picksGoods(attempt) ? ` (${pickedText(order, attempt)})` : ""}`, sending);
 }
+
+/** Lo que cuenta para decidir si un expediente sale sin revisión. Las recogidas no llevan importe. */
+export const attemptFacts = (data: PickupData, order: Order, attempt: Attempt): SendFacts => ({
+  complete: attempt.outcome === "completa", damaged: attempt.lines.some((l) => l.qty > 0 && l.damaged), missingProofs: Boolean(attempt.evidence.exception), incident: data.incidents.some((i) => i.orderId === order.id && i.open),
+});
 
 const pickedText = (order: Order, attempt: Attempt) => attempt.lines.filter((l) => l.qty).map((l) => amount(l.qty, order.lines.find((x) => x.id === l.lineId)!.measure)).join(" y ");
 
@@ -247,7 +254,7 @@ export function attemptEvents(attempt: Attempt): Set<TriggerId> {
 const matches = (rule: Rule, order: Order) =>
   rule.condition === "siempre" || (rule.condition === "intentos" ? failedAttempts(order).length >= Number(rule.value) : order.lines.some((l) => l.product.toLowerCase().includes(rule.value.trim().toLowerCase())));
 
-export function runRules(data: PickupData, config: PickupConfig, order: Order, events: Set<TriggerId>, at: string, origin: RunOrigin | undefined, files: string[], summary: string) {
+export function runRules(data: PickupData, config: PickupConfig, order: Order, events: Set<TriggerId>, at: string, origin: RunOrigin | undefined, files: string[], summary: string, sending: ReturnType<typeof reviewFor> = { review: config.shared.review }) {
   for (const rule of config.rules.filter((r) => r.active && events.has(r.trigger) && matches(r, order))) {
     let done = "";
     if (rule.action === "archivar") {
@@ -268,7 +275,7 @@ export function runRules(data: PickupData, config: PickupConfig, order: Order, e
         done = "ya es un destino habitual: no se envía dos veces";
       } else {
         const recipient = rule.action === "drive" ? "Carpeta compartida «Gestio»" : "ERP de la empresa (ficticio)";
-        data.sends.unshift(newSend({ stopId: order.id, batch: origin?.attemptId ?? order.id, destination: rule.action, recipient, subject: `${shopById(data, order.shopId).name} · ${order.code}`, files, at, review: config.shared.review }) as Send);
+        data.sends.unshift(newSend({ stopId: order.id, batch: origin?.attemptId ?? order.id, destination: rule.action, recipient, subject: `${shopById(data, order.shopId).name} · ${order.code}`, files, at, ...sending }) as Send);
         done = "envío creado";
       }
     }

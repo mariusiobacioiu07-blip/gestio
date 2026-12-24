@@ -1,7 +1,9 @@
 "use client";
 
-import { count } from "@/features/common/text";
+import { count, word } from "@/features/common/text";
 import { FileText } from "lucide-react";
+import { HeldCard } from "./Goods";
+import { PastAttempts } from "./PastAttempts";
 import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Field, inputClass, Panel } from "@/components/demo/ui";
@@ -34,6 +36,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
   const sends = server.sends.filter((s) => s.stopId === stop.id);
   const incidents = server.incidents.filter((i) => i.stopId === stop.id);
   const returns = server.returns.filter((r) => r.stopId === stop.id);
+  const held = server.held.filter((h) => h.stopId === stop.id);
   const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3 py-1"><dt className="text-ink-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>;
   const set = (change: Partial<typeof form>) => { setForm({ ...form, ...change }); setSaved(false); };
   const thumb = (file: FileItem) => {
@@ -60,6 +63,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
         </dl>
       </Panel>
 
+      <PastAttempts data={server} stop={stop} />
       <Merchandise pack={deliveryPackage(server, config, stop, "oficina")} name={shop.name} />
 
       <Panel title="Pedidos, facturas, albaranes y productos">
@@ -69,7 +73,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           return (
             <div key={doc.id} className="mb-3 rounded-xl border border-line p-3 text-sm">
               <p className="font-bold">Pedido {doc.orderRef} · Factura {doc.invoiceRef} · Albarán {doc.noteRef}</p>
-              <p className="text-ink-500">{result ? `${outcomes[result.outcome]} · ${name(result.by)}${result.evidence.noTime ? "" : ` · ${time(result.at)}`}${result.reason ? ` · ${result.reason}` : ""}` : "Sin registrar"}</p>
+              <p className="text-ink-500">{result ? `${outcomes[result.outcome]} · ${name(result.by)}${result.evidence.noTime ? "" : ` · ${time(result.at)}`}${result.reason ? ` · ${result.reason}` : ""}${result.joint ? " · productos confirmados de una vez" : ""}` : "Sin registrar"}</p>
               {isDisputed(stop, doc.id) && <p className="font-semibold text-red-800">En discrepancia: se muestra el primer registro recibido, todavía sin validar.</p>}
               {doc.lines.length > 0 && (
                 <table className="mt-2 w-full text-left">
@@ -130,11 +134,12 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
       </Panel>
 
       <Panel title="Incidencias y devoluciones">
-        {incidents.length + returns.length === 0 && <p className="text-sm text-ink-500">Ninguna.</p>}
+        {incidents.length + returns.length + held.length === 0 && <p className="text-sm text-ink-500">Ninguna.</p>}
         <ul className="space-y-1 text-sm">
-          {incidents.map((i) => <li key={i.id}><Badge tone={i.open ? "amber" : "neutral"}>{i.open ? "Abierta" : "Resuelta"}</Badge> <b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {name(i.by)}, {time(i.at)}</span>{i.extras?.map((x, n) => <span key={n} className="block pl-4">También {name(x.by)}, {time(x.at)}: {x.detail}</span>)}</li>)}
-          {returns.map((r) => <li key={r.id}><Badge tone={r.status === "recibido" ? "green" : "amber"}>{r.status === "recibido" ? "Recibido en almacén" : "En tránsito de vuelta"}</Badge> {r.qty} × {r.product}</li>)}
+          {incidents.map((i) => <li key={i.id}><Badge tone={i.open ? "amber" : "neutral"}>{i.open ? "Abierta" : "Resuelta"}</Badge> <b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {name(i.by)}, {time(i.at)}</span>{i.solution && <span className="block pl-4">Resuelta por {i.closedBy}, {time(i.closedAt)}: {i.solution}</span>}{i.extras?.map((x, n) => <span key={n} className="block pl-4">También {name(x.by)}, {time(x.at)}: {x.detail}</span>)}</li>)}
+          {returns.map((r) => <li key={r.id}><Badge tone={r.status === "recibido" ? "green" : "amber"}>{r.status === "recibido" ? "Recibido en almacén" : r.stays ? "Sigue en el vehículo" : "En tránsito de vuelta"}</Badge> {r.qty} × {r.product}{r.missing ? ` · ${word(r.missing, "faltó", "faltaron")} ${r.missing}` : ""}{r.past ? " · intento anterior" : ""}{r.history?.map((h, n) => <span key={n} className="block pl-4 text-ink-500">{time(h.at)} · {h.text}</span>)}</li>)}
         </ul>
+        {held.length > 0 && <div className="mt-3 space-y-2"><h3 className="font-bold">Mercancía no entregada</h3>{held.map((h) => <HeldCard key={h.id} item={h} by="La oficina" />)}</div>}
       </Panel>
 
       <Panel title="Modificar o reasignar">

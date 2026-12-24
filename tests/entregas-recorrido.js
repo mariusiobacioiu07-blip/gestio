@@ -155,9 +155,9 @@ const { ok, fin } = contador();
   await tab("Configurar");
   await btn("Configuración avanzada").click();
   const goto = async (n) => {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       const t = await p
-        .getByText(/Paso \d de 8/)
+        .getByText(/Paso \d de 9/)
         .first()
         .innerText();
       const c = +t.match(/\d/)[0];
@@ -319,8 +319,12 @@ const { ok, fin } = contador();
   await tab("Trabajador");
   await home(B());
   await btn("Finalizar jornada", true, A()).click();
+  // Con paradas sin registrar, antes de cerrar se enseñan y se pregunta.
+  ok(await A().getByRole("button", { name: "Seguir trabajando" }).isVisible(), "finalizar con pendientes pide confirmarlo");
+  await btn("Finalizar jornada de todas formas", true, A()).click();
   await p.waitForTimeout(900);
   await btn("Finalizar jornada", true, B()).click();
+  await btn("Finalizar jornada de todas formas", true, B()).click();
   await B().getByRole("alert").filter({ hasText: "ya estaba finalizada" }).waitFor();
   ok(true, "fin de jornada una vez");
   // Error de envío en el móvil

@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
+import { useRemembered } from "@/features/common/drafts";
 import { outcomes, rejectReasons } from "@/features/deliveries/config";
 import { discrepanciesOf, isOpen } from "@/features/deliveries/discrepancies";
 import { nowIso, resolveDiscrepancy, shopOf, time, workerName } from "@/features/deliveries/logic";
@@ -89,7 +90,7 @@ function Comparison({ stop, item }: { stop: Stop; item: Discrepancy }) {
 export function DiscrepancyCard({ stop, item }: { stop: Stop; item: Discrepancy }) {
   const { server, config, office } = useDeliveries();
   const [chosen, setChosen] = useState<number>();
-  const [by, setBy] = useState("");
+  const [by, setBy] = useRemembered("quien-decide", "");
   const [reason, setReason] = useState("");
   const doc = stop.docs.find((d) => d.id === item.docId)!;
   const open = isOpen(item);

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, useState } from "react";
+import { Drafts, DraftsContext } from "./drafts";
 
 /**
  * Dos móviles independientes que comparten una empresa: cada uno con su conexión, su copia y su cola.
@@ -40,7 +41,7 @@ export type DeviceAction<Data, Config, Op> =
   | { type: "config"; config: Config }
   | { type: "failSend"; value: boolean }
   | { type: "deliver" }
-  | { type: "reset" };
+  | { type: "reset"; /** Otros datos de ejemplo, como los de una empresa grande. */ load?: (today: string, config: Config) => Data };
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type NewOp<Op> = DistributiveOmit<Op, "id" | "status">;
@@ -68,9 +69,9 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
   const now = (data: Data) => options.now(options.today(data));
   const newDevice = (): Device<Data, Op> => ({ snapshot: null, online: true, failNext: false, outbox: [], synced: 0 });
 
-  function initial({ today, config: base, live = false }: Start<Config>): State {
+  function initial({ today, config: base, live = false }: Start<Config>, load = options.load): State {
     const config = structuredClone(base ?? options.defaultConfig);
-    return { start: today, server: options.load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: live, live };
+    return { start: today, server: load(today, config), devices: { a: newDevice(), b: newDevice() }, config, failSend: false, touched: live, live };
   }
 
   const patch = (state: State, id: DeviceId, change: Partial<Device<Data, Op>>): State => ({ ...state, devices: { ...state.devices, [id]: { ...state.devices[id], ...change } } });
@@ -111,7 +112,7 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
       case "deliver":
         return { ...state, server: options.deliverSends(state.server, state.failSend, now(state.server)), failSend: false };
       case "reset":
-        return initial({ today: state.start, config: state.live ? state.config : undefined, live: state.live });
+        return initial({ today: state.start, config: state.live ? state.config : undefined, live: state.live }, action.load);
     }
   }
 
@@ -139,8 +140,8 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
     );
   }
 
-  function useValue(start: Start<Config>) {
-    const [state, dispatch] = useReducer(reducer, start, initial);
+  function useValue(start: Start<Config>, drafts: Drafts) {
+    const [state, dispatch] = useReducer(reducer, start, (s) => initial(s));
     useSync(state.devices.a, "a", dispatch);
     useSync(state.devices.b, "b", dispatch);
     const viewA = useView(state, state.devices.a);
@@ -162,9 +163,9 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
         office: (change: (data: Data) => Data) => dispatch({ type: "office", change }),
         setConfig: (config: Config) => dispatch({ type: "config", config }),
         setFailSend: (value: boolean) => dispatch({ type: "failSend", value }),
-        reset: () => dispatch({ type: "reset" }),
+        reset: (load?: (today: string, config: Config) => Data) => { drafts.clear(); dispatch({ type: "reset", load }); },
       }),
-      [state, viewA, viewB],
+      [state, viewA, viewB, drafts],
     );
   }
 
@@ -172,7 +173,8 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
   const DeviceContext = createContext<DeviceId>("a");
 
   function Provider({ children, ...start }: Start<Config> & { children: React.ReactNode }) {
-    return <Context.Provider value={useValue(start)}>{children}</Context.Provider>;
+    const [drafts] = useState(() => new Drafts());
+    return <DraftsContext.Provider value={drafts}><Context.Provider value={useValue(start, drafts)}>{children}</Context.Provider></DraftsContext.Provider>;
   }
 
   function useStore() {

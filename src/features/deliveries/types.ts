@@ -94,6 +94,10 @@ export type Resolution = {
   at: string;
   evidence: Evidence;
   stamp?: Stamp;
+  /** Productos correctos confirmados de una vez con «El resto está bien» o «Confirmar todos». */
+  joint?: boolean;
+  /** Intentos anteriores que conocía el móvil. Distingue un registro atrasado de uno del intento actual. */
+  attempt?: number;
   /** Registros de otras personas que coinciden con este: aportan pruebas, no cantidades. */
   extras?: Resolution[];
 };
@@ -113,6 +117,8 @@ export type Discrepancy = {
   applied?: boolean;
   /** Archivado retirado mientras se resuelve. */
   archivedAt?: string;
+  /** De un intento anterior de entrega: se conserva, pero ya no afecta al actual. */
+  past?: boolean;
   history: HistoryEntry[];
 };
 
@@ -153,6 +159,10 @@ export type Stop = {
   docs: Doc[];
   resolutions: Record<string, Resolution>;
   discrepancies?: Discrepancy[];
+  /** Resultados de intentos anteriores de los mismos documentos, con sus pruebas. */
+  attempts?: Resolution[];
+  /** Cuándo se programó otra vez. */
+  reopenedAt?: string;
   archivedAt?: string;
   receivedAt?: string;
   quick?: boolean;
@@ -160,6 +170,8 @@ export type Stop = {
 };
 
 export type Incident = { id: string; stopId: string; docId?: string; title: string; detail: string; by: string; at: string; open: boolean; photo?: boolean; origin?: Origin;
+  /** Cómo se resolvió, quién y cuándo. */
+  solution?: string; closedBy?: string; closedAt?: string;
   /** La misma incidencia comunicada por otra persona. */
   extras?: { by: string; at: string; detail: string; photo?: boolean }[] };
 export type ReturnItem = {
@@ -175,7 +187,41 @@ export type ReturnItem = {
   photo?: boolean;
   status: "transito" | "recibido";
   receivedAt?: string;
+  receivedBy?: string;
+  /** Unidades que no aparecieron al recibirla. */
+  missing?: number;
+  /** Vehículo en el que va, si ha cambiado desde la entrega. */
+  vehicleId?: string;
+  /** Se queda en el vehículo por decisión de la empresa. */
+  stays?: boolean;
+  /** De un intento de entrega anterior. */
+  past?: boolean;
+  history?: HistoryEntry[];
 };
+/** Mercancía que salió a reparto y no se pudo entregar. Hay una ficha por documento, con toda su historia. */
+export type Held = {
+  id: string;
+  stopId: string;
+  docId: string;
+  invoiceRef: string;
+  lines: { lineId: string; product: string; qty: number }[];
+  /** Por qué no se entregó la última vez. */
+  reason: string;
+  place: "vehiculo" | "almacen";
+  vehicleId?: string;
+  /** Quién responde de ella ahora. */
+  keeper: string;
+  /** Qué se ha decidido: que vuelva, que siga a bordo o que se entregue otra vez. */
+  plan: "almacen" | "vehiculo" | "reparto";
+  status: "abierta" | "entregada" | "cerrada";
+  /** Número de intentos anteriores al último registrado. */
+  attempt: number;
+  at: string;
+  missing?: { lineId: string; product: string; qty: number }[];
+  history: HistoryEntry[];
+};
+/** Cierre de una jornada y lo que quedó sin registrar en ese momento. */
+export type Closing = { id: string; unit: Unit; groupId: string; date: string; at: string; by: string; left: string[]; /** Quién lo ha visto en la oficina. */ seen?: { by: string; at: string } };
 export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable" | "administracion"; text: string; at: string; origin?: Origin; discrepancyId?: string;
   /** Por qué ha dejado de estar vigente. */
   closed?: string };
@@ -199,6 +245,8 @@ export type Data = {
   stops: Stop[];
   incidents: Incident[];
   returns: ReturnItem[];
+  held: Held[];
+  closings: Closing[];
   alerts: Alert[];
   log: LogEntry[];
   sends: Send[];
@@ -214,5 +262,7 @@ export type Operation = { id: string; label: string; status: "guardada" | "envia
   | { type: "add"; stop: Stop; establishment: Establishment }
   | { type: "reorder"; stopIds: string[] }
   | { type: "claim"; stopId: string; unit: Unit; groupId: string; by: string }
-  | { type: "end_day"; unit: Unit; groupId: string; by: string }
+  | { type: "end_day"; unit: Unit; groupId: string; by: string; /** Lo que esa persona vio pendiente al cerrar. */ left?: string[] }
+  /** Quien la lleva dice qué hace con la mercancía no entregada. */
+  | { type: "goods"; ids: string[]; to: "almacen" | "vehiculo"; vehicleId?: string; by: string }
 );

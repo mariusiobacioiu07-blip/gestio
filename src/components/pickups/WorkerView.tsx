@@ -11,10 +11,14 @@ import { buttonClass } from "@/components/ui/Button";
 import { Merchandise } from "@/components/goods/Merchandise";
 import { deliveryPackage, orderPackage } from "@/features/goods/documents";
 import { CrewInfo, History, NewFromPhone } from "@/components/deliveries/WorkerView";
-import { dayOptions, jornadas, memberJornadas, phoneCrews, registeredBy, shownWorkers, uses } from "@/features/deliveries/assign";
+import { dayOptions, jornadas, memberJornadas, phoneCrews, registeredBy, shownWorkers, uses, workGroups } from "@/features/deliveries/assign";
 import { addDays } from "@/features/deliveries/seed";
 import { quantities } from "@/features/deliveries/logic";
-import { DeviceProvider } from "@/features/deliveries/store";
+import { DeviceProvider, useDevice } from "@/features/deliveries/store";
+import { loadNotice } from "@/features/deliveries/custody";
+import { FinishButton } from "@/components/deliveries/DayEnd";
+import { WorkerGoods } from "@/components/deliveries/Goods";
+import { PastAttempts } from "@/components/deliveries/PastAttempts";
 import { attemptTitle } from "@/features/pickups/files";
 import { allRecords, dayText, nowIso, orderById, personName, plural, returningFromDelivery, shopById, uid, visitById, visitGroup, worksOnVisit } from "@/features/pickups/logic";
 import { visitOrders } from "@/features/pickups/planning";
@@ -56,6 +60,7 @@ const requestStatus = { pendiente: ["Esperando respuesta", "amber"], informacion
 function Phone({ title, member, combined }: { title: string; member: string; combined: boolean }) {
   const device = usePickupDevice();
   const { view: data, config, enqueue } = device;
+  const { enqueue: office } = useDevice();
   const unit = config.shared.assignBy;
   const [screen, setScreen] = useState<Screen>({ name: "day" });
   const [day, setDay] = useState(data.today);
@@ -81,7 +86,9 @@ function Phone({ title, member, combined }: { title: string; member: string; com
     const stop = data.deliveries.stops.find((s) => s.id === v.stopId);
     return { stop, docs: stop?.docs.length ?? 0, openDocs: stop?.docs.filter((d) => !stop.resolutions[d.id]).length ?? 0, orders: visitOrders(data, v.id), openOrders: data.orders.filter((o) => o.task?.visitId === v.id).length };
   };
-  const isDone = (v: Visit) => v.status === "terminada" || (work(v).openDocs === 0 && work(v).openOrders === 0);
+  // Una visita terminada con facturas sin registrar sigue a medias: la mercancía continúa en reparto.
+  const isDone = (v: Visit) => work(v).openDocs === 0 && (v.status === "terminada" || work(v).openOrders === 0);
+  const unfinished = own.filter((v) => v.date <= data.today && !isDone(v)).map((v) => { const { openDocs, openOrders } = work(v); return `${shopById(data, v.shopId).name}: ${[openDocs && count(openDocs, "factura"), openOrders && count(openOrders, "recogida")].filter(Boolean).join(" y ")}`; });
   const requests = data.requests.filter((r) => r.by === member && r.at.slice(0, 10) === data.today);
 
   let content: React.ReactNode;
@@ -89,7 +96,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
     const visit = visitById(data, screen.id)!;
     const shop = shopById(data, visit.shopId);
     const { stop, docs, openDocs, orders } = work(visit);
-    const left = orders.filter((o) => o.task?.visitId === visit.id).length;
+    const left = orders.filter((o) => o.task?.visitId === visit.id);
     const ended = visit.status === "terminada";
     content = (
       <>
@@ -100,11 +107,13 @@ function Phone({ title, member, combined }: { title: string; member: string; com
           {shop.notes && <p className="mt-2 rounded-xl bg-brand-50 p-3 text-sm">{shop.notes}</p>}
           {ended && <p className="mt-2 text-sm font-semibold">Visita terminada a las {visit.leftAt?.slice(11, 16)}.</p>}
         </Panel>
+        {stop && loadNotice(data.deliveries, config.shared, stop) && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{loadNotice(data.deliveries, config.shared, stop)}</p>}
+        {stop && <PastAttempts data={data.deliveries} stop={stop} />}
         {stop && stop.docs.length > 0 && <Merchandise pack={deliveryPackage(data.deliveries, config.shared, stop, "trabajador")} name={shop.name} />}
         {stop && (
           <Panel title="Entrega" action={<Badge tone={openDocs ? "blue" : "green"}>{openDocs ? count(openDocs, "factura pendiente", "facturas pendientes") : "Registrada"}</Badge>}>
             <p className="text-sm">{count(docs, "factura")}: {stop.docs.map((d) => d.invoiceRef).join(", ")}</p>
-            {openDocs > 0 && !ended && <button type="button" data-tour="confirmar" className={buttonClass("primary", "md", "mt-3 w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Confirmar entrega</button>}
+            {openDocs > 0 && <button type="button" data-tour="confirmar" className={buttonClass("primary", "md", "mt-3 w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Confirmar entrega</button>}
           </Panel>
         )}
         {(config.modules.recogidas || orders.length > 0) && <h3 className="px-1 text-lg font-extrabold">Recogidas</h3>}
@@ -116,8 +125,10 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         <RequestList list={requests.filter((r) => r.visitId === visit.id)} member={member} />
         {!ended && visit.date === data.today && (
           <>
-            {left > 0 && <p className="px-1 text-sm text-ink-700">Si terminas ahora, {count(left, "recogida")} sin intentar {word(left, "volverá", "volverán")} a la oficina. No {word(left, "contará", "contarán")} como intento.</p>}
-            <button type="button" data-tour="terminar" className={buttonClass("soft", "md", "w-full")} onClick={() => { enqueue({ type: "leave", visitId: visit.id, by: member, label: `Visita terminada · ${shop.name}` }); go({ name: "day" }); setToast("Visita terminada"); }}>Terminar visita</button>
+            {left.length > 0 && <p className="px-1 text-sm text-ink-700">Si terminas ahora, {count(left.length, "recogida")} sin intentar {word(left.length, "volverá", "volverán")} a la oficina. No {word(left.length, "contará", "contarán")} como intento.</p>}
+            <div data-tour="terminar"><FinishButton label="Terminar visita" text="Las recogidas vuelven a la oficina sin contar como intento. Las entregas siguen pendientes: podrás confirmarlas después desde esta misma visita."
+              pending={[...(openDocs && stop ? stop.docs.filter((d) => !stop.resolutions[d.id]).map((d) => `Entrega: factura ${d.invoiceRef}`) : []), ...left.map((o) => `Recogida ${o.code}: ${productText(o)}`)]}
+              onFinish={() => { enqueue({ type: "leave", visitId: visit.id, by: member, label: `Visita terminada · ${shop.name}` }); go({ name: "day" }); setToast("Visita terminada"); }} /></div>
           </>
         )}
       </>
@@ -218,7 +229,12 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         )}
         {canCreate && <button type="button" data-tour="nueva-movil" onClick={() => go({ name: "new" })} className={buttonClass(quickOnly ? "primary" : "outline", "lg", "w-full")}><PackagePlus className="size-5" aria-hidden="true" /> Nueva entrega</button>}
         <RequestList list={requests} member={member} />
+        <WorkerGoods member={member} />
         <History items={history.map((v) => { const { docs, openDocs, orders } = work(v); const made = orders.filter((o) => allRecords(o).some((a) => a.visitId === v.id)).length; return { id: v.id, date: v.date, title: shopById(data, v.shopId).name, detail: [docs > openDocs && `${count(docs - openDocs, "entrega")}`, made && count(made, "recogida registrada", "recogidas registradas")].filter(Boolean).join(" · ") || "Visita terminada" }; })} onOpen={(id) => go({ name: "visit", id })} />
+        {(crews.length > 0 || visits.some((v) => v.org)) && (
+          <div data-tour="finalizar-jornada"><FinishButton label="Finalizar jornada" pending={unfinished} text="Lo pendiente no se pierde: la oficina lo verá para decidir qué se hace."
+            onFinish={() => { for (const g of workGroups(config.shared, memberJornadas(data.deliveries, config.shared, member), visits)) office({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); setToast("Jornada finalizada"); }} /></div>
+        )}
       </>
     );
   }

@@ -30,6 +30,7 @@ export const tours: Tour[] = [
     id: "configuracion.panel", module: "configuracion", view: "empresa", title: "Conoce tu panel", summary: "Solo por lo que ha activado tu empresa.", href: "/primer-acceso",
     steps: [
       { title: "Tu empresa, hoy", text: "Ves lo que has activado y el trabajo pendiente de cada parte.", tab: "empresa", phase: "panel", open: ["opcion-inicio"], anchor: "funciones-activas" },
+      { title: "Necesita tu decisión", text: "Lo que está parado hasta que decidas, con lo urgente primero. Puedes resolverlo aquí y juntar los iguales.", tab: "empresa", phase: "panel", open: ["opcion-inicio"], anchor: "bandeja" },
       { title: "Tus entregas", text: "Las cifras son filtros. Debajo está la lista del día.", tab: "empresa", phase: "panel", needs: "entregas", open: ["opcion-entregas"], anchor: "cifras" },
       { title: "Tus recogidas", text: "Órdenes, visitas e intentos se cuentan por separado.", tab: "empresa", phase: "panel", needs: "recogidas", open: ["opcion-recogidas"], anchor: "cifras" },
       { title: "Asignaciones de cada día", text: "Quién trabaja, con qué y dónde. Es lo único que se cambia a diario, y puedes guardar las combinaciones que repites. Si un día cambias la organización, aquí reorganizas lo ya asignado viendo antes cómo queda.", tab: "empresa", phase: "panel", open: ["opcion-asignaciones"], anchor: "jornadas" },
@@ -56,17 +57,19 @@ export const tours: Tour[] = [
       { title: "Los documentos", text: "Abre la factura, el pedido o el albarán y amplíalos con dos dedos.", tab: "trabajador", open: visit, anchor: "documentos" },
       { title: "Confirmar la descarga", text: "Cuando termines de descargar, confirma.", tab: "trabajador", open: visit, anchor: "confirmar", practice: "Pulsa para confirmar." },
       { title: "El resultado", text: "Completa, parcial, rechazada o no realizada. Las preguntas cambian según lo que elijas.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "resultado" },
+      { title: "Si solo falla algo", text: "En «Entrega parcial» marca lo que rechazan y pulsa «El resto está bien». Cambiar el resultado no borra lo que ya habías hecho.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "resultado" },
       { title: "Las pruebas", text: "Solo se piden las que ha elegido la empresa. Las obligatorias están marcadas.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "comprobantes" },
       { title: "Confirmar", text: "Se activa cuando no falta nada obligatorio. Encima verás qué queda.", tab: "trabajador", open: [...visit, "confirmar"], anchor: "guardar", practice: "Completa las pruebas y pulsa, o sigue sin hacerlo." },
       { title: "Sin cobertura", text: "Puedes simular que no hay conexión: lo que hagas se queda en el móvil hasta que vuelva.", tab: "trabajador", open: ["volver-movil"], anchor: "conexion" },
+      { title: "Acabar el día", text: "Si queda algo sin registrar, verás la lista antes de cerrar. No se pierde: la oficina decide.", tab: "trabajador", open: ["volver-movil"], anchor: "finalizar-jornada" },
     ],
   },
   {
     id: "entregas.almacen", module: "entregas", view: "almacen", title: "Lo que vuelve al almacén", summary: "Recibir la mercancía rechazada o no entregada.", href: deliveries,
     steps: [
       { title: "Resumen", text: "Qué unidades vuelven y cuáles han llegado.", tab: "almacen", anchor: "cifras-almacen" },
-      { title: "Mercancía rechazada", text: "Está de camino hasta que alguien confirma que ha llegado.", tab: "almacen", anchor: "devoluciones", practice: "Pulsa «Registrar recepción» en una." },
-      { title: "No entregado", text: "Lo que no se pudo entregar vuelve en el vehículo y se controla aparte.", tab: "almacen", anchor: "no-entregado" },
+      { title: "Lo que vuelve en cada vehículo", text: "Lo rechazado y lo no entregado, juntos. Está de camino hasta que alguien confirma que ha llegado. Si coincide todo, basta «Ha llegado todo».", tab: "almacen", anchor: "devoluciones", practice: "Pulsa «Registrar recepción» en una." },
+      { title: "No entregado", text: "Cada factura dice dónde está, quién responde de ella y qué se ha decidido. Desde aquí se programa otra entrega o se pasa a otro vehículo.", tab: "almacen", anchor: "no-entregado" },
     ],
   },
   {

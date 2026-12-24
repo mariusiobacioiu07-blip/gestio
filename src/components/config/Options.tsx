@@ -97,8 +97,10 @@ const tipOf: Record<string, string> = {
   "¿Qué recoges?": "recogidas.perfil", "¿Qué debe cumplir la mercancía?": "recogidas.condiciones", "Si no se cumple algo obligatorio, ¿qué debe pasar?": "recogidas.incumplimiento",
   "¿Qué prueba queda de cada visita?": "recogidas.pruebas", "¿Cómo recibe la tienda su copia?": "recogidas.copia", "Si en la tienda aparece algo más, ¿qué se hace?": "recogidas.imprevistas",
   "Si no se puede recoger, ¿quién decide cuándo volver?": "recogidas.reprogramar", "¿Qué quieres que te avise?": "recogidas.avisos", "¿Cómo se comprueba lo que llega?": "recogidas.recepcion",
+  "Si algo no se puede entregar, ¿qué se hace con la mercancía?": "entregas.vuelta", "¿Qué debe cumplir para salir sin revisión?": "comun.envio-automatico",
 };
 const hintOf: Record<string, string> = {
+  "¿Qué debe cumplir para salir sin revisión?": "Solo se usa con «Enviar solo lo que cumpla mis condiciones». Se exigen todas las marcadas a la vez",
   "¿Qué quieres que te avise?": "Con 0 se desactiva. Ningún aviso cancela ni pausa una orden.",
   "¿Cómo se ordenan las carpetas?": "Las carpetas siguen el orden en que las marcas.",
   "¿Qué debe aportar el trabajador?": "Elige primero cómo termina la entrega: cada caso puede pedir pruebas distintas.",

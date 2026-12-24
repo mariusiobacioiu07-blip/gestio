@@ -1,29 +1,36 @@
 "use client";
 
 import { count } from "@/features/common/text";
-import { FileText, ScanLine, Smartphone } from "lucide-react";
+import { FileText, PackageCheck, ScanLine, Smartphone } from "lucide-react";
 import { useState } from "react";
+import { usePager } from "@/components/demo/Pager";
 import { Badge, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
 import { Merchandise } from "@/components/goods/Merchandise";
 import { orderPackage } from "@/features/goods/documents";
 import { buttonClass } from "@/components/ui/Button";
+import { useRemembered } from "@/features/common/drafts";
 import { amount, nowIso, openDifferences, orderById, quantities, shopById } from "@/features/pickups/logic";
 import { usePickups } from "@/features/pickups/store";
 import type { Order } from "@/features/pickups/types";
-import { confirmWeight, expected, findOrder, receive, receiveProblem, reportMissing, unitSerial, verify } from "@/features/pickups/warehouse";
+import { vehicleName } from "@/features/deliveries/assign";
+import { arrivals, confirmWeight, findOrder, receive, receiveAll, receiveProblem, reportMissing, unitSerial, verify, verifyAll } from "@/features/pickups/warehouse";
 import { Balance, OrderBadge, productText, Warnings } from "./parts";
 import { Requests } from "./Review";
 
 const people = ["Rosa Gil · Almacén", "Julio Paz · Almacén"];
 
 export function WarehouseView() {
-  const { server, config } = usePickups();
-  const [person, setPerson] = useState(people[0]);
+  const { server, config, office } = usePickups();
+  const [person, setPerson] = useRemembered("quien-almacen", people[0]);
   const [code, setCode] = useState("");
   const [opened, setOpened] = useState<string>();
   const [error, setError] = useState("");
-  const coming = expected(server);
+  const coming = arrivals(server, config);
+  const [text, setText] = useState("");
+  const words = text.trim().toLowerCase();
+  const trips = usePager(words ? coming.filter((g) => `${vehicleName(server.deliveries, g.vehicleId) ?? ""} ${g.destination} ${g.orders.map(({ order: o }) => `${o.code} ${shopById(server, o.shopId).name}`).join(" ")}`.toLowerCase().includes(words)) : coming, 6);
+  const [limit, setLimit] = useState(10);
   const toVerify = server.orders.filter((o) => quantities(o).received > 0);
   const order = opened ? orderById(server, opened) : undefined;
   const alerts = server.alerts.filter((a) => a.audience === "almacen" && !a.closed);
@@ -59,8 +66,21 @@ export function WarehouseView() {
       </Panel>
       <Panel title="En camino">
         {coming.length ? (
-          <ul className="space-y-2" data-tour="en-camino">
-            {coming.map(({ order: o, since }) => (
+          <div data-tour="en-camino" className="space-y-4">
+          {coming.length > 6 && <input type="search" className={inputClass} aria-label="Buscar vehículo u orden" placeholder="Vehículo, tienda u orden" value={text} onChange={(e) => setText(e.target.value)} />}
+          {trips.shown.map((group) => {
+          const name = vehicleName(server.deliveries, group.vehicleId) ?? "Sin vehículo anotado";
+          const ready = group.orders.reduce((n, o) => n + o.ready, 0);
+          const read = group.orders.reduce((n, o) => n + o.read, 0);
+          return (
+          <section key={group.key} aria-label={`${name} hacia ${group.destination}`} className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">{name} <span className="text-sm font-normal text-ink-500">→ {group.destination} · {count(ready + read, "unidad", "unidades")}</span></h3>
+            {config.shared.allArrived && ready > 1 && <button type="button" data-tour="todo-llegado-recogidas" className={buttonClass("primary", "sm")} onClick={() => office((d) => receiveAll(d, config, { key: group.key, by: person }, nowIso(d.today)))}><PackageCheck className="size-4" aria-hidden="true" /> Ha llegado todo ({count(ready, "unidad", "unidades")})<span className="sr-only"> de {name}</span></button>}
+          </div>
+          {config.shared.allArrived && read > 0 && <p className="text-sm text-ink-700">{count(read, "unidad se recibe", "unidades se reciben")} leyendo su serie: abre su orden.</p>}
+          <ul className="space-y-2">
+            {group.orders.slice(0, limit).map(({ order: o, since }) => (
               <li key={o.id} className="space-y-2 rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b>{o.code}</b><OrderBadge data={server} order={o} /></div>
                 <p className="text-sm">{productText(o)} · {shopById(server, o.shopId).name} → {o.destination.name}</p>
@@ -73,6 +93,13 @@ export function WarehouseView() {
               </li>
             ))}
           </ul>
+          {group.orders.length > limit && <button type="button" className={buttonClass("soft", "md", "w-full")} onClick={() => setLimit(limit + 20)}>Ver más ({group.orders.length - limit})</button>}
+          </section>
+          );
+          })}
+          {trips.pager}
+          {!trips.shown.length && <p className="text-sm text-ink-500">Nada coincide.</p>}
+          </div>
         ) : <p className="text-sm text-ink-500">No hay nada en camino.</p>}
       </Panel>
       {toVerify.length > 0 && <SecondCheck orders={toVerify} person={person} />}
@@ -84,9 +111,10 @@ export function WarehouseView() {
 }
 
 function SecondCheck({ orders, person }: { orders: Order[]; person: string }) {
-  const { office } = usePickups();
+  const { config, office } = usePickups();
+  const mine = orders.filter((o) => o.units.some((u) => u.state === "recibido" && u.receivedBy !== person));
   return (
-    <Panel title="Segunda comprobación">
+    <Panel title="Segunda comprobación" action={config.shared.allArrived && mine.length > 1 && <button type="button" className={buttonClass("primary", "sm")} onClick={() => office((d) => verifyAll(d, person, nowIso(d.today)))}>Está todo comprobado ({mine.length} órdenes)</button>}>
       <p className="mb-2 text-sm text-ink-500">Tiene que hacerla una persona distinta de la que recibió.</p>
       <ul className="space-y-2">
         {orders.map((o) => {

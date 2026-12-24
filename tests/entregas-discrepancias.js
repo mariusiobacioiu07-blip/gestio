@@ -5,7 +5,8 @@ const { createSeed } = cargar("seed"),
   L = cargar("logic"),
   S = cargar("service"),
   C = cargar("config"),
-  D = cargar("discrepancies");
+  D = cargar("discrepancies"),
+  K = cargar("custody");
 const { ok, fin } = contador();
 const today = "2027-01-15",
   at = today + "T10:00:00",
@@ -122,7 +123,7 @@ for (const review of [true, false])
     const held = S.deliverSends(S.approveSends(b, "s1", S1(b).resolutions["s1-d0"].batch, at), false, at);
     ok(sends(held, "bloqueado").length === sends(b, "bloqueado").length, "no se puede forzar " + tag);
     const r0 = b.returns.find((r) => r.stopId === "s1");
-    ok(S.receiveReturn(b, r0.id, at) === b, "recepción retenida");
+    ok(K.receiveGoods(b, { ids: [r0.id], by: "Almacén" }, at) === b, "recepción retenida");
     ok(
       L.stopFiles(b, c, S1(b)).some((f) => f.name.includes("version-en-discrepancia_diego-ruiz")),
       "archivos de la segunda",
@@ -168,11 +169,11 @@ for (const review of [true, false])
   }
 // Más rechazos en la segunda, y mercancía ya recibida
 a = go(d, op("w1", [0], partial));
-a = S.receiveReturn(a, a.returns.find((r) => r.stopId === "s1").id, at);
+a = K.receiveGoods(a, { ids: [a.returns.find((r) => r.stopId === "s1").id], by: "Almacén" }, at);
 const q0 = S1(d).docs[0].lines;
 const j = q0.findIndex((l) => l.qty > 1);
 b = go(d, op("w1", [0], { outcome: "parcial", rej: { 0: { [j]: 1 } } }));
-b = S.receiveReturn(b, b.returns.find((r) => r.stopId === "s1").id, at);
+b = K.receiveGoods(b, { ids: [b.returns.find((r) => r.stopId === "s1").id], by: "Almacén" }, at);
 let v = dec(go(b, op("w2", [0], { outcome: "parcial", rej: { 0: { [j]: 2 } } })), 1);
 ok(ret(v) === 2 && v.returns.filter((r) => r.stopId === "s1" && r.status === "recibido").length === 1, "solo la diferencia " + ret(v));
 v = dec(go(a, op("w2", [0])), 1);

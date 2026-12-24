@@ -23,6 +23,7 @@ export function SetupWizard({ onFinish }: { onFinish: () => void }) {
         { group: "consulta", title: "Qué ve quien reparte", tip: "comun.consulta" },
         { group: "destino", title: "Destino de la información", tip: "entregas.destino", note: "Todas las integraciones son simuladas: no se conecta ni se envía nada." },
         { group: "reglas", title: "Automatizaciones", tip: "entregas.reglas" },
+        { group: "seguimiento", title: "Lo que vuelve al almacén", tip: "entregas.vuelta" },
       ]} />
   );
 }

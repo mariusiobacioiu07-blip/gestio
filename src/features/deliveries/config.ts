@@ -201,6 +201,9 @@ export type Rule = {
 
 export type TemplateId = "esencial" | "profesional" | "personalizada";
 
+/** Condiciones para enviar sin revisión. `max` a 0 no limita el importe. */
+export type AutoSend = { on: boolean; complete: boolean; undamaged: boolean; proofs: boolean; noIncidents: boolean; max: number };
+
 export type DeliveryConfig = {
   template: TemplateId;
   modified: boolean;
@@ -220,6 +223,12 @@ export type DeliveryConfig = {
   confirmLevel: ConfirmLevel;
   control: ControlDetail[];
   confirmAll: boolean;
+  /** «El resto está bien»: tras marcar lo que falla, confirma de una vez los demás productos. */
+  restOk: boolean;
+  /** «Ha llegado todo»: el almacén confirma de una vez lo que esperaba. */
+  allArrived: boolean;
+  /** Qué se hace con lo que no se entrega, si nadie decide otra cosa. */
+  leftover: "almacen" | "vehiculo";
   requirements: Record<OutcomeGroup, Record<RequirementId, RequirementMode>>;
   customFields: string[];
   /** Motivos de entrega no realizada propios de la empresa. */
@@ -229,6 +238,8 @@ export type DeliveryConfig = {
   destinations: DestinationId[];
   recipients: { channel: "correo" | "whatsapp"; department: string; value: string }[];
   review: boolean;
+  /** Con revisión: lo que cumpla todas estas condiciones sale sin esperar. */
+  auto: AutoSend;
   fileBy: FileKey[];
   rules: Rule[];
 };
@@ -240,6 +251,9 @@ function reqs(on: Partial<Record<RequirementId, RequirementMode>>) {
 const rule = (id: string, trigger: TriggerId, action: ActionId, extra: Partial<Rule> = {}): Rule => ({
   id, trigger, action, condition: "siempre", value: "", active: true, ...extra,
 });
+
+/** Apagado al empezar, con las condiciones más prudentes ya elegidas. */
+const autoOff: AutoSend = { on: false, complete: true, undamaged: true, proofs: true, noIncidents: true, max: 0 };
 
 const essential: DeliveryConfig = {
   template: "esencial",
@@ -256,6 +270,9 @@ const essential: DeliveryConfig = {
   confirmLevel: "general",
   control: [],
   confirmAll: true,
+  restOk: true,
+  allArrived: true,
+  leftover: "almacen",
   requirements: {
     completa: reqs({ foto_albaran: "obligatorio", observaciones: "opcional", fecha_hora: "obligatorio" }),
     parcial: reqs({ foto_mercancia: "obligatorio", observaciones: "obligatorio", fecha_hora: "obligatorio" }),
@@ -267,6 +284,7 @@ const essential: DeliveryConfig = {
   destinations: ["panel", "whatsapp"],
   recipients: [{ channel: "whatsapp", department: "Oficina", value: "000 000 001 (ficticio)" }],
   review: false,
+  auto: autoOff,
   fileBy: ["fecha", "cliente"],
   rules: [
     rule("r1", "completada", "archivar"),
@@ -290,6 +308,9 @@ const professional: DeliveryConfig = {
   confirmLevel: "factura",
   control: ["cantidades"],
   confirmAll: true,
+  restOk: true,
+  allArrived: true,
+  leftover: "almacen",
   requirements: {
     completa: reqs({ foto_albaran: "obligatorio", firma: "obligatorio", receptor: "obligatorio", fecha_hora: "obligatorio", foto_mercancia: "opcional", observaciones: "opcional" }),
     parcial: reqs({ foto_mercancia: "obligatorio", firma: "obligatorio", receptor: "obligatorio", fecha_hora: "obligatorio", observaciones: "opcional" }),
@@ -304,6 +325,7 @@ const professional: DeliveryConfig = {
     { channel: "correo", department: "Tráfico", value: "trafico@ejemplo.test" },
   ],
   review: true,
+  auto: autoOff,
   fileBy: ["fecha", "cliente", "factura"],
   rules: [
     rule("r1", "completada", "archivar"),

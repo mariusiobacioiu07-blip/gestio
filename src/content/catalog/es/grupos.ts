@@ -39,9 +39,9 @@ export const groups: Group[] = [
     impact: { workers: "Cambia lo que piden a la tienda y la copia que entregan.", active: "Los justificantes ya emitidos no cambian.", future: "Las próximas visitas usarán lo nuevo." },
   },
   {
-    id: "seguimiento", title: "Seguimiento y almacén", modules: ["recogidas"], tip: "recogidas.reprogramar", intro: "Decide qué pasa si no se puede recoger y cómo se comprueba lo que llega.",
-    choosing: "Quién programa la siguiente visita y cuántas personas comprueban son elecciones únicas. Los avisos se pueden usar todos a la vez.",
-    impact: { workers: "Puede cambiar cuándo les vuelve a aparecer una orden.", active: "Lo ya programado se mantiene.", future: "Los próximos intentos y recepciones usarán lo nuevo." },
+    id: "seguimiento", title: "Seguimiento y almacén", modules: both, tip: "recogidas.reprogramar", intro: "Decide qué pasa con lo que no se completa y cómo se comprueba lo que llega al almacén.",
+    choosing: "Dónde queda lo no entregado, quién programa la siguiente visita y cuántas personas comprueban son elecciones únicas. Lo demás se puede usar todo a la vez.",
+    impact: { workers: "Puede cambiar qué hacen con lo que no entregan y cuándo les vuelve a aparecer una orden.", active: "Lo ya programado y la mercancía que ya está de vuelta se mantienen como están.", future: "Los próximos intentos y recepciones usarán lo nuevo." },
   },
   {
     id: "consulta", title: "Qué ve quien reparte", modules: both, tip: "comun.consulta", intro: "Decide qué información pueden mirar tus trabajadores desde el móvil.",
@@ -50,7 +50,7 @@ export const groups: Group[] = [
   },
   {
     id: "destino", title: "Documentación y envíos", modules: both, tip: "entregas.destino", intro: "Decide dónde llega la información y cómo se ordena.",
-    choosing: "Puedes usar varios destinos y varias carpetas a la vez. Revisar antes de enviar o enviar directamente se excluyen entre sí.",
+    choosing: "Puedes usar varios destinos y varias carpetas a la vez. Revisar todo, revisar solo lo que no cumpla tus condiciones o no revisar nada se excluyen entre sí.",
     impact: { workers: "Nada: siguen confirmando igual.", active: "Lo ya enviado no se reenvía.", future: "Los próximos expedientes irán a los nuevos destinos." },
   },
   {

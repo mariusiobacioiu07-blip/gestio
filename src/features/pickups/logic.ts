@@ -78,6 +78,9 @@ export function stats(data: PickupData) {
 /* ---------- Estado ---------- */
 
 export const openDispute = (order: Order) => order.attempts.find((a) => a.dispute?.status === "abierta");
+export const openRequests = (data: PickupData) => data.requests.filter((r) => r.status === "pendiente" || r.status === "informacion");
+/** Registros a los que les faltó una prueba y nadie ha revisado. */
+export const openExceptions = (data: PickupData) => data.orders.flatMap((order) => order.attempts.filter((a) => a.evidence.exception && !a.exceptionReviewed).map((attempt) => ({ order, attempt })));
 export const pendingCancellation = (order: Order) => order.cancellations.find((c) => c.status === "pendiente");
 export const openDifferences = (data: PickupData, orderId: string) => data.differences.filter((d) => d.orderId === orderId && d.status === "abierta");
 export const failedAttempts = (order: Order) => order.attempts.filter((a) => a.outcome === "no_recogida");
@@ -206,7 +209,7 @@ const yesNo = (id: string) => !["serie", "codigo", "foto"].includes(id);
 export { yesNo as isQuestion };
 
 /** Comprueba lo registrado: qué condiciones se incumplen y qué falta por rellenar. */
-export function evaluate(config: PickupConfig, order: Order, lines: AttemptLine[], checks: Record<string, string>, evidence: AttemptEvidence) {
+export function evaluate(config: PickupConfig, order: Order, lines: AttemptLine[], checks: Record<string, string>, evidence: AttemptEvidence, typing = false) {
   const breaches: Condition[] = [];
   const missing: string[] = [];
   for (const condition of conditionsFor(config, order)) {
@@ -229,7 +232,12 @@ export function evaluate(config: PickupConfig, order: Order, lines: AttemptLine[
         const read = picked.serials.map((s) => s.trim().toUpperCase()).filter(Boolean);
         if (must && read.length < picked.qty) missing.push(`Número de serie: ${line.product}`);
         if (new Set(read).size < read.length) missing.push(`Hay una serie repetida: ${line.product}`);
-        else if (must && known.length && read.some((s) => !known.includes(s))) breaches.push(condition);
+        else if (must && known.length && read.some((s) => !known.includes(s))) {
+          // A medio escribir todavía no es una serie equivocada.
+          const short = Math.min(...known.map((k) => k.length));
+          if (typing && read.every((s) => known.includes(s) || s.length < short)) missing.push(`Termina el número de serie: ${line.product}`);
+          else breaches.push(condition);
+        }
       }
     }
   }

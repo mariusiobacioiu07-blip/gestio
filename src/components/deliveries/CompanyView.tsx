@@ -4,12 +4,14 @@ import { count } from "@/features/common/text";
 import { FolderOpen, Mail, Plug, Plus, Search, Server, Trash2, Upload, Workflow } from "lucide-react";
 import { useState } from "react";
 import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
+import { usePager } from "@/components/demo/Pager";
+import { ShopSelect } from "@/components/demo/ShopSelect";
 import { buttonClass } from "@/components/ui/Button";
 import { Assignments } from "@/components/assign/Assignments";
 import { crewOf, isDue, isUnassigned, moveWork, placeWork, reorganize, shifts, uses } from "@/features/deliveries/assign";
 import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
 import { actionLabel, docStatus, filePath, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
-import { addDeliveries, autoAssign, closeIncident, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
+import { addDeliveries, autoAssign, closeIncidents, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
 import { useDeliveries } from "@/features/deliveries/store";
 import type { Stop } from "@/features/deliveries/types";
 import { isDisputed, openDiscrepancies } from "@/features/deliveries/discrepancies";
@@ -17,6 +19,7 @@ import { DeliveryDetail } from "./DeliveryDetail";
 import { DiscrepanciesSection, DiscrepancyBanner } from "./Discrepancies";
 import { autoMethods, fileMethods, ImportSimulator, methodNames } from "./ImportSimulator";
 import { SendGroups } from "./Sends";
+import { ResolveIncident } from "@/components/demo/ResolveIncident";
 import { DocBadge, StatusBadge } from "./StatusBadge";
 
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
@@ -49,7 +52,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
   const status = (s: Stop) => stopStatus(s, server.today, unit);
   const pendingDocs = (s: Stop) => ["revision", "error", "bloqueada"].includes(docStatus(server, s.id));
   // Una devolución en discrepancia todavía no es un movimiento confirmado.
-  const pendingReturns = server.returns.filter((r) => r.status === "transito" && !isDisputed(server.stops.find((s) => s.id === r.stopId)!, r.docId));
+  const pendingReturns = server.returns.filter((r) => r.status === "transito" && !r.past && !isDisputed(server.stops.find((s) => s.id === r.stopId)!, r.docId));
   const hasReturn = (s: Stop) => pendingReturns.some((r) => r.stopId === s.id);
   const disputes = server.stops.reduce((n, s) => n + openDiscrepancies(s).length, 0);
   const hasIncident = (s: Stop) => server.incidents.some((i) => i.stopId === s.id && i.open);
@@ -82,6 +85,8 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
     .filter((s) => !filters.zone || shop(s).zone === filters.zone)
     // En el envío rápido, lo recién recibido va primero.
     .sort((a, b) => (config.quickOnly ? Number(hasQuickDoc(b)) - Number(hasQuickDoc(a)) : 0) || sortKey(a).localeCompare(sortKey(b), "es"));
+  const page = usePager(rows, 25);
+  const incidents = usePager(server.incidents.filter((i) => i.open), 10);
   const selected = server.stops.find((s) => s.id === open);
   const filtered = quick !== "todas" || Object.values(filters).some(Boolean);
   const select = (label: string, key: keyof typeof filters, options: { id: string; name: string }[]) => (
@@ -163,7 +168,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
       ]} /></div>
 
       {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega"
-        work={(id, date) => server.stops.filter((s) => (id ? !s.org && s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date }))}
+        work={(id, date) => server.stops.filter((s) => (id ? !s.org && s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date, shopId: s.establishmentId }))}
         onMove={(from, to, date, only) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => placeWork(d, config, id, to, nowIso(d.today)))}
         assigned={server.stops.filter((s) => !isUnassigned(server, config, s) && s.docs.some((d) => !s.resolutions[d.id])).map((s) => ({ id: s.id, name: shop(s).name, date: s.date, zone: shop(s).zone, assigned: s.assigned, org: s.org }))}
         onReorganize={(moves) => office((d) => reorganize(d, config, moves, nowIso(d.today)))} />}
@@ -215,7 +220,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
                 <tr>{["Cliente", "Fecha", unitName[unit], ...(unit === "trabajador" ? [] : ["Personas"]), ...(vehicleColumn ? ["Vehículo"] : []), "Facturas", "Unidades", "Estado", "Documentación"].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}</tr>
               </thead>
               <tbody>
-                {rows.map((s) => (
+                {page.shown.map((s) => (
                   <tr key={s.id} className="border-t border-line">
                     <td className="py-2 pr-3"><button type="button" onClick={() => setOpen(s.id)} className="min-h-10 text-left font-bold text-brand-600 underline-offset-2 hover:underline">{shop(s).name}</button></td>
                     <td className="pr-3 tabular-nums">{s.date.slice(8)}/{s.date.slice(5, 7)}</td>
@@ -231,7 +236,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
               </tbody>
             </table>
             <ul className="mt-3 space-y-2 lg:hidden">
-              {rows.map((s) => (
+              {page.shown.map((s) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => setOpen(s.id)} className="w-full rounded-xl border border-line p-3 text-left">
                     <span className="flex items-start justify-between gap-2"><b>{shop(s).name}</b><StatusBadge status={status(s)} /></span>
@@ -240,21 +245,23 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
                 </li>
               ))}
             </ul>
+            {page.pager}
           </Panel>
 
           <Panel title="Incidencias abiertas">
             <ul className="space-y-2 text-sm">
-              {server.incidents.filter((i) => i.open).map((i) => {
+              {incidents.shown.map((i) => {
                 const stop = server.stops.find((s) => s.id === i.stopId)!;
                 return (
-                  <li key={i.id} className="flex items-start justify-between gap-2 rounded-xl bg-mist p-3">
+                  <li key={i.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-mist p-3">
                     <span><b>{i.title}</b> · <button type="button" className="min-h-11 text-left font-semibold text-brand-600 underline" onClick={() => setOpen(stop.id)}>{shop(stop).name}</button><br />{i.detail}</span>
-                    <button type="button" className={buttonClass("soft", "sm")} onClick={() => office((d) => closeIncident(d, i.id))}>Resolver</button>
+                    <ResolveIncident title={i.title} onClose={(solution) => office((d) => closeIncidents(d, { ids: [i.id], by: "La oficina", solution }, nowIso(d.today)))} />
                   </li>
                 );
               })}
               {!server.incidents.some((i) => i.open) && <li className="text-ink-500">Ninguna.</li>}
             </ul>
+            {incidents.pager}
           </Panel>
         </>
       )}
@@ -283,12 +290,13 @@ function SendsSection() {
   const [limit, setLimit] = useState(5);
   const sends = server.sends.filter((s) => !destination || s.destination === destination);
   const batches = [...new Set(sends.map((s) => `${s.stopId}-${s.batch}`))];
-  const shown = sends.filter((s) => batches.indexOf(`${s.stopId}-${s.batch}`) < limit);
+  const visible = new Set(batches.slice(0, limit));
+  const shown = sends.filter((s) => visible.has(`${s.stopId}-${s.batch}`));
   return (
     <div className="space-y-3">
       <p className="rounded-xl bg-brand-50 p-3 text-sm">
         <b>Envíos simulados: no sale nada de tu navegador.</b> Destinos activos: {config.destinations.map((d) => destinations.find((x) => x.id === d)!.label).join(", ") || "ninguno"}.
-        {config.review && !config.quickOnly ? " La oficina revisa antes de enviar." : " Se envía directamente."}
+        {config.review && !config.quickOnly ? (config.auto.on ? " Lo que cumple tus condiciones sale solo; el resto espera revisión." : " La oficina revisa antes de enviar.") : " Se envía directamente."}
       </p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <select className={`${inputClass} w-auto!`} aria-label="Filtrar por destino" value={destination} onChange={(e) => { setDestination(e.target.value); setLimit(5); }}>
@@ -309,14 +317,15 @@ function SendsSection() {
 
 type Folder = { folders: Map<string, Folder>; files: { name: string; archived: boolean }[] };
 
-function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
+function FolderView({ folder, depth, eager }: { folder: Folder; depth: number; /** Con muchos archivos, cada carpeta se rellena al abrirla. */ eager: boolean }) {
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   return (
     <ul className={depth ? "ml-3 border-l border-line pl-2" : ""}>
       {[...folder.folders].map(([name, child]) => (
         <li key={name}>
-          <details open={depth === 0}>
+          <details open={depth === 0 && eager} onToggle={(e) => { if (e.currentTarget.open && !opened[name]) setOpened({ ...opened, [name]: true }); }}>
             <summary className="min-h-10 cursor-pointer py-2 font-semibold"><FolderOpen className="mr-1 inline size-4 text-brand-600" aria-hidden="true" />{name}</summary>
-            <FolderView folder={child} depth={depth + 1} />
+            {(eager || opened[name]) && <FolderView folder={child} depth={depth + 1} eager={eager} />}
           </details>
         </li>
       ))}
@@ -329,11 +338,15 @@ function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
 
 function FilesSection() {
   const { server, config } = useDeliveries();
+  const [text, setText] = useState("");
+  const words = text.trim().toLowerCase();
   const root: Folder = { folders: new Map(), files: [] };
   let total = 0;
   for (const stop of server.stops)
     for (const file of stopFiles(server, config, stop)) {
-      const parts = filePath(server, config, stop, file).split(" / ");
+      const path = filePath(server, config, stop, file);
+      if (words && !path.toLowerCase().includes(words)) continue;
+      const parts = path.split(" / ");
       let node = root;
       for (const part of parts.slice(0, -1)) {
         if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [] });
@@ -346,7 +359,8 @@ function FilesSection() {
   return (
     <Panel title="Archivo documental">
       <p className="mb-2 text-sm text-ink-500">{count(total, "archivo")}. Organizado por: <b>{order}</b>. Se cambia en Configurar, paso 6.</p>
-      <div className="text-sm"><FolderView folder={root} depth={0} /></div>
+      <input type="search" className={`${inputClass} mb-2`} aria-label="Buscar en el archivo" placeholder="Cliente, factura o fecha" value={text} onChange={(e) => setText(e.target.value)} />
+      {total ? <div className="text-sm"><FolderView key={words} folder={root} depth={0} eager={total <= 200} /></div> : <p className="text-sm text-ink-500">Ningún archivo coincide.</p>}
     </Panel>
   );
 }
@@ -412,6 +426,8 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const [groupId, setGroupId] = useState("");
   const unit = config.assignBy;
   const known = server.establishments.find((e) => e.id === shopId);
+  // Primero lo que ya se ha llevado a ese cliente.
+  const products = [...new Set([...server.stops.filter((s) => s.establishmentId === shopId), ...server.stops.slice(0, 60)].flatMap((s) => s.docs.flatMap((d) => d.lines.map((l) => l.name))))].slice(0, 40);
   const client = known?.name ?? fresh.client;
   const address = known?.address ?? fresh.address;
   const repeated = Boolean(invoice.trim()) && invoiceExists(server, invoice);
@@ -419,12 +435,7 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
 
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!repeated) onCreate({ client, address, invoiceRef: invoice, lines, date, groupId: groupId || undefined }); }}>
-      <Field label="Cliente">
-        <select className={inputClass} value={shopId} onChange={(e) => setShopId(e.target.value)}>
-          {server.establishments.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.address.split(",")[0]}</option>)}
-          <option value="">Cliente nuevo…</option>
-        </select>
-      </Field>
+      <ShopSelect label="Cliente" shops={server.establishments} value={shopId} onChange={setShopId} fresh="Cliente nuevo…" />
       {!known && (
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Nombre"><input required className={inputClass} value={fresh.client} onChange={(e) => setFresh({ ...fresh, client: e.target.value })} /></Field>
@@ -435,9 +446,10 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
       {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Esa factura ya existe.</p>}
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-ink-700">Productos</legend>
+        <datalist id="productos-conocidos">{products.map((p) => <option key={p} value={p} />)}</datalist>
         {lines.map((line, i) => (
           <div key={i} className="grid grid-cols-[1fr_4.5rem_auto] gap-2">
-            <input required className={inputClass} aria-label={`Producto ${i + 1}`} placeholder="Producto" value={line.name} onChange={(e) => change(i, { name: e.target.value })} />
+            <input required className={inputClass} aria-label={`Producto ${i + 1}`} placeholder="Producto" list="productos-conocidos" value={line.name} onChange={(e) => change(i, { name: e.target.value })} />
             <input required type="number" min="1" className={inputClass} aria-label={`Cantidad ${i + 1}`} value={line.qty} onChange={(e) => change(i, { qty: Math.max(1, Math.floor(Number(e.target.value))) })} />
             <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, n) => n !== i))} aria-label={`Quitar producto ${i + 1}`} className="grid size-11 place-items-center disabled:opacity-30"><Trash2 className="size-4" aria-hidden="true" /></button>
           </div>

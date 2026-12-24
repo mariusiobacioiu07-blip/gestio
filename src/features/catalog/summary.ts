@@ -1,12 +1,14 @@
 /** La configuración contada en frases que entiende cualquiera. Todo sale del catálogo y de los valores reales. */
+import { listed } from "../common/text";
 import type { PickupConfig } from "../pickups/config";
 import { activeModules, applies, groupsFor, isOn, options, optionsIn, rulePieces } from "./catalog";
 import { ruleText } from "./changes";
 import type { Group, GroupId, Option } from "./types";
 
-export const listText = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items.at(-1)}`);
+export const listText = listed;
 const lower = (text: string) => (/^[A-ZÁÉÍÓÚ]{2}/.test(text) || /^(Excel|WhatsApp|Google|OneDrive|Dropbox|Webhooks|Drive)/.test(text) ? text : text[0].toLowerCase() + text.slice(1));
 const names = (list: Option[]) => listText(list.map((o) => lower(o.name)));
+const wholesale = ["control.conjunta", "control.resto"];
 export type SummaryLine = { group: Group; lines: string[] };
 
 export function summary(config: PickupConfig): SummaryLine[] {
@@ -35,8 +37,9 @@ export function summary(config: PickupConfig): SummaryLine[] {
     ],
     control: () => [
       `Confirmación: ${lower(one("control", "¿Qué confirma el trabajador?") ?? "")}`,
-      config.shared.confirmLevel === "general" ? "Sin revisar productos uno a uno" : names(on("control").filter((o) => o.kind === "varias" && o.id !== "control.conjunta")) ? `Se comprueba: ${names(on("control").filter((o) => o.kind === "varias" && o.id !== "control.conjunta"))}` : "Sin comprobaciones por producto",
+      config.shared.confirmLevel === "general" ? "Sin revisar productos uno a uno" : names(on("control").filter((o) => o.kind === "varias" && !wholesale.includes(o.id))) ? `Se comprueba: ${names(on("control").filter((o) => o.kind === "varias" && !wholesale.includes(o.id)))}` : "Sin comprobaciones por producto",
       config.shared.confirmAll ? "Con confirmación conjunta" : "",
+      config.shared.restOk ? "En las parciales, el resto se confirma de una vez" : "",
     ],
     pruebas: () => [...required("pruebas", "prueba."), config.shared.customFields.length ? `Campos propios: ${listText(config.shared.customFields)}` : ""],
     consulta: () => {
@@ -49,12 +52,16 @@ export function summary(config: PickupConfig): SummaryLine[] {
     },
     justificantes: () => [...required("justificantes", "justificante."), on("justificantes", "copia.").length ? `Copia para la tienda: ${names(on("justificantes", "copia."))}` : "La tienda no recibe copia", `Recogidas imprevistas: ${lower(one("justificantes", "Si en la tienda aparece algo más, ¿qué se hace?") ?? "")}`],
     seguimiento: () => [
+      config.shared.leftover === "almacen" ? "Lo no entregado vuelve al almacén" : "Lo no entregado se queda en el vehículo",
+      config.shared.allArrived ? "El almacén puede confirmar de una vez todo lo que llega" : "",
+      ...(active.includes("recogidas") ? [
       config.reprogram === "oficina" ? "Si no se puede recoger, la oficina decide cuándo volver" : "Si no se puede recoger, pasa a la próxima visita",
       config.control === "doble" ? "Recepción en almacén con doble comprobación" : "Recepción en almacén con una comprobación",
       config.verifySerial ? "La serie se comprueba al llegar" : "",
       on("seguimiento").some((o) => o.kind === "numero") ? `Avisos: ${names(on("seguimiento").filter((o) => o.kind === "numero"))}` : "",
+      ] : []),
     ],
-    destino: () => [`La documentación llega a: ${names(on("destino", "destino.").filter((o) => o.kind === "varias")) || "ningún sitio"}`, config.shared.review ? "La oficina la revisa antes de enviarla" : "Se envía automáticamente", config.shared.fileBy.length ? `Carpetas ${listText(config.shared.fileBy.map((k) => `por ${{ fecha: "fecha", trabajador: "trabajador", vehiculo: "vehículo", cliente: "cliente", factura: "factura", operacion: "operación" }[k]}`))}` : ""],
+    destino: () => [`La documentación llega a: ${names(on("destino", "destino.").filter((o) => o.kind === "varias")) || "ningún sitio"}`, !config.shared.review ? "Se envía automáticamente" : config.shared.auto.on ? `Sale sin revisión lo que cumpla: ${[names(on("destino", "envio.").filter((o) => o.kind === "varias")) || "ninguna condición", config.shared.auto.max > 0 && active.includes("entregas") ? `hasta ${config.shared.auto.max.toLocaleString("es-ES")} €` : ""].filter(Boolean).join(", ")}` : "La oficina la revisa antes de enviarla", config.shared.fileBy.length ? `Carpetas ${listText(config.shared.fileBy.map((k) => `por ${{ fecha: "fecha", trabajador: "trabajador", vehiculo: "vehículo", cliente: "cliente", factura: "factura", operacion: "operación" }[k]}`))}` : ""],
     reglas: () => config.shared.rules.filter((r) => r.active).map((r) => ruleText("reglas", r)),
     reglas_recogidas: () => config.rules.filter((r) => r.active).map((r) => ruleText("reglas_recogidas", r)),
   };

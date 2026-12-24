@@ -3,7 +3,9 @@
 import { count } from "@/features/common/text";
 import { Plus, Upload } from "lucide-react";
 import { useState } from "react";
+import { usePager } from "@/components/demo/Pager";
 import { SendList } from "@/components/demo/SendList";
+import { ShopSelect } from "@/components/demo/ShopSelect";
 import { Badge, Choice, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
 import { buttonClass } from "@/components/ui/Button";
@@ -11,16 +13,17 @@ import { destinationName } from "@/features/deliveries/logic";
 import { actions, triggers } from "@/features/pickups/config";
 import { attemptTitle } from "@/features/pickups/files";
 import { Assignments } from "@/components/assign/Assignments";
-import { dayText, daysBetween, nextAction, nowIso, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
+import { dayText, daysBetween, nextAction, nowIso, openRequests, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
 import { assignedVisits, changeCrews, reorganizeVisits, moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
 import { keepGroup } from "@/features/deliveries/service";
-import { approveBatch, closeIncident, retrySend } from "@/features/pickups/service";
+import { approveBatch, closeIncidents, retrySend } from "@/features/pickups/service";
+import { ResolveIncident } from "@/components/demo/ResolveIncident";
 import { usePickups } from "@/features/pickups/store";
 import type { Order, Visit } from "@/features/pickups/types";
 import { ImportOrders, NewOrder } from "./NewOrder";
 import { OrderDetail, PlanForm } from "./OrderDetail";
 import { OrderBadge, productText, Warnings } from "./parts";
-import { openRequests, Requests, ReviewSection, toReview } from "./Review";
+import { Requests, ReviewSection, toReview } from "./Review";
 
 type Section = "ordenes" | "asignaciones" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos";
 
@@ -80,6 +83,7 @@ function OrdersSection({ onOpen }: { onOpen: (id: string) => void }) {
     const all = `${o.code} ${o.externalRef} ${shop.name} ${shop.address} ${o.lines.map((l) => `${l.product} ${l.model}`).join(" ")} ${o.units.map((u) => `${u.serial ?? ""} ${u.seen ?? ""}`).join(" ")}`.toLowerCase();
     return all.includes(text.trim().toLowerCase()) && (!status || orderStatus(server, o) === status);
   });
+  const { shown, pager } = usePager(list, 20);
   return (
     <Panel title={`${list.length} ${list.length === 1 ? "orden" : "órdenes"}`}>
       <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_16rem]">
@@ -87,7 +91,7 @@ function OrdersSection({ onOpen }: { onOpen: (id: string) => void }) {
         <select className={inputClass} aria-label="Estado" value={status} onChange={(e) => setStatus(e.target.value as OrderStatus)}><option value="">Todos los estados</option>{Object.entries(statusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
       </div>
       <ul className="grid gap-2 lg:grid-cols-2" data-tour="lista-ordenes">
-        {list.map((o) => (
+        {shown.map((o) => (
           <li key={o.id}>
             <button type="button" onClick={() => onOpen(o.id)} className="h-full w-full space-y-1 rounded-xl border border-line bg-white p-3 text-left">
               <span className="flex flex-wrap items-center justify-between gap-2"><b>{o.code}</b><OrderBadge data={server} order={o} /></span>
@@ -98,6 +102,7 @@ function OrdersSection({ onOpen }: { onOpen: (id: string) => void }) {
           </li>
         ))}
       </ul>
+      {pager}
       {!list.length && <p className="text-sm text-ink-500">Ninguna orden coincide.</p>}
     </Panel>
   );
@@ -110,12 +115,13 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
   const all = tray(server).filter((o) => o.attempts.length > 0 || !o.task).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const needs = (o: Order) => !o.task && o.wait.mode === "oficina";
   const list = all.filter((o) => (only === "decidir" ? needs(o) : only === "avisos" ? warnings(server, config, o).length > 0 : true));
+  const { shown, pager } = usePager(list, 10);
   return (
     <Panel title="Pendientes de volver a recoger" action={<InfoTip id="recogidas.reprogramar" />}>
       <p className="mb-3 text-sm text-ink-500">Cada orden conserva su número. {config.reprogram === "oficina" ? "Tú eliges cuándo se vuelve." : "Se añaden solas a la próxima visita; puedes cambiarlo."}</p>
       <Segmented label="Filtrar pendientes" value={only} onChange={setOnly} options={[{ id: "todas", label: `Todas (${all.length})` }, { id: "decidir", label: `Por decidir (${all.filter(needs).length})` }, { id: "avisos", label: "Con avisos" }]} />
       <ul className="mt-3 grid gap-3 lg:grid-cols-2" data-tour="pendientes">
-        {list.map((o) => {
+        {shown.map((o) => {
           const shop = shopById(server, o.shopId);
           const last = o.attempts.at(-1);
           return (
@@ -135,6 +141,7 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
           );
         })}
       </ul>
+      {pager}
       {!list.length && <p className="mt-3 text-sm text-ink-500">No hay nada pendiente.</p>}
     </Panel>
   );
@@ -145,7 +152,7 @@ export function PickupAssignments() {
   const { server, config, office } = usePickups();
   return (
     <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => changeCrews(d, change))}
-      work={(id, date) => openVisits(server, config, id, date).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date }))}
+      work={(id, date) => openVisits(server, config, id, date).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date, shopId: v.shopId }))} past={server.visits}
       onMove={(from, to, date, only) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => reassignVisit(d, config, id, to, nowIso(d.today)))}
       assigned={assignedVisits(server, config).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date, zone: shopById(server, v.shopId).zone, assigned: v.assigned, org: v.org }))}
       onReorganize={(moves) => office((d) => reorganizeVisits(d, config, moves, nowIso(d.today)))} />
@@ -158,21 +165,26 @@ function VisitsSection() {
   const unit = config.shared.assignBy;
   const groups = server.deliveries.groups[unit];
   const [form, setForm] = useState({ shopId: "e1", date: server.today, groupId: "" });
-  const list = server.visits.filter((v) => v.date >= server.today).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  const [text, setText] = useState("");
+  const all = server.visits.filter((v) => v.date >= server.today).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  const words = text.trim().toLowerCase();
+  const list = words ? all.filter((v) => `${shopById(server, v.shopId).name} ${visitGroup(server, config, v)?.name ?? "sin asignar"} ${dayText(v.date)}`.toLowerCase().includes(words)) : all;
+  const { shown, pager } = usePager(list, 20);
   return (
     <div className="space-y-4">
       <Panel title="Añadir visita">
         <p className="mb-3 text-sm text-ink-500">Las órdenes que esperan la próxima visita a esa tienda se añaden solas. Si ya hay una visita ese día, se usa la misma.</p>
         <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_10rem_auto]" onSubmit={(e) => { e.preventDefault(); office((d) => createVisit(d, config, { ...form, groupId: form.groupId || undefined }, nowIso(d.today))); }}>
-          <Field label="Tienda de la visita"><select className={inputClass} value={form.shopId} onChange={(e) => setForm({ ...form, shopId: e.target.value })}>{server.deliveries.establishments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <ShopSelect label="Tienda de la visita" shops={server.deliveries.establishments} value={form.shopId} onChange={(shopId) => setForm({ ...form, shopId })} />
           {!config.shared.solo && <Field label="Quién va"><select className={inputClass} value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="">{config.shared.autoAssign ? "Según la zona" : "Sin asignar"}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
           <Field label="Día de la visita"><input type="date" min={server.today} required className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
           <button type="submit" className={buttonClass("primary", "md")}>Añadir</button>
         </form>
       </Panel>
       <Panel title="Visitas de hoy en adelante">
+        {all.length > 20 && <input type="search" className={`${inputClass} mb-3`} aria-label="Buscar visita" placeholder="Tienda, jornada o día" value={text} onChange={(e) => setText(e.target.value)} />}
         <ul className="grid gap-2 lg:grid-cols-2" data-tour="visitas">
-          {list.map((v) => {
+          {shown.map((v) => {
             const shop = shopById(server, v.shopId);
             const tasks = server.orders.filter((o) => o.task?.visitId === v.id);
             const name = `${shop.name}, ${dayText(v.date)}`;
@@ -190,6 +202,7 @@ function VisitsSection() {
             );
           })}
         </ul>
+        {pager}
       </Panel>
     </div>
   );
@@ -199,11 +212,14 @@ function SendsSection() {
   const { server, config, office, failSend, setFailSend } = usePickups();
   const [box, setBox] = useState<"internos" | "tienda" | "entregas">("internos");
   const sends = box === "internos" ? server.sends : box === "tienda" ? server.receipts : server.deliveries.sends;
+  const { shown: batches, pager } = usePager([...new Set(sends.map((s) => `${s.stopId}-${s.batch}`))], 10);
+  const visible = new Set(batches);
   return (
     <Panel title="Envíos (simulados)" action={<InfoTip id="recogidas.envios" />}>
       <Segmented label="Tipo de envío" value={box} onChange={setBox} options={[{ id: "internos", label: `Expediente interno (${server.sends.length})` }, { id: "tienda", label: `Copias para la tienda (${server.receipts.length})` }, ...(config.modules.entregas || server.deliveries.sends.length ? [{ id: "entregas" as const, label: `Entregas (${server.deliveries.sends.length})` }] : [])]} />
       <div className="my-3"><Choice checked={failSend} onChange={setFailSend} label="Simular que falla el próximo envío" hint="Quedará en error y podrás reintentarlo sin duplicarlo." /></div>
-      {sends.length ? <SendList sends={sends} nameOf={destinationName} onRetry={(id) => office((d) => retrySend(d, id, nowIso(d.today)))} onApprove={(first) => office((d) => approveBatch(d, first.batch, nowIso(d.today)))} /> : <p className="text-sm text-ink-500">{box === "tienda" ? "Ninguna. Se activan en Configurar, al elegir correo o WhatsApp de la tienda." : "Todavía no hay envíos."}</p>}
+      {sends.length ? <SendList sends={sends.filter((s) => visible.has(`${s.stopId}-${s.batch}`))} nameOf={destinationName} onRetry={(id) => office((d) => retrySend(d, id, nowIso(d.today)))} onApprove={(first) => office((d) => approveBatch(d, first.batch, nowIso(d.today)))} /> : <p className="text-sm text-ink-500">{box === "tienda" ? "Ninguna. Se activan en Configurar, al elegir correo o WhatsApp de la tienda." : "Todavía no hay envíos."}</p>}
+      {pager}
     </Panel>
   );
 }
@@ -217,7 +233,7 @@ function AlertsSection() {
         {alerts.length ? <ul className="space-y-2 text-sm">{alerts.map((a) => <li key={a.id}><Badge>{{ almacen: "Almacén", trafico: "Tráfico", responsable: "Responsable", administracion: "Administración" }[a.audience]}</Badge> {a.text}</li>)}</ul> : <p className="text-sm text-ink-500">Ninguno.</p>}
       </Panel>
       <Panel title="Incidencias">
-        {server.incidents.length ? <ul className="space-y-2 text-sm">{server.incidents.map((i) => <li key={i.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1"><b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {personName(server, i.by)}</span></span>{i.open ? <button type="button" className={buttonClass("soft", "sm")} onClick={() => office((d) => closeIncident(d, i.id))}>Cerrar incidencia</button> : <Badge>Cerrada</Badge>}</li>)}</ul> : <p className="text-sm text-ink-500">Ninguna.</p>}
+        {server.incidents.length ? <ul className="space-y-2 text-sm">{server.incidents.map((i) => <li key={i.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1"><b>{i.title}</b>: {i.detail} <span className="text-ink-500">· {personName(server, i.by)}</span></span>{i.open ? <ResolveIncident title={i.title} onClose={(solution) => office((d) => closeIncidents(d, { ids: [i.id], by: "La oficina", solution }, nowIso(d.today)))} /> : <Badge>Cerrada</Badge>}{i.solution && <span className="w-full text-ink-700">Resuelta por {i.closedBy}: {i.solution}</span>}</li>)}</ul> : <p className="text-sm text-ink-500">Ninguna.</p>}
       </Panel>
       <Panel title="Reglas activas" action={<InfoTip id="recogidas.reglas" />}>
         <ul className="space-y-1 text-sm">{config.rules.filter((r) => r.active).map((r) => <li key={r.id}>{triggers.find((t) => t.id === r.trigger)!.label} → {actions.find((a) => a.id === r.action)!.label} <span className="text-ink-500">({server.runs.filter((x) => x.ruleId === r.id).length} vez/veces)</span></li>)}</ul>

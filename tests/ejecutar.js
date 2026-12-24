@@ -9,6 +9,9 @@ const RAIZ = path.join(__dirname, "..");
 const PRUEBAS = {
   "entregas-logica": { web: false },
   "entregas-discrepancias": { web: false },
+  "custodia-logica": { web: false },
+  "bandeja-logica": { web: false },
+  "bandeja-recorrido": { web: true, partes: 3 },
   "entregas-recorrido": { web: true },
   "entregas-diseno": { web: true, partes: 2 },
   "recogidas-logica": { web: false },

@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Check, MapPin, ScanLine } from "lucide-react";
-import { useState } from "react";
+import { count } from "@/features/common/text";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
@@ -9,6 +9,10 @@ import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type Co
 import { hasRecordBy } from "@/features/deliveries/discrepancies";
 import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
+import { attemptNo } from "@/features/deliveries/custody";
+import { knownReceivers } from "@/features/deliveries/suggest";
+import { useDraft } from "@/features/common/drafts";
+import { Suggestions } from "@/components/demo/Suggestions";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { deliveryPackage } from "@/features/goods/documents";
 import { deliveryRights } from "@/features/goods/goods";
@@ -17,6 +21,9 @@ import type { Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason, Stop
 
 type LineState = { rejected: number; counted: number; checked: boolean; reason?: RejectReason; note?: string; photo?: boolean; seen: boolean; condition?: LineResult["condition"] };
 const blank: LineState = { rejected: 0, counted: 0, checked: false, seen: false };
+type Draft = { reviewed: string[]; withTime: boolean; outcome: Outcome; reason: string; allReason?: RejectReason; state: Record<string, LineState>; evidence: Evidence; /** Los productos correctos se han confirmado de una vez. */ joint: boolean };
+const newDraft = (): Draft => ({ reviewed: [], withTime: true, outcome: "completa", reason: "", state: {}, evidence: emptyEvidence(), joint: false });
+const photoFor: Partial<Record<PhotoKind, RequirementId>> = { albaran: "foto_albaran", factura: "foto_factura", mercancia: "foto_mercancia", extra: "varias_fotos" };
 
 function ReasonSelect({ value, onChange, label }: { value?: RejectReason; onChange: (v: RejectReason) => void; label: string }) {
   return (
@@ -34,22 +41,26 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const seen = deliveryRights(config, "trabajador");
   const lines = docs.flatMap((d) => d.lines);
   const shop = shopOf(view, stop);
-  const [reviewed, setReviewed] = useState<string[]>([]);
-  const [withTime, setWithTime] = useState(true);
-  const [outcome, setOutcome] = useState<Outcome>("completa");
-  const [reason, setReason] = useState("");
-  const [allReason, setAllReason] = useState<RejectReason>();
-  const [state, setState] = useState<Record<string, LineState>>({});
-  const [evidence, setEvidence] = useState<Evidence>(emptyEvidence);
-  const get = (id: string) => state[id] ?? blank;
-  const patch = (id: string, change: Partial<LineState>) => setState((s) => ({ ...s, [id]: { ...(s[id] ?? blank), ...change } }));
-  const note = (change: Partial<Evidence>) => setEvidence((e) => ({ ...e, ...change }));
-  const photo = (kind: PhotoKind) => setEvidence((e) => ({ ...e, photos: [...e.photos, kind] }));
+  const receivers = knownReceivers(view, shop.id);
+  const draft = useDraft<Draft>(`entrega|${stop.id}|${actorId}|${docIds.join()}|${docIds.map((id) => attemptNo(stop, id)).join()}`, newDraft);
+  const { reviewed, withTime, outcome, reason, allReason, state, evidence, joint } = draft.value;
+  const update = (change: Partial<Draft>) => draft.set((d) => ({ ...d, ...change }));
+  // Confirmadas de una vez, las unidades siguen a lo que se rechace; en cuanto se cuenta una a mano, mandan las manuales.
+  const ok = (s: LineState, line: Line): LineState => ({ ...s, checked: true, seen: true, counted: line.qty - (outcome === "parcial" ? s.rejected : 0) });
+  const get = (id: string) => { const s = state[id] ?? blank; return joint ? ok(s, lines.find((l) => l.id === id)!) : s; };
+  const patch = (id: string, change: Partial<LineState>) => {
+    const manual = joint && ("counted" in change || "checked" in change || "seen" in change);
+    draft.set((d) => ({ ...d, joint: d.joint && !manual, state: { ...(manual ? Object.fromEntries(lines.map((l) => [l.id, get(l.id)])) : d.state), [id]: { ...(manual ? get(id) : (d.state[id] ?? blank)), ...change } } }));
+  };
+  const note = (change: Partial<Evidence>) => draft.set((d) => ({ ...d, evidence: { ...d.evidence, ...change } }));
+  const photo = (kind: PhotoKind) => draft.set((d) => ({ ...d, evidence: { ...d.evidence, photos: [...d.evidence.photos, kind] } }));
 
   const group = groupOf(outcome);
   const own = outcome === "otro" && config.customOutcomes.includes(reason);
   const detailed = config.confirmLevel !== "general";
   const has = (id: ControlDetail) => detailed && config.control.includes(id);
+  /** Hay comprobaciones que se pueden dar por buenas de una vez. Estado, códigos, series y pruebas van siempre aparte. */
+  const wholesale = has("producto") || has("cantidades") || has("visual");
   const delivered = (line: Line) => (group === "fallida" || outcome === "rechazada" ? 0 : line.qty - (outcome === "parcial" ? get(line.id).rejected : 0));
   const amount = docs.reduce((n, d) => n + docAmount(d), 0);
   const rejectedLines = outcome === "parcial" ? lines.filter((l) => get(l.id).rejected > 0) : [];
@@ -84,7 +95,15 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   function submit() {
     const at = nowIso(view.today);
     const batch = uid("lote");
-    const record: Evidence = { ...evidence, noTime: modes.fecha_hora === "no" || (modes.fecha_hora === "opcional" && !withTime) };
+    // Solo se guarda lo que esta pantalla enseña: una firma tomada antes de cambiar a «Cliente ausente» no acompaña a ese resultado.
+    const shown = (id: RequirementId) => modes[id] !== "no";
+    const kept: Evidence = {
+      ...evidence, photos: evidence.photos.filter((p) => shown("varias_fotos") || !photoFor[p] || shown(photoFor[p])),
+      signature: shown("firma") ? evidence.signature : undefined, receiver: shown("receptor") ? evidence.receiver : undefined, pin: shown("pin") ? evidence.pin : undefined, notes: shown("observaciones") ? evidence.notes : undefined, location: shown("ubicacion") ? evidence.location : undefined,
+      docScanned: shown("escaneo_documentos") ? evidence.docScanned : undefined, recognized: shown("reconocimiento") ? evidence.recognized : undefined, custom: shown("campos") ? evidence.custom : {},
+      scannedLines: evidence.scannedLines.filter((id) => scanIds.includes(id)), serials: Object.fromEntries(Object.entries(evidence.serials).filter(([id]) => scanIds.includes(id))),
+    };
+    const record: Evidence = { ...kept, noTime: modes.fecha_hora === "no" || (modes.fecha_hora === "opcional" && !withTime) };
     enqueue({
       type: "resolve",
       stopId: stop.id,
@@ -94,11 +113,13 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           const done = delivered(line);
           const rejected = group === "parcial" ? line.qty - done : 0;
           const s = get(line.id);
-          return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: s.note, photo: s.photo, condition: done > 0 ? s.condition : undefined };
+          const told = outcome === "parcial" ? rejected > 0 || s.condition === "desperfecto" : outcome === "completa" && s.condition === "desperfecto";
+          return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: told ? s.note : undefined, photo: told ? s.photo : undefined, condition: done > 0 ? s.condition : undefined };
         });
-        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: reason.trim() || undefined, lines: results, by: actorId, at, evidence: record };
+        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: group === "fallida" ? reason.trim() || undefined : undefined, lines: results, by: actorId, at, evidence: record, joint: (joint && group !== "fallida" && outcome !== "rechazada" && wholesale) || undefined, attempt: attemptNo(stop, doc.id) || undefined };
       }),
     });
+    draft.clear();
     onDone(true);
   }
 
@@ -143,16 +164,15 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           {workerName(view, earlier[0].by)} ya lo ha registrado. Si coincide, se añadirán tus pruebas sin sumar cantidades. Si no, decidirá administración.
         </p>
       )}
+      {draft.recovered && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm">Sigues donde lo dejaste: no se ha borrado nada. <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={draft.restart}>Empezar de cero</button></p>}
       <p className="text-sm text-ink-500">{docs.map((d) => d.invoiceRef).join(" · ")}</p>
       <MerchandiseButton pack={deliveryPackage(view, config, stop, "trabajador")} name={shop.name} />
       <div data-tour="resultado"><Panel>
         <Field label="Resultado de la entrega">
           <select className={`${inputClass} min-h-13 font-bold`} value={own ? `otro:${reason}` : outcome} onChange={(e) => {
             const [next, label = ""] = e.target.value.split(/:(.*)/);
-            setOutcome(next as Outcome);
-            setReason(label);
-            setEvidence(emptyEvidence());
-            setState({});
+            // Cambiar el resultado no borra lo ya hecho: fotos, firma, recuentos y observaciones siguen.
+            update({ outcome: next as Outcome, reason: label || (own ? "" : reason) });
           }}>
             {(["completa", "parcial", "rechazada"] as Outcome[]).map((o) => <option key={o} value={o}>{outcomes[o]}</option>)}
             <optgroup label="No realizada">
@@ -161,9 +181,9 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
             </optgroup>
           </select>
         </Field>
-        {outcome === "rechazada" && <div className="mt-3"><ReasonSelect label="Motivo del rechazo" value={allReason} onChange={setAllReason} /></div>}
+        {outcome === "rechazada" && <div className="mt-3"><ReasonSelect label="Motivo del rechazo" value={allReason} onChange={(allReason) => update({ allReason })} /></div>}
         {group === "fallida" && !own && (
-          <div className="mt-3"><Field label={outcome === "otro" ? "Motivo" : "Detalle (opcional)"}><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>
+          <div className="mt-3"><Field label={outcome === "otro" ? "Motivo" : "Detalle (opcional)"}><input className={inputClass} value={reason} onChange={(e) => update({ reason: e.target.value })} /></Field></div>
         )}
       </Panel></div>
 
@@ -172,7 +192,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           <div className="space-y-2">
             {docs.map((doc) => (
               <Choice key={doc.id} label={`He revisado ${doc.invoiceRef}`} hint={doc.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}
-                checked={reviewed.includes(doc.id)} onChange={(on) => setReviewed(on ? [...reviewed, doc.id] : reviewed.filter((id) => id !== doc.id))} />
+                checked={reviewed.includes(doc.id)} onChange={(on) => update({ reviewed: on ? [...reviewed, doc.id] : reviewed.filter((id) => id !== doc.id) })} />
             ))}
           </div>
         </Panel>
@@ -180,8 +200,8 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
 
       {/* La entrega parcial siempre pide los productos: hay que saber qué se rechaza. */}
       {(detailed || outcome === "parcial") && group !== "fallida" && outcome !== "rechazada" && lines.length > 0 && (
-        <Panel title="Productos" action={config.confirmAll && outcome === "completa" && (has("producto") || has("cantidades") || has("visual")) ? (
-          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setState(Object.fromEntries(lines.map((l) => [l.id, { ...get(l.id), checked: true, seen: true, counted: l.qty }])))}>Confirmar todos</button>
+        <Panel title="Productos" action={config.confirmAll && outcome === "completa" && wholesale ? (
+          <button type="button" className={buttonClass("soft", "sm")} onClick={() => update({ joint: true })}>Confirmar todos</button>
         ) : undefined}>
           <ul className="divide-y divide-line">
             {lines.map((line) => {
@@ -191,7 +211,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
                   <p className="font-semibold">{line.qty} × {line.name} <span className="text-sm font-normal text-ink-500">{seen.has("referencias") && line.ref}</span></p>
                   {outcome === "parcial" && (
                     <>
-                      <div className="flex items-center justify-between gap-2"><span className="text-sm">Unidades rechazadas</span><NumberStepper label={`Rechazadas de ${line.name}`} value={s.rejected} max={line.qty} onChange={(rejected) => patch(line.id, { rejected, counted: 0 })} /></div>
+                      <div className="flex items-center justify-between gap-2"><span className="text-sm">Unidades rechazadas</span><NumberStepper label={`Rechazadas de ${line.name}`} value={s.rejected} max={line.qty} onChange={(rejected) => patch(line.id, joint ? { rejected } : { rejected, counted: 0 })} /></div>
                       {s.rejected > 0 && (
                         <div className="space-y-2 rounded-xl bg-red-50 p-2">
                           <ReasonSelect label={`Motivo del rechazo de ${line.name}`} value={s.reason} onChange={(r) => patch(line.id, { reason: r })} />
@@ -230,6 +250,11 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
               );
             })}
           </ul>
+          {config.restOk && outcome === "parcial" && wholesale && lines.some((l) => get(l.id).rejected > 0) && lines.some((l) => delivered(l) > 0) && (
+            joint
+              ? <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">El resto está confirmado de una vez: {count(lines.reduce((n, l) => n + delivered(l), 0), "unidad", "unidades")}. Si tocas una cantidad, vuelve a ser manual.</p>
+              : <button type="button" data-tour="resto-bien" className={buttonClass("primary", "md", "w-full")} onClick={() => update({ joint: true })}><Check className="size-5" aria-hidden="true" /> El resto está bien ({count(lines.reduce((n, l) => n + delivered(l), 0), "unidad", "unidades")})</button>
+          )}
         </Panel>
       )}
 
@@ -251,7 +276,8 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
             </div>
           ))}
           {requirement("firma", <SignaturePad value={evidence.signature} onChange={(signature) => note({ signature })} />)}
-          {requirement("receptor", <input className={inputClass} aria-label="Nombre del receptor" placeholder="Nombre de quien recibe" value={evidence.receiver ?? ""} onChange={(e) => note({ receiver: e.target.value })} />)}
+          {requirement("receptor", <><input className={inputClass} aria-label="Nombre del receptor" placeholder="Nombre de quien recibe" value={evidence.receiver ?? ""} onChange={(e) => note({ receiver: e.target.value })} />
+            <Suggestions label="Quién recibió otras veces" items={receivers} value={evidence.receiver} onPick={(receiver) => note({ receiver })} /></>)}
           {requirement("pin", <Field label="PIN del cliente (ejemplo: 1234)"><input className={inputClass} inputMode="numeric" maxLength={4} value={evidence.pin ?? ""} onChange={(e) => note({ pin: e.target.value })} /></Field>)}
           {requirement("ubicacion", action(Boolean(evidence.location), evidence.location ? "Ubicación autorizada" : "Comprobar ubicación (simulada)", () => note({ location: true }), MapPin))}
           {requirement("observaciones", <textarea className={`${inputClass} min-h-20`} aria-label="Observaciones" value={evidence.notes ?? ""} onChange={(e) => note({ notes: e.target.value })} />)}
@@ -262,7 +288,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           ))}
           {requirement("fecha_hora", modes.fecha_hora === "obligatorio"
             ? <p className="text-sm text-ink-500">Se registran automáticamente al confirmar.</p>
-            : <Choice label="Incluir la fecha y hora" checked={withTime} onChange={setWithTime} />)}
+            : <Choice label="Incluir la fecha y hora" checked={withTime} onChange={(withTime) => update({ withTime })} />)}
         </div>
       </Panel></div>
 
@@ -271,6 +297,11 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           <p className="font-bold">Falta para poder confirmar:</p>
           <ul className="list-disc pl-5">{problems.map((p, i) => <li key={`${p}-${i}`}>{p}</li>)}</ul>
         </div>
+      )}
+      {lines.length > 0 && group !== "fallida" && (
+        <p data-tour="vas-a-confirmar" className="rounded-xl bg-white p-3 text-sm shadow-card">
+          <b>{outcome === "rechazada" ? "Vas a registrar como rechazado" : "Vas a confirmar"}:</b> {count(lines.reduce((n, l) => n + (outcome === "rechazada" ? l.qty : delivered(l)), 0), "unidad", "unidades")} de {count(lines.length, "producto")}, {docs.map((d) => d.invoiceRef).join(", ")}{outcome === "parcial" && <>. Vuelven {count(lines.reduce((n, l) => n + get(l.id).rejected, 0), "unidad", "unidades")}</>}.
+        </p>
       )}
       <button type="button" data-tour="guardar" disabled={problems.length > 0} onClick={submit} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}>
         <Check className="size-6" aria-hidden="true" /> {group === "fallida" ? "Registrar resultado" : "Confirmar entrega"}

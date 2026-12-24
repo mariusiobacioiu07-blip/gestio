@@ -95,6 +95,7 @@ const checking = [
     (c) => c.shared.control.includes(d.id), (c, v) => editShared(c, { control: toggled(c.shared.control, d.id, v, D.controlDetails) }),
     { simulated: d.id === "serie" || d.id === "barras" ? scan : undefined, blocked: (c) => (c.shared.confirmLevel === "general" ? "Con la confirmación general no se revisan productos. Elige antes otra forma de confirmar." : undefined) })),
   option("control.conjunta", "control", "¿Cómo se agiliza?", "Confirmación conjunta", deliveryText.confirmAll, "varias", ["entregas"], "Botones «Confirmar todos» y «Confirmar todo lo pendiente».", (c) => c.shared.confirmAll, (c, v) => editShared(c, { confirmAll: Boolean(v) })),
+  option("control.resto", "control", "¿Cómo se agiliza?", "«El resto está bien»", deliveryText.restOk, "varias", ["entregas"], "Botón «El resto está bien» en las entregas parciales.", (c) => c.shared.restOk, (c, v) => editShared(c, { restOk: Boolean(v) }), { article: "entregas.resto-bien" }),
 ];
 export const proofLevels = [{ id: "obligatorio", label: "Obligatorio" }, { id: "opcional", label: "Opcional" }, { id: "no", label: "No" }] as const;
 const proofSimulated: Partial<Record<D.RequirementId, string>> = { foto_albaran: camera, foto_factura: camera, foto_mercancia: camera, varias_fotos: camera, pin: "El código de ejemplo es 1234.", escaneo_productos: scan, escaneo_documentos: scan, reconocimiento: camera, ubicacion: "La posición se simula: no se consulta la tuya." };
@@ -144,6 +145,7 @@ const number = (id: string, question: string, name: string, text: Text, key: Key
   option(id, "seguimiento", question, name, text, "numero", ["recogidas"], effect, (c) => c[key] as number, (c, v) => editOwn(c, { [key]: Math.max(0, Math.min(365, Math.round(Number(v) || 0))) }));
 const follow = pickupText.followOwn;
 const alerts = "¿Qué quieres que te avise?";
+const leftover = "Si algo no se puede entregar, ¿qué se hace con la mercancía?";
 const tracking = [
   option("seguimiento.oficina", "seguimiento", "Si no se puede recoger, ¿quién decide cuándo volver?", "Decide la oficina", follow.oficina, "una", ["recogidas"], "Apartado Pendientes de la empresa.", (c) => c.reprogram === "oficina", (c, v) => (v ? editOwn(c, { reprogram: "oficina" }) : c), { article: "recogidas.reprogramar" }),
   option("seguimiento.automatica", "seguimiento", "Si no se puede recoger, ¿quién decide cuándo volver?", "Próxima visita automática", follow.automatica, "una", ["recogidas"], "La orden aparece sola en la próxima visita.", (c) => c.reprogram === "automatica", (c, v) => (v ? editOwn(c, { reprogram: "automatica" }) : c), { article: "recogidas.reprogramar" }),
@@ -151,6 +153,9 @@ const tracking = [
   number("seguimiento.intentos", alerts, "Intentos fallidos", follow.warnAttempts, "warnAttempts", "Avisos en Pendientes."),
   number("seguimiento.motivo", alerts, "Mismo motivo seguido", follow.warnSame, "warnSame", "Avisos en Pendientes."),
   number("seguimiento.transito", alerts, "Días en el vehículo", follow.transitDays, "transitDays", "Avisos en Almacén y Pendientes."),
+  option("seguimiento.vuelve", "seguimiento", leftover, "Vuelve al almacén", common.warehouse.vuelve, "una", both, "Aparece en la recepción del almacén.", (c) => c.shared.leftover === "almacen", (c, v) => (v ? editShared(c, { leftover: "almacen" }) : c), { article: "entregas.no-entregado" }),
+  option("seguimiento.abordo", "seguimiento", leftover, "Se queda en el vehículo", common.warehouse.abordo, "una", both, "Sigue a cargo de quien la lleva hasta que se decida otra cosa.", (c) => c.shared.leftover === "vehiculo", (c, v) => (v ? editShared(c, { leftover: "vehiculo" }) : c), { article: "entregas.no-entregado" }),
+  option("seguimiento.todo", "seguimiento", "¿Cómo se agiliza la recepción?", "«Ha llegado todo»", common.warehouse.todo, "varias", both, "Botón «Ha llegado todo» en la pantalla del almacén.", (c) => c.shared.allArrived, (c, v) => editShared(c, { allArrived: Boolean(v) }), { article: "entregas.ha-llegado-todo" }),
   option("seguimiento.simple", "seguimiento", "¿Cómo se comprueba lo que llega?", "Control simple", follow.simple, "una", ["recogidas"], "Recepción en la pantalla del almacén.", (c) => c.control === "simple", (c, v) => (v ? editOwn(c, { control: "simple" }) : c), { article: "recogidas.recibir" }),
   option("seguimiento.doble", "seguimiento", "¿Cómo se comprueba lo que llega?", "Doble control", follow.doble, "una", ["recogidas"], "Segunda comprobación en la pantalla del almacén.", (c) => c.control === "doble", (c, v) => (v ? editOwn(c, { control: "doble" }) : c), { article: "recogidas.recibir" }),
   option("seguimiento.serie", "seguimiento", "¿Cómo se comprueba lo que llega?", "Exigir la serie al recibir", follow.verifySerial, "varias", ["recogidas"], "Lectura de la serie en el almacén.", (c) => c.verifySerial, (c, v) => editOwn(c, { verifySerial: Boolean(v) }), { simulated: scan }),
@@ -158,11 +163,21 @@ const tracking = [
 
 /* ---------- Documentación ---------- */
 
+const reviewing = "¿Se revisa antes de enviar?";
+const autoQuestion = "¿Qué debe cumplir para salir sin revisión?";
+const autoCheck = (id: keyof typeof common.autoSend, name: string, key: "complete" | "undamaged" | "proofs" | "noIncidents") =>
+  option(`envio.${id}`, "destino", autoQuestion, name, common.autoSend[id], "varias", both, "Se comprueba al llegar cada registro. Si no se cumple, espera en Envíos.", (c) => c.shared.auto[key], (c, v) => editShared(c, { auto: { ...c.shared.auto, [key]: Boolean(v) } }));
 const sending = [
   ...D.destinations.map((d) => option(`destino.${d.id}`, "destino", "¿Dónde quieres recibir la información?", d.label, common.destinations[d.id], "varias", both, "Apartado Envíos de la empresa.", (c) => c.shared.destinations.includes(d.id), (c, v) => editShared(c, { destinations: toggled(c.shared.destinations, d.id, v, D.destinations) }), { simulated: d.id === "panel" ? undefined : "El envío se simula: no sale nada de tu navegador." })),
   option("destino.destinatarios", "destino", "¿Quién la recibe?", "Destinatarios y departamentos", common.destinationOwn.recipients, "lista", both, "Destinatarios de cada envío por correo o WhatsApp.", (c) => c.shared.recipients.map((r) => r.department).join(", "), (c) => c, { requires: [{ id: "destino.correo", why: "Se usan en los envíos por correo o WhatsApp." }] }),
-  option("destino.revisar", "destino", "¿Se revisa antes de enviar?", "Revisar en el panel antes", common.destinationOwn.revisar, "una", both, "Los envíos esperan aprobación.", (c) => c.shared.review, (c, v) => (v ? editShared(c, { review: true }) : c)),
-  option("destino.directo", "destino", "¿Se revisa antes de enviar?", "Enviar directamente", common.destinationOwn.directo, "una", both, "Los envíos salen al sincronizar.", (c) => !c.shared.review, (c, v) => (v ? editShared(c, { review: false }) : c)),
+  option("destino.revisar", "destino", reviewing, "Revisar todo en el panel antes", common.destinationOwn.revisar, "una", both, "Los envíos esperan aprobación.", (c) => c.shared.review && !c.shared.auto.on, (c, v) => (v ? editShared(c, { review: true, auto: { ...c.shared.auto, on: false } }) : c)),
+  option("destino.condiciones", "destino", reviewing, "Enviar solo lo que cumpla mis condiciones", common.destinationOwn.condiciones, "una", both, "Lo que cumple todo sale solo; el resto espera en Envíos con el motivo.", (c) => c.shared.review && c.shared.auto.on, (c, v) => (v ? editShared(c, { review: true, auto: { ...c.shared.auto, on: true } }) : c), { article: "configuracion.envio-automatico" }),
+  option("destino.directo", "destino", reviewing, "Enviar todo directamente", common.destinationOwn.directo, "una", both, "Los envíos salen al sincronizar.", (c) => !c.shared.review, (c, v) => (v ? editShared(c, { review: false }) : c)),
+  autoCheck("completo", "Todo completo", "complete"),
+  autoCheck("danos", "Sin daños", "undamaged"),
+  autoCheck("pruebas", "Con todas las pruebas", "proofs"),
+  autoCheck("incidencias", "Sin incidencias abiertas", "noIncidents"),
+  option("envio.importe", "destino", autoQuestion, "Importe máximo (€)", common.autoSend.importe, "numero", ["entregas"], "Las facturas por encima de ese importe esperan revisión.", (c) => c.shared.auto.max, (c, v) => editShared(c, { auto: { ...c.shared.auto, max: Math.max(0, Math.round(Number(v) || 0)) } })),
   ...D.fileKeys.map((k) => option(`carpeta.${k.id}`, "destino", "¿Cómo se ordenan las carpetas?", `Por ${k.label.toLowerCase()}`, common.fileKeys[k.id], "varias", both, "Ruta de cada archivo. Las carpetas siguen el orden en que las marcas.", (c) => c.shared.fileBy.includes(k.id), (c, v) => editShared(c, { fileBy: toggled(c.shared.fileBy, k.id, v) }))),
 ];
 

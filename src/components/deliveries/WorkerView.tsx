@@ -21,6 +21,10 @@ import type { Data, Doc, Group, Stop, Unit } from "@/features/deliveries/types";
 import { ConfirmFlow } from "./ConfirmFlow";
 import { ScanSimulator, scanTypes } from "./ScanSimulator";
 import { StatusBadge } from "./StatusBadge";
+import { FinishButton } from "./DayEnd";
+import { WorkerGoods } from "./Goods";
+import { loadNotice } from "@/features/deliveries/custody";
+import { PastAttempts } from "./PastAttempts";
 
 const byDocument: ConfirmLevel[] = ["pedido", "factura", "albaran"];
 
@@ -88,6 +92,7 @@ function Phone({ title, member }: { title: string; member: string }) {
   const history = data.stops.filter((s) => registeredBy(s, member)).sort((a, b) => b.date.localeCompare(a.date));
   const free = data.stops.filter((s) => isUnassigned(data, config, s) && onDay(s) && !resolved(s) && !mine.includes(s));
   const done = mine.filter(resolved).length;
+  const unfinished = own.filter((s) => s.date <= data.today && !resolved(s)).map((s) => shopOf(data, s).name);
   const load = new Map<string, number>();
   for (const s of mine) for (const doc of s.docs) if (!s.resolutions[doc.id]) for (const line of doc.lines) load.set(line.name, (load.get(line.name) ?? 0) + line.qty);
   const creators = [
@@ -168,6 +173,8 @@ function Phone({ title, member }: { title: string; member: string }) {
           <button type="button" className={buttonClass("soft", "md")} onClick={() => setToast(`Navegación simulada hasta ${s.address}`)}><Navigation className="size-5" aria-hidden="true" /> Navegar</button>
         </div>
         {s.notes && <p className="rounded-xl bg-brand-50 p-3 text-sm"><b>Observaciones:</b> {s.notes}</p>}
+        {loadNotice(data, config, stop) && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{loadNotice(data, config, stop)}</p>}
+        <PastAttempts data={data} stop={stop} />
         <Merchandise pack={deliveryPackage(data, config, stop, "trabajador")} name={s.name} />
         {blocks.map((block) => {
           if (!perDoc && !block.some((d) => stop.resolutions[d.id])) return null;
@@ -291,11 +298,15 @@ function Phone({ title, member }: { title: string; member: string }) {
               </Panel>
             )}
         {!config.quickOnly && newButton}
+        <WorkerGoods member={member} />
         <History items={history.map((s) => ({ id: s.id, date: s.date, title: shopOf(data, s).name, detail: s.docs.filter((d) => s.resolutions[d.id]).map((d) => `${d.invoiceRef}: ${outcomes[s.resolutions[d.id].outcome].toLowerCase()}`).join(" · ") }))} onOpen={(id) => go({ name: "stop", id })} />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2">
           {types.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => setScanning(true)}><ScanLine className="size-5" aria-hidden="true" /> Escanear</button>}
-          {(crews.length > 0 || mine.some((s) => s.org)) && <button type="button" className={buttonClass("soft", "md")} onClick={() => { for (const g of workGroups(config, memberJornadas(data, config, member), mine)) enqueue({ type: "end_day", ...g, by: member, label: "Fin de jornada" }); setToast("Jornada finalizada"); }}>Finalizar jornada</button>}
-        </div>
+                  </div>
+        {(crews.length > 0 || mine.some((s) => s.org)) && (
+          <div data-tour="finalizar-jornada"><FinishButton label="Finalizar jornada" pending={unfinished} text="Lo pendiente no se pierde: la oficina lo verá para decidir cuándo se entrega."
+            onFinish={() => { for (const g of workGroups(config, memberJornadas(data, config, member), mine)) enqueue({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); setToast("Jornada finalizada"); }} /></div>
+        )}
       </>
     );
   }

@@ -270,9 +270,9 @@ const { ok, fin } = contador();
       // Aprobada cuando ya se han ido: queda para otra visita.
       await pedir("Tostadora");
       await visita(A, "Electro Nova");
-      await btn(/^Terminar/, A)
-        .first()
-        .click();
+      await btn("Terminar visita", A).click();
+      // Queda trabajo sin registrar: lo enseña y pregunta.
+      await btn("Terminar visita de todas formas", A).click();
       await alDia(A);
       await tab("Empresa");
       await seccion("Permisos");

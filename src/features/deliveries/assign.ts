@@ -2,7 +2,7 @@
  * Asignación combinable. La empresa marca todo lo que usa (ruta, vehículo, conductor, ayudante…) y cada
  * jornada lo reúne. Una operación pertenece a una jornada; cambiar quién o con qué se hace no la toca.
  */
-import type { Crew, Data, Dim, Group, Preset, Shift, Stamp, Stop, Unit } from "./types";
+import type { Crew, Data, Dim, Group, Preset, Resolution, Shift, Stamp, Stop, Unit } from "./types";
 import { count } from "../common/text";
 import type { DeliveryConfig } from "./config";
 
@@ -330,8 +330,10 @@ export function crewOf(data: Data, config: DeliveryConfig, stop: Stop): Pick<Gro
  * El móvil es de una persona, no de una jornada: recibe lo que le toca sea cual sea la forma de
  * organizarse, y conserva lo que ya registró aunque después cambie la configuración o el equipo.
  */
-export const registeredBy = (stop: Stop, member: string) => Object.values(stop.resolutions).some((r) => r.by === member || r.extras?.some((x) => x.by === member));
-export const worksOn = (data: Data, config: DeliveryConfig, stop: Stop, member: string) => crewOf(data, config, stop).members.includes(member) || registeredBy(stop, member);
+const recordedBy = (list: Resolution[], member: string) => list.some((r) => r.by === member || r.extras?.some((x) => x.by === member));
+/** Lo registró alguna vez, también en un intento anterior. */
+export const registeredBy = (stop: Stop, member: string) => recordedBy([...Object.values(stop.resolutions), ...(stop.attempts ?? [])], member);
+export const worksOn = (data: Data, config: DeliveryConfig, stop: Stop, member: string) => crewOf(data, config, stop).members.includes(member) || recordedBy(Object.values(stop.resolutions), member);
 export const memberJornadas = (data: Data, config: DeliveryConfig, member: string, date?: string) => jornadas(data, config, date).filter((g) => g.members.includes(member));
 /** Sin jornada que la cubra: la oficina tiene que verla siempre. */
 export const isUnassigned = (data: Data, config: DeliveryConfig, stop: Stop) => {

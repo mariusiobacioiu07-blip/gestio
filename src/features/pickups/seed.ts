@@ -68,7 +68,7 @@ export function createPickupSeed(today: string, config: PickupConfig): PickupDat
     data.visits = data.visits.filter((v) => v.stopId);
   }
   if (!config.modules.entregas) {
-    Object.assign(deliveries, { stops: [], sends: [], returns: [], incidents: [], reports: [], runs: [] });
+    Object.assign(deliveries, { stops: [], sends: [], returns: [], held: [], closings: [], incidents: [], reports: [], runs: [] });
     data.visits = data.visits.filter((v) => visitOrders(data, v.id).length).map((v) => ({ ...v, stopId: undefined }));
   }
   return data;

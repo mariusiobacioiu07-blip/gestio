@@ -231,7 +231,7 @@ export type Recurring = { id: string; shopId: string; name: string; line: Omit<O
 export type RunOrigin = { attemptId: string };
 export type RuleRun = { id: string; ruleId: string; at: string; text: string; origin?: RunOrigin; closed?: string };
 export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable" | "administracion"; text: string; at: string; orderId?: string; origin?: RunOrigin; closed?: string };
-export type Incident = { id: string; orderId: string; title: string; detail: string; by: string; at: string; open: boolean; origin?: RunOrigin };
+export type Incident = { id: string; orderId: string; title: string; detail: string; by: string; at: string; open: boolean; origin?: RunOrigin; solution?: string; closedBy?: string; closedAt?: string };
 export type Report = { id: string; title: string; at: string; lines: string[]; origin?: RunOrigin; closed?: string };
 
 export type PickupData = {

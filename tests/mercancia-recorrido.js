@@ -235,7 +235,7 @@ const F = BASE + "/funcionalidades";
           const paso = Number(
             (
               await p
-                .getByText(/Paso \d de 8/)
+                .getByText(/Paso \d de 9/)
                 .first()
                 .innerText()
             ).match(/\d/)[0],
@@ -326,10 +326,11 @@ const F = BASE + "/funcionalidades";
       await r.A.locator('[data-tour="volver-movil"]').first().click();
       ok((await plano(r.mercancia())).includes("32 pendientes"), "salir sin guardar no cambia nada");
       await r.A.locator('[data-tour="confirmar"]').first().click();
-      await r.A.getByLabel("Resultado de la entrega").selectOption("parcial");
-      await mas.click();
-      await mas.click();
-      await r.A.getByLabel(/^Motivo del rechazo de Caja de pasta/).selectOption("danado");
+      // Lo escrito a medias sigue ahí: nadie tiene que repetirlo.
+      await r.A.getByText("Sigues donde lo dejaste").waitFor();
+      ok((await r.A.getByLabel("Resultado de la entrega").inputValue()) === "parcial", "al volver se pierde el resultado elegido");
+      ok((await r.A.getByRole("group", { name: /^Rechazadas de Caja de pasta/ }).innerText()).includes("2"), "al volver se pierden las unidades rechazadas");
+      ok((await r.A.getByLabel(/^Motivo del rechazo de Caja de pasta/).inputValue()) === "danado", "al volver se pierde el motivo");
       for (const g of await r.A.getByRole("group", { name: /^Contadas de/ }).all()) {
         const uno = g.getByRole("button", { name: /^Sumar/ });
         while (await uno.isEnabled()) await uno.click();

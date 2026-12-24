@@ -3,17 +3,20 @@
 import { count } from "@/features/common/text";
 import { Camera, ScanLine } from "lucide-react";
 import { useId, useState } from "react";
+import { Suggestions } from "@/components/demo/Suggestions";
 import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { orderPackage } from "@/features/goods/documents";
+import { useDraft } from "@/features/common/drafts";
+import { knownReceivers } from "@/features/deliveries/suggest";
 import { pickupRights } from "@/features/goods/goods";
 import { buttonClass } from "@/components/ui/Button";
 import { failReasons, type PickupConfig, type ProofGroup } from "@/features/pickups/config";
 import { amount, conditionsFor, evaluate, isQuestion, missingProofs, nowIso, proofNames, uid } from "@/features/pickups/logic";
 import { emptyPickupEvidence } from "@/features/pickups/seed";
 import { usePickupDevice } from "@/features/pickups/store";
-import type { Attempt, AttemptEvidence, FailReason, Order, OrderLine } from "@/features/pickups/types";
+import type { Attempt, AttemptEvidence, FailReason, Order, OrderLine, PickupData } from "@/features/pickups/types";
 import { Conditions, productName } from "./parts";
 
 export type AttemptTarget = { order: Order; taskId: string; visitId: string };
@@ -22,7 +25,7 @@ type LineState = { qty: number; serials: string[]; damaged: boolean };
 const photoKinds = { foto_mercancia: ["mercancia", "Foto de la mercancía"], foto_sello: ["sello", "Foto del papel sellado"] } as const;
 
 /** Pruebas que pide la empresa para cada resultado, y la excepción razonada si alguna no se puede obtener. */
-function EvidenceFields({ config, group, evidence, set, conditionPhoto }: { config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
+function EvidenceFields({ config, group, evidence, set, conditionPhoto, receivers, ownSignature }: { /** Quién ha firmado antes en esta tienda. */ receivers: string[]; /** La firma que este repartidor ya ha hecho en esta visita. */ ownSignature?: string; config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
   const modes = config.proofs[group];
   const missing = missingProofs(config, group, evidence);
   const [excused, setExcused] = useState(false);
@@ -45,9 +48,9 @@ function EvidenceFields({ config, group, evidence, set, conditionPhoto }: { conf
           </div>
         )}
         {modes.firma_repartidor !== "no" && (
-          <div role="group" aria-label="Firma del repartidor"><p className="mb-1 text-sm font-semibold">Firma del repartidor{mark("firma_repartidor")}</p><SignaturePad value={evidence.driverSignature} onChange={(driverSignature) => set({ driverSignature })} /></div>
+          <div role="group" aria-label="Firma del repartidor"><p className="mb-1 text-sm font-semibold">Firma del repartidor{mark("firma_repartidor")}</p><SignaturePad value={evidence.driverSignature} onChange={(driverSignature) => set({ driverSignature })} />{ownSignature && !evidence.driverSignature && <button type="button" className={buttonClass("soft", "sm", "mt-2")} onClick={() => set({ driverSignature: ownSignature })}>Usar mi firma de esta visita</button>}</div>
         )}
-        {modes.receptor !== "no" && <Field label={`Nombre de quien firma en el comercio${mark("receptor")}`}><input className={inputClass} value={evidence.receiver ?? ""} onChange={(e) => set({ receiver: e.target.value })} /></Field>}
+        {modes.receptor !== "no" && <div><Field label={`Nombre de quien firma en el comercio${mark("receptor")}`}><input className={inputClass} value={evidence.receiver ?? ""} onChange={(e) => set({ receiver: e.target.value })} /></Field><Suggestions label="Personas de esta tienda" items={receivers} value={evidence.receiver} onPick={(receiver) => set({ receiver })} /></div>}
         {modes.firma_comercio !== "no" && (
           <div role="group" aria-label="Firma del comercio"><p className="mb-1 text-sm font-semibold">Firma del comercio{mark("firma_comercio")}</p><SignaturePad value={evidence.shopSignature} onChange={(shopSignature) => set({ shopSignature })} /></div>
         )}
@@ -76,6 +79,18 @@ function EvidenceFields({ config, group, evidence, set, conditionPhoto }: { conf
   );
 }
 
+/** Lo que ya se sabe para no volver a escribirlo: quién firma en la tienda y la firma propia de esta misma visita. */
+function known(view: PickupData, target: AttemptTarget, member: string) {
+  const { order, visitId } = target;
+  const attempts = view.orders.flatMap((o) => (o.shopId === order.shopId ? o.attempts : []));
+  return {
+    receivers: knownReceivers(view.deliveries, order.shopId, [...attempts.map((a) => ({ name: a.evidence.receiver, at: a.at })), { name: order.contact, at: "" }]),
+    // Solo la del propio repartidor y solo en esta visita. La del comercio se pide siempre.
+    ownSignature: attempts.filter((a) => a.visitId === visitId && a.by === member && a.evidence.driverSignature).at(-1)?.evidence.driverSignature,
+  };
+}
+const Recovered = ({ draft }: { draft: { recovered: boolean; restart: () => void } }) => draft.recovered && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm">Sigues donde lo dejaste: no se ha borrado nada. <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={draft.restart}>Empezar de cero</button></p>;
+
 const proofProblems = (config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence) => {
   const missing = missingProofs(config, group, evidence);
   return missing.length && !evidence.exception?.reason.trim() ? [`Pruebas: ${proofNames(missing)}`] : [];
@@ -92,10 +107,10 @@ function Problems({ list }: { list: string[] }) {
 }
 
 /** Qué unidades se llevan: cantidad, serie y daños. */
-function LineFields({ order, line, state, set, needSerial, showModel }: { showModel: boolean; order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
+function LineFields({ order, line, state, set, needSerial, showModel, read, onTyping }: { showModel: boolean; /** Series del primer registro: esas unidades ya no figuran en la tienda. */ read: string[]; onTyping: (on: boolean) => void; order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
   const available = order.units.filter((u) => u.lineId === line.id && u.state === "tienda");
   const max = Math.max(available.length, state.qty);
-  const known = available.map((u) => u.serial).filter((s): s is string => Boolean(s));
+  const known = [...available.map((u) => u.serial).filter((s): s is string => Boolean(s)), ...read];
   const next = known.find((s) => !state.serials.some((x) => x.trim().toUpperCase() === s.toUpperCase()));
   return (
     <li className="space-y-2 rounded-xl border border-line p-3">
@@ -105,7 +120,7 @@ function LineFields({ order, line, state, set, needSerial, showModel }: { showMo
         <div className="space-y-2">
           {Array.from({ length: state.qty }, (_, i) => (
             <Field key={i} label={`Número de serie ${i + 1}${needSerial ? "" : " (opcional)"}`}>
-              <input className={inputClass} autoCapitalize="characters" value={state.serials[i] ?? ""} onChange={(e) => set({ serials: Array.from({ length: state.qty }, (__, n) => (n === i ? e.target.value : (state.serials[n] ?? ""))) })} />
+              <input className={inputClass} autoCapitalize="characters" onFocus={() => onTyping(true)} onBlur={() => onTyping(false)} value={state.serials[i] ?? ""} onChange={(e) => set({ serials: Array.from({ length: state.qty }, (__, n) => (n === i ? e.target.value : (state.serials[n] ?? ""))) })} />
             </Field>
           ))}
           <button type="button" className={buttonClass("soft", "sm")} disabled={!next || state.serials.filter((s) => s?.trim()).length >= state.qty}
@@ -125,14 +140,20 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   const shopUnits = (id: string) => order.units.filter((u) => u.lineId === id && u.state === "tienda").length;
   // Al añadir un segundo registro, la mercancía ya no figura en la tienda: se parte de lo que dijo el primero.
   const before = order.attempts.find((a) => a.taskId === target.taskId);
-  const [lines, setLines] = useState<Record<string, LineState>>(() => Object.fromEntries(order.lines.map((l) => [l.id, { qty: shopUnits(l.id) + (before?.lines.find((x) => x.lineId === l.id)?.qty ?? 0), serials: [], damaged: false }])));
-  const [checks, setChecks] = useState<Record<string, string>>({});
-  const [evidence, setEvidence] = useState<AttemptEvidence>(emptyPickupEvidence);
+  const draft = useDraft<{ lines: Record<string, LineState>; checks: Record<string, string>; evidence: AttemptEvidence }>(`recogida|${target.taskId}|${member}|${order.attempts.length}`, () => ({
+    lines: Object.fromEntries(order.lines.map((l) => [l.id, { qty: shopUnits(l.id) + (before?.lines.find((x) => x.lineId === l.id)?.qty ?? 0), serials: [], damaged: false }])), checks: {}, evidence: emptyPickupEvidence(),
+  }));
+  const { lines, checks, evidence } = draft.value;
+  const setLines = (next: typeof lines) => draft.set((d) => ({ ...d, lines: next }));
+  const setChecks = (next: typeof checks) => draft.set((d) => ({ ...d, checks: next }));
+  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => draft.set((d) => ({ ...d, evidence: change(d.evidence) }));
   const conditions = conditionsFor(config, order).filter((c) => c.mode !== "informativo");
   const record = order.lines.map((l) => ({ lineId: l.id, qty: lines[l.id].qty, serials: lines[l.id].serials.filter((s) => s?.trim()), damaged: lines[l.id].damaged }));
   const total = record.reduce((n, l) => n + l.qty, 0);
   const pending = order.units.filter((u) => u.state === "tienda").length;
-  const { breaches, missing } = evaluate(config, order, record, checks, evidence);
+  const [typing, setTyping] = useState(false);
+  const { breaches, missing } = evaluate(config, order, record, checks, evidence, typing);
+  const readBefore = (lineId: string) => before ? [...new Set([...(before.lines.find((l) => l.lineId === lineId)?.serials ?? []), ...order.units.filter((u) => u.lineId === lineId && u.attemptId === before.id).flatMap((u) => u.serial ?? [])])] : [];
   const blocked = breaches.length > 0 && config.onBreach !== "incidencia";
   const waiting = view.requests.find((r) => r.kind === "condicion" && r.orderId === order.id && ["pendiente", "informacion"].includes(r.status));
   const denied = view.requests.find((r) => r.kind === "condicion" && r.orderId === order.id && r.status === "rechazada" && r.checkId === breaches[0]?.id);
@@ -144,10 +165,12 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
       lines: record, checks, evidence: finalEvidence(config, "retirada", evidence), unitIds: [],
     };
     enqueue({ type: "attempt", attempts: [attempt], label: `Recogida ${order.code} · ${total} de ${Math.max(pending, total)}` });
+    draft.clear();
     onDone(attempt);
   };
   return (
     <>
+      <Recovered draft={draft} />
       <div className="space-y-3" data-tour="comprobaciones">
         <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
         <Panel title={`Recoger ${order.code}`}>
@@ -189,15 +212,16 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
           {blocked && <button type="button" className={buttonClass("outline", "md", "w-full")} onClick={onFail}>No se ha podido recoger</button>}
         </div>
       )}
-      {!blocked && (
-        <>
+      {/* Sigue a la vista aunque algo no cumpla: aquí se corrige una serie mal leída. */}
           <Panel title="Qué te llevas">
             <ul className="space-y-2" data-tour="cantidades">
-              {order.lines.map((l) => <LineFields showModel={pickupRights(config, order, "trabajador").has("modelos")} key={l.id} order={order} line={l} state={lines[l.id]} needSerial={conditions.some((c) => c.id === "serie" && c.mode === "obligatorio")} set={(change) => setLines({ ...lines, [l.id]: { ...lines[l.id], ...change } })} />)}
+              {order.lines.map((l) => <LineFields read={readBefore(l.id)} onTyping={setTyping} showModel={pickupRights(config, order, "trabajador").has("modelos")} key={l.id} order={order} line={l} state={lines[l.id]} needSerial={conditions.some((c) => c.id === "serie" && c.mode === "obligatorio")} set={(change) => setLines({ ...lines, [l.id]: { ...lines[l.id], ...change } })} />)}
             </ul>
             {total > 0 && total < pending && <p className="mt-2 text-sm font-semibold">Recogida parcial: {count(pending - total, "seguirá pendiente", "seguirán pendientes")} en la tienda.</p>}
           </Panel>
-          <EvidenceFields config={config} group="retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
+      {!blocked && (
+        <>
+          <EvidenceFields {...known(view, target, member)} config={config} group="retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
           <Problems list={problems} />
           <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar recogida</button>
         </>
@@ -210,9 +234,11 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
 export function FailForm({ target, member, onDone }: { target: AttemptTarget; member: string; onDone: (attempt?: Attempt) => void }) {
   const { view, config, enqueue } = usePickupDevice();
   const { order } = target;
-  const [reason, setReason] = useState<FailReason>();
-  const [detail, setDetail] = useState("");
-  const [evidence, setEvidence] = useState<AttemptEvidence>(emptyPickupEvidence);
+  const draft = useDraft<{ reason?: FailReason; detail: string; evidence: AttemptEvidence }>(`no-recogida|${target.taskId}|${member}|${order.attempts.length}`, () => ({ detail: "", evidence: emptyPickupEvidence() }));
+  const { reason, detail, evidence } = draft.value;
+  const setReason = (next: FailReason) => draft.set((d) => ({ ...d, reason: next }));
+  const setDetail = (next: string) => draft.set((d) => ({ ...d, detail: next }));
+  const setEvidence = (change: (current: AttemptEvidence) => AttemptEvidence) => draft.set((d) => ({ ...d, evidence: change(d.evidence) }));
   const needsDetail = reason === "otro" || reason === "condiciones" || reason === "anulacion";
   const problems = [...(reason ? [] : ["Elige el motivo"]), ...(needsDetail && !detail.trim() ? ["Explica qué ha pasado"] : []), ...proofProblems(config, "sin_retirada", evidence)];
   const save = () => {
@@ -221,10 +247,12 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
       checks: reason === "embalaje" ? { embalaje: "no" } : {}, evidence: finalEvidence(config, "sin_retirada", evidence), unitIds: [],
     };
     enqueue({ type: "attempt", attempts: [attempt], label: `No recogido ${order.code}` });
+    draft.clear();
     onDone(attempt);
   };
   return (
     <>
+      <Recovered draft={draft} />
       <MerchandiseButton pack={orderPackage(view, config, order, "trabajador")} name={order.code} />
       <Panel title={`No se ha podido recoger ${order.code}`}>
         <p className="mb-3 text-sm text-ink-500">Se cierra la tarea de hoy. La orden sigue abierta con el mismo número.</p>
@@ -234,10 +262,10 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
         </fieldset>
         <div className="mt-3 space-y-3">
           <Field label={`Detalle${needsDetail ? "" : " (opcional)"}`}><textarea className={`${inputClass} min-h-20`} value={detail} onChange={(e) => setDetail(e.target.value)} /></Field>
-          <Field label="Fecha que sugiere la tienda (opcional)"><input type="date" className={inputClass} min={view.today} value={evidence.suggestedDate ?? ""} onChange={(e) => setEvidence({ ...evidence, suggestedDate: e.target.value || undefined })} /></Field>
+          <Field label="Fecha que sugiere la tienda (opcional)"><input type="date" className={inputClass} min={view.today} value={evidence.suggestedDate ?? ""} onChange={(e) => setEvidence((v) => ({ ...v, suggestedDate: e.target.value || undefined }))} /></Field>
         </div>
       </Panel>
-      <EvidenceFields config={config} group="sin_retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
+      <EvidenceFields {...known(view, target, member)} config={config} group="sin_retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
       <Problems list={problems} />
       <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar visita</button>
       <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>

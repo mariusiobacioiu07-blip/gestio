@@ -42,8 +42,23 @@ export const tips: Tip[] = [
   },
   {
     id: "entregas.destino", title: "Destino de la documentación", what: "A dónde iría la información, con qué nombre de archivo y si alguien la revisa antes.",
-    effects: [e("Con revisión", "Los documentos esperan tu aprobación."), e("Sin revisión", "Se envían al sincronizar el móvil."), e("Los envíos", "Se simulan: no sale nada de tu navegador.")],
+    effects: [e("Con revisión", "Los documentos esperan tu aprobación."), e("Con condiciones", "Sale solo lo que las cumple todas; el resto espera."), e("Sin revisión", "Se envían al sincronizar el móvil."), e("Los envíos", "Se simulan: no sale nada de tu navegador.")],
     examples: [s("Reparto", "copia a facturación y archivo por cliente."), s("Alimentación", "aviso a calidad si algo llega dañado.")], when: "Activa la revisión si los albaranes suelen llegar con errores.",
+  },
+  {
+    id: "comun.bandeja", title: "Necesita tu decisión", what: "Todo lo que está parado hasta que alguien de la oficina decide, de entregas y recogidas, en una sola lista.",
+    effects: [e("Prioridad", "«Urgente» tiene a alguien esperando o el trabajo de hoy sin hacer. «Hoy» frena algo. «Puede esperar» no."), e("Resolver", "Se decide aquí mismo. Es lo mismo que hacerlo en su apartado: no hay que repetirlo."), e("Elegir varios", "Solo se juntan los que admiten la misma decisión. Las discrepancias, los permisos y las anulaciones se miran uno a uno."), e("Avisos", "Informan, no detienen nada y no suman en el contador.")],
+    examples: [s("Paquetería", "treinta visitas sin nadie se asignan de una vez a quien suele ir."), s("Bebidas", "se aprueban juntos los envíos que esperaban revisión.")], when: "Al empezar el día y cada vez que el contador de Inicio suba.",
+  },
+  {
+    id: "comun.envio-automatico", title: "Qué sale sin revisión", what: "Condiciones que debe cumplir un registro para enviarse sin que nadie lo apruebe.",
+    effects: [e("Cumple todas las marcadas", "Se envía al llegar y queda escrito que salió solo."), e("Falla una", "Espera en Envíos con el motivo."), e("Ninguna marcada", "Todo sale sin revisión: equivale a enviar directamente.")],
+    examples: [s("Bebidas", "solo se revisa lo parcial y lo rechazado."), s("Electrodomésticos", "además, todo lo que pase de 1.000 €.")], when: "Cuando revisar lo que ha ido bien ocupe más tiempo que resolver lo que ha ido mal.",
+  },
+  {
+    id: "entregas.vuelta", title: "Mercancía que vuelve", what: "Lo rechazado y lo no entregado que sigue en los vehículos.",
+    effects: [e("Ha llegado todo", "Recibe de una vez lo que se esperaba en ese vehículo."), e("Falta algo", "Se indica cuánto: se abre una incidencia y no se da por recibido."), e("Se queda o pasa a otro vehículo", "Cambia quién responde de ella. No se duplica ni se pierde su recorrido.")],
+    examples: [s("Muebles", "una mesa no entregada se queda en el camión para mañana."), s("Alimentación", "lo rechazado vuelve siempre el mismo día.")], when: "Al descargar cada vehículo.",
   },
   {
     id: "entregas.reglas", title: "Automatizaciones", what: "Una regla dice cuándo, con qué condición y qué se hace.",

@@ -34,12 +34,12 @@ export const openDiscrepancies = (stop: Stop) => (stop.discrepancies ?? []).filt
 export const discrepanciesOf = (data: Data) => data.stops.flatMap((stop) => (stop.discrepancies ?? []).map((item) => ({ stop, item })));
 
 /** Mercancía o envíos cuya versión válida todavía no se ha aplicado. */
-export const isDisputed = (stop: Stop, docId: string) => (stop.discrepancies ?? []).some((d) => d.docId === docId && !d.applied);
+export const isDisputed = (stop: Stop, docId: string) => (stop.discrepancies ?? []).some((d) => d.docId === docId && !d.applied && !d.past);
 
 /** Todas las versiones conocidas de un documento: la vigente y las de sus discrepancias. */
 export function versionsOf(stop: Stop, docId: string): Resolution[] {
   const current = stop.resolutions[docId];
-  return [...(current ? [current] : []), ...(stop.discrepancies ?? []).filter((d) => d.docId === docId).flatMap((d) => d.versions)];
+  return [...(current ? [current] : []), ...(stop.discrepancies ?? []).filter((d) => d.docId === docId && !d.past).flatMap((d) => d.versions)];
 }
 export const hasRecordBy = (stop: Stop, docId: string, workerId: string) => versionsOf(stop, docId).flatMap(withExtras).some((r) => r.by === workerId);
 

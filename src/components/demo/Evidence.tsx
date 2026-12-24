@@ -2,7 +2,7 @@
 
 /** Fotografías y firmas simuladas: sin cámara y sin salir del navegador. */
 import { Eraser } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const photoNames: Record<string, string> = { albaran: "Albarán firmado", factura: "Factura", mercancia: "Mercancía", sello: "Papel sellado", extra: "Foto adicional", documento: "Documento" };
 
@@ -51,6 +51,13 @@ export function SignaturePad({ value, onChange }: { value?: string; onChange: (v
     const box = canvas.current!.getBoundingClientRect();
     return [((event.clientX - box.left) * 600) / box.width, ((event.clientY - box.top) * 220) / box.height] as const;
   };
+  // Una firma que ya estaba (al volver atrás o al usar la de esta visita) se vuelve a ver.
+  useEffect(() => {
+    if (!value || value === "demo" || dirty) return;
+    const image = new Image();
+    image.onload = () => canvas.current?.getContext("2d")?.drawImage(image, 0, 0);
+    image.src = value;
+  }, [value, dirty]);
   const finish = () => {
     if (!drawing.current) return;
     drawing.current = false;

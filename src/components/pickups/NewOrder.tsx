@@ -2,8 +2,11 @@
 
 import { count } from "@/features/common/text";
 import { Plus, Trash2, Upload } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { methodNames } from "@/components/deliveries/ImportSimulator";
+import { usePager } from "@/components/demo/Pager";
+import { ShopSelect } from "@/components/demo/ShopSelect";
+import { Suggestions } from "@/components/demo/Suggestions";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel } from "@/components/demo/ui";
 import { buttonClass } from "@/components/ui/Button";
 import type { IntroMethod } from "@/features/deliveries/config";
@@ -33,6 +36,9 @@ export function NewOrder({ onDone }: { onDone: (message: string) => void }) {
     earliest: form.earliest || undefined, exchangeRef: form.exchangeRef, documents: form.document ? ["documento_adjunto.pdf"] : [],
   };
   const problem = draftProblem(server, draft);
+  // Lo que ya se sabe de esta tienda no se vuelve a escribir.
+  const contacts = [...new Set(server.orders.filter((o) => o.shopId === form.shopId && o.contact).map((o) => o.contact))].slice(0, 3);
+  const pastLines = new Map([...server.orders.filter((o) => o.shopId !== form.shopId), ...server.orders.filter((o) => o.shopId === form.shopId)].reverse().flatMap((o) => o.lines.map((l) => [l.product, l] as const)));
   const extraSerials = draft.lines.some((l) => l.serials.length > l.qty);
   const ready = draft.reason.trim() && draft.lines.every((l) => l.product.trim()) && !problem && !extraSerials;
   return (
@@ -44,19 +50,20 @@ export function NewOrder({ onDone }: { onDone: (message: string) => void }) {
       onDone(`Creada: ${result.created.join(", ")}.`);
     }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Tienda"><select className={inputClass} value={form.shopId} onChange={(e) => set({ shopId: e.target.value })}>{server.deliveries.establishments.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.address}</option>)}</select></Field>
+        <ShopSelect label="Tienda" shops={server.deliveries.establishments} value={form.shopId} onChange={(shopId) => set({ shopId })} />
         <Field label="Destino"><select className={inputClass} value={form.destination} onChange={(e) => set({ destination: e.target.value })}>{destinations.map((d, i) => <option key={d.name} value={i}>{d.name}</option>)}</select></Field>
         <Field label="Referencia externa"><input className={inputClass} placeholder="Ej.: DEV-350" value={form.externalRef} onChange={(e) => set({ externalRef: e.target.value })} /></Field>
-        <Field label="Contacto en la tienda"><input className={inputClass} value={form.contact} onChange={(e) => set({ contact: e.target.value })} /></Field>
+        <div><Field label="Contacto en la tienda"><input className={inputClass} value={form.contact} onChange={(e) => set({ contact: e.target.value })} /></Field><Suggestions label="Contactos anteriores de esta tienda" items={contacts} value={form.contact} onPick={(contact) => set({ contact })} /></div>
       </div>
       <Field label="Por qué hay que recogerlo"><input className={inputClass} value={form.reason} onChange={(e) => set({ reason: e.target.value })} /></Field>
+      <datalist id="mercancia-conocida">{[...pastLines.keys()].slice(0, 40).map((p) => <option key={p} value={p} />)}</datalist>
       {lines.map((line, i) => {
         const change = (next: Partial<LineForm>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...next } : l)));
         return (
           <fieldset key={i} className="space-y-3 rounded-xl border border-line bg-white p-3">
             <legend className="px-1 font-bold">Producto {i + 1}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={`Producto ${i + 1}: nombre`}><input className={inputClass} value={line.product} onChange={(e) => change({ product: e.target.value })} /></Field>
+              <Field label={`Producto ${i + 1}: nombre`}><input className={inputClass} list="mercancia-conocida" value={line.product} onChange={(e) => { const product = e.target.value; const past = pastLines.get(product); change({ product, ...(past && !line.model && { model: past.model, measure: past.measure }) }); }} /></Field>
               <Field label="Modelo (opcional)"><input className={inputClass} value={line.model} onChange={(e) => change({ model: e.target.value })} /></Field>
               <NumberStepper label={`Cantidad del producto ${i + 1}`} value={line.qty} max={99} onChange={(qty) => change({ qty: Math.max(1, qty) })} />
               <Field label="Se cuenta en"><select className={inputClass} value={line.measure} onChange={(e) => change({ measure: e.target.value as Measure })}>{Object.entries(plural).map(([id, [, many]]) => <option key={id} value={id}>{many}</option>)}</select></Field>
@@ -94,9 +101,10 @@ export function ImportOrders({ methods, onDone }: { methods: IntroMethod[]; onDo
   const usable = methods.filter((m) => sampleImport(server, m).rows.length);
   const [method, setMethod] = useState<IntroMethod>();
   const [checked, setChecked] = useState<Record<number, boolean>>({});
-  if (!usable.length) return <p className="text-sm text-ink-500">Solo está activada el alta manual. Activa otros métodos en Configurar.</p>;
   const sample = method && sampleImport(server, method);
-  const rows = sample?.rows.map((r, i) => ({ ...r, i, problem: draftProblem(server, r.draft) })) ?? [];
+  const rows = useMemo(() => sample?.rows.map((r, i) => ({ ...r, i, problem: draftProblem(server, r.draft) })) ?? [], [server, method]); // eslint-disable-line react-hooks/exhaustive-deps
+  const page = usePager(rows.length > 20 ? [...rows].sort((a, b) => Number(Boolean(b.problem || b.doubt)) - Number(Boolean(a.problem || a.doubt))) : rows, 20);
+  if (!usable.length) return <p className="text-sm text-ink-500">Solo está activada el alta manual. Activa otros métodos en Configurar.</p>;
   const valid = rows.filter((r) => !r.problem);
   const waiting = valid.filter((r) => r.doubt && !checked[r.i]);
   return (
@@ -106,7 +114,7 @@ export function ImportOrders({ methods, onDone }: { methods: IntroMethod[]; onDo
         <Panel title="Revisar antes de crear">
           <p className="mb-2 text-sm text-ink-500 break-words">Origen simulado: {sample.file}</p>
           <ul className="space-y-2">
-            {rows.map((r) => (
+            {page.shown.map((r) => (
               <li key={r.i} className="rounded-xl border border-line p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b>{r.draft.externalRef} · {amount(r.draft.lines[0].qty, r.draft.lines[0].measure)} · {r.draft.lines[0].product}</b><Badge tone={r.problem ? "neutral" : r.doubt ? "amber" : "green"}>{r.problem ? (r.problem.kind === "duplicada" ? "Repetida" : "Ya vuelve") : r.doubt ? "Dudosa" : "Nueva"}</Badge></div>
                 <p>{shopById(server, r.draft.shopId).name}</p>
@@ -115,11 +123,12 @@ export function ImportOrders({ methods, onDone }: { methods: IntroMethod[]; onDo
               </li>
             ))}
           </ul>
+          {page.pager}
           {onDone ? (
             <button type="button" disabled={!valid.length || waiting.length > 0} className={buttonClass("primary", "md", "mt-3 disabled:opacity-50")} onClick={() => {
               const result = addOrders(server, config, valid.map((r) => r.draft), nowIso(server.today), "importada");
               dispatch({ type: "office", change: () => result.data });
-              onDone(`Creadas: ${result.created.join(", ")}. Descartadas: ${rows.length - valid.length}.`);
+              onDone(`Creadas: ${result.created.length > 10 ? `${result.created.length} órdenes, de ${result.created[0]} a ${result.created.at(-1)}` : result.created.join(", ")}. Descartadas: ${rows.length - valid.length}.`);
             }}>Crear {count(valid.length, "orden", "órdenes")}</button>
           ) : <p className="mt-3 text-sm text-ink-500">Es una prueba: aquí no se crea nada. Hazlo de verdad en Empresa, «Importar».</p>}
         </Panel>
