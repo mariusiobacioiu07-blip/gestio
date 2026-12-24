@@ -148,6 +148,10 @@ const { ok, fin } = contador();
       await pruebas(A, { foto: /sellado/i, receptor: "Encargada de tienda" });
       const detalle = A.getByLabel(/^Detalle/);
       await detalle.fill("No aparece en el almacén");
+      // El detalle sale en la constancia y ya estaba firmada: avisa y se firma otra vez (norma de firmas).
+      await p.getByRole("dialog", { name: "Este cambio anula la firma" }).getByRole("button", { name: "Cambiar y firmar otra vez" }).click();
+      ok((await detalle.inputValue()) === "No aparece en el almacén" && (await A.getByText("Hay que firmar otra vez").count()) > 0, "B cambiar lo firmado pide otra firma");
+      await pruebas(A, { sin: ["receptor"] });
       await guardar(A);
       const papel = await A.getByRole("article").innerText();
       ok(/Encargada de tienda/.test(papel) && /No se ha retirado/.test(papel), "B constancia firmada");
