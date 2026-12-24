@@ -1,7 +1,7 @@
 "use client";
 
 /** Bandeja «Necesita tu decisión»: filtra, resuelve uno a uno o varios a la vez si la decisión vale para todos. */
-import { ArrowRight, CircleCheckBig } from "lucide-react";
+import { AlarmClock, ArrowRight, CircleCheckBig } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AssignMany } from "@/components/assign/AssignMany";
 import { usePager } from "@/components/demo/Pager";
@@ -22,12 +22,12 @@ import { redeliveryProblem } from "@/features/deliveries/custody";
 import { nowIso, shopOf, time } from "@/features/deliveries/logic";
 import { addDays } from "@/features/deliveries/seed";
 import { usualGroups } from "@/features/deliveries/suggest";
-import { closeAll, planBlocks, planOrders, redeliverMany, releaseSends, rescheduleStops, reviewProofs, seeClosings, setRecipient, validRecipient } from "@/features/inbox/actions";
-import { decisions, filterDecisions, isNotice, jointOf, kinds, noFilters, priorities, type Decision, type Joint, type Kind, type Priority } from "@/features/inbox/inbox";
+import { closeAll, planBlocks, planOrders, postpone, recall, redeliverMany, releaseSends, rescheduleStops, reviewProofs, seeClosings, setRecipient, validRecipient } from "@/features/inbox/actions";
+import { canPostpone, decisions, filterDecisions, isNotice, jointOf, kinds, noFilters, priorities, splitPostponed, type Decision, type Joint, type Kind, type Priority } from "@/features/inbox/inbox";
 import { dayText, shopById } from "@/features/pickups/logic";
 import { assignedVisits, reorganizeVisits, type PlanChoice } from "@/features/pickups/planning";
 import { usePickups } from "@/features/pickups/store";
-import type { PickupData } from "@/features/pickups/types";
+import type { PickupData, Postponed } from "@/features/pickups/types";
 import { confirmReturned } from "@/features/pickups/warehouse";
 
 const tones: Record<Priority, Tone> = { 1: "red", 2: "amber", 3: "neutral" };
@@ -35,13 +35,13 @@ const sinceText = (d: Decision, today: string) => (!d.since ? "" : d.since.slice
 
 export function Inbox() {
   const { server, config } = usePickups();
-  const all = useMemo(() => decisions(server, config), [server, config]);
-  const [level, setLevel] = useState<"decidir" | "avisos">("decidir");
+  const { now: all, later } = useMemo(() => splitPostponed(server, decisions(server, config)), [server, config]);
+  const [level, setLevel] = useState<"decidir" | "avisos" | "pospuestos">("decidir");
   const [filters, setFilters] = useState(noFilters);
   const [chosen, setChosen] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [detail, setDetail] = useState<Decision>();
-  const mine = all.filter((d) => isNotice(d) === (level === "avisos"));
+  const mine: Decision[] = level === "pospuestos" ? later : all.filter((d) => isNotice(d) === (level === "avisos"));
   const list = filterDecisions(mine, filters);
   // Lo ya resuelto deja de estar elegido sin que nadie lo quite.
   const picked = mine.filter((d) => chosen.includes(d.id));
@@ -59,8 +59,8 @@ export function Inbox() {
     <div data-tour="bandeja">
       <Panel title="Necesita tu decisión" action={<InfoTip id="comun.bandeja" />}>
         <Segmented label="Qué quieres ver" value={level} onChange={(v) => { setLevel(v); setChosen([]); setFilters(noFilters); setMessage(""); }}
-          options={[{ id: "decidir", label: `Por decidir (${all.filter((d) => !isNotice(d)).length})` }, { id: "avisos", label: `Avisos (${all.filter(isNotice).length})` }]} />
-        <p className="mt-2 text-sm text-ink-500">{level === "decidir" ? "Está parado hasta que alguien decida. Lo más urgente va primero." : "No detienen nada. Míralos cuando puedas."}</p>
+          options={[{ id: "decidir", label: `Por decidir (${all.filter((d) => !isNotice(d)).length})` }, { id: "avisos", label: `Avisos (${all.filter(isNotice).length})` }, ...(later.length || level === "pospuestos" ? [{ id: "pospuestos" as const, label: `Pospuestos (${later.length})` }] : [])]} />
+        <p className="mt-2 text-sm text-ink-500">{level === "decidir" ? "Está parado hasta que alguien decida. Lo más urgente va primero." : level === "avisos" ? "No detienen nada. Míralos cuando puedas, o déjalos para otro día." : "Siguen abiertos. Vuelven a su lista el día que elegiste, o antes si cambian."}</p>
         {mine.length > 0 && (
           <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4" data-tour="filtros-bandeja">
             <input type="search" className={`${inputClass} max-lg:col-span-2`} aria-label="Buscar en la bandeja" placeholder="Cliente, factura u orden" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
@@ -79,7 +79,7 @@ export function Inbox() {
           </div>
         )}
         {message && <p role="status" className="mt-3 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
-        {picked.length > 0 && joint && (
+        {picked.length > 0 && joint && level !== "pospuestos" && (
           <section aria-label="Resolver a la vez" data-tour="resolver-juntos" className="sticky top-2 z-10 mt-3 max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl border-2 border-brand-600 bg-white p-3 shadow-float">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <b role="status">{count(picked.length, "elegido")}: {kinds[picked[0].kind].label.toLowerCase()}</b>
@@ -87,16 +87,17 @@ export function Inbox() {
               <button type="button" className="min-h-11 text-sm font-semibold text-brand-600 underline" onClick={() => setChosen([])}>Quitar la selección</button>
             </div>
             <JointForm key={joint} joint={joint} items={picked} onDone={done} />
+            {picked.every(canPostpone) && <Postpone items={picked} onDone={done} />}
           </section>
         )}
         <ul className="mt-3 grid gap-3 lg:grid-cols-2">
-          {shown.map((d) => (
+          {level === "pospuestos" ? later.filter((d) => shown.some((s) => s.id === d.id)).map((d) => <Later key={d.id} item={d} onDone={setMessage} />) : shown.map((d) => (
             <Item key={d.id} item={d} checked={chosen.includes(d.id)} blocked={Boolean(joint) && jointOf(d.kind) !== joint}
               onCheck={(on) => { setMessage(""); setChosen(on ? [...picked.map((x) => x.id), d.id] : chosen.filter((x) => x !== d.id)); }} onOpen={() => setDetail(d)} onDone={setMessage} />
           ))}
         </ul>
         {pager}
-        {!list.length && <p className="mt-3 flex items-center gap-2 text-ink-700"><CircleCheckBig className="size-5 shrink-0 text-green-800" aria-hidden="true" /> {mine.length ? "Nada coincide con estos filtros." : level === "decidir" ? "Todo decidido. No hay nada parado." : "Sin avisos."}</p>}
+        {!list.length && <p className="mt-3 flex items-center gap-2 text-ink-700"><CircleCheckBig className="size-5 shrink-0 text-green-800" aria-hidden="true" /> {mine.length ? "Nada coincide con estos filtros." : level === "decidir" ? "Todo decidido. No hay nada parado." : level === "avisos" ? "Sin avisos." : "Nada pospuesto."}</p>}
       </Panel>
       <Sheet open={Boolean(stop || order)} onClose={() => setDetail(undefined)} title={stop ? shopOf(server.deliveries, stop).name : order ? `${order.code} · ${shopById(server, order.shopId).name}` : ""}>
         {stop ? <DeliveryDetail stop={stop} /> : order && <OrderDetail order={order} />}
@@ -130,8 +131,41 @@ function Item({ item, checked, blocked, onCheck, onOpen, onDone }: { item: Decis
       <div className="flex flex-wrap items-center gap-2">
         {item.kind !== "aviso" && <button type="button" aria-expanded={open} className={buttonClass(open ? "outline" : "primary", "sm")} onClick={() => setOpen(!open)}>{open ? "Ocultar" : "Resolver"}<span className="sr-only"> {item.title}</span></button>}
         {(item.stopId || item.orderId) && <button type="button" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand-600 underline" onClick={onOpen}>Ver expediente<ArrowRight className="size-4" aria-hidden="true" /><span className="sr-only"> de {item.title}</span></button>}
+        {canPostpone(item) && <Postpone items={[item]} onDone={onDone} />}
       </div>
       {open && <Solve item={item} onDone={onDone} />}
+    </li>
+  );
+}
+
+/** Solo para lo que puede esperar. No resuelve nada: lo quita de la vista hasta un día. */
+function Postpone({ items, onDone }: { items: Decision[]; onDone: (text: string) => void }) {
+  const { server, office } = usePickups();
+  const [by] = useRemembered("quien-decide", server.deliveries.managers[0]);
+  const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState(false);
+  const save = (until: string) => { office((d) => postpone(d, items, until, by, nowIso(d.today))); onDone(`${count(items.length, "aviso pospuesto", "avisos pospuestos")} hasta el ${dayText(until)}.`); };
+  const name = items.length === 1 ? items[0].title : `${items.length} elegidos`;
+  if (!open) return <button type="button" data-tour="posponer" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand-600 underline" onClick={() => setOpen(true)}><AlarmClock className="size-4" aria-hidden="true" />Dejar para otro día<span className="sr-only">: {name}</span></button>;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-mist p-2" data-tour="posponer">
+      <button type="button" className={buttonClass("soft", "sm")} onClick={() => save(addDays(server.today, 1))}>Mañana</button>
+      <button type="button" className={buttonClass("soft", "sm")} onClick={() => save(addDays(server.today, 7))}>En una semana</button>
+      {picking ? <input type="date" className={`${inputClass} max-w-44`} aria-label="Volver a verlo el" min={addDays(server.today, 1)} onChange={(e) => e.target.value > server.today && save(e.target.value)} /> : <button type="button" className={buttonClass("soft", "sm")} onClick={() => setPicking(true)}>Otro día</button>}
+      <button type="button" className="min-h-11 px-2 text-sm font-semibold underline" onClick={() => setOpen(false)}>Cancelar</button>
+    </div>
+  );
+}
+function Later({ item, onDone }: { item: Decision & { postponed: Postponed }; onDone: (text: string) => void }) {
+  const { server, office } = usePickups();
+  const [by] = useRemembered("quien-decide", server.deliveries.managers[0]);
+  return (
+    <li className="space-y-2 rounded-2xl border border-line bg-white p-3">
+      <p className="text-sm font-semibold text-ink-700">{kinds[item.kind].label}</p>
+      <h3 className="font-extrabold break-words">{item.title}</h3>
+      <p className="text-sm break-words">{item.detail}</p>
+      <p className="text-sm text-ink-500">Vuelve el {dayText(item.postponed.until)}. Lo dejó {item.postponed.by} a las {time(item.postponed.at)}.</p>
+      <button type="button" className={buttonClass("soft", "sm")} onClick={() => { office((d) => recall(d, [item.id], by, nowIso(d.today))); onDone(`De nuevo en su lista: ${item.title}.`); }}>Verlo ya<span className="sr-only">: {item.title}</span></button>
     </li>
   );
 }

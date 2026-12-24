@@ -81,6 +81,8 @@ export type Evidence = {
   custom: Record<string, string>;
   /** La fecha y hora son opcionales y no se han querido incluir. */
   noTime?: boolean;
+  /** Documentos que cubre esta firma, cuando se confirman varios a la vez: todos con una sola firma, o uno por firma. */
+  covers?: string[];
 };
 
 export type Resolution = {

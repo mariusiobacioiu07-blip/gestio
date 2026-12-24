@@ -15,7 +15,9 @@ import { addDays } from "@/features/deliveries/seed";
 import type { Crew, Data, Shift } from "@/features/deliveries/types";
 
 import { usePager } from "@/components/demo/Pager";
+import type { AgendaItem, DayPlan } from "@/features/deliveries/prepare";
 import { AssignMany } from "./AssignMany";
+import { PrepareDay } from "./PrepareDay";
 import { Reorganize, type AssignedItem } from "./Reorganize";
 
 type Props = {
@@ -34,12 +36,15 @@ type Props = {
   /** Visitas anteriores, para proponer quién suele ir. */
   past?: React.ComponentProps<typeof AssignMany>["past"];
   onReorganize: (moves: Reassign[]) => void;
+  /** Todas las visitas, pasadas y futuras, con su orden. */
+  agenda: AgendaItem[];
+  onPrepare: (plan: DayPlan) => void;
 };
 export type WorkItem = { id: string; name: string; date: string; shopId: string };
 type Scope = "dia" | "siempre";
 const dayText = (day: string) => day.split("-").reverse().join("/");
 
-export function Assignments({ data, config, office, word, work, onMove, onPlace, assigned, past, onReorganize }: Props) {
+export function Assignments({ data, config, office, word, work, onMove, onPlace, assigned, past, onReorganize, agenda, onPrepare }: Props) {
   const unit = config.assignBy;
   const dated = config.planByDate;
   const [day, setDay] = useState(data.today);
@@ -72,6 +77,7 @@ export function Assignments({ data, config, office, word, work, onMove, onPlace,
         <p className="mb-3 text-sm text-ink-500">Aquí decides quién trabaja y con qué. La forma de organizarse no se toca a diario: es permanente y se cambia en Configuración. Si cambias a alguien, sus {word}s y sus documentos siguen donde estaban.</p>
         {dated && <Segmented label="Día de las asignaciones" value={day} onChange={setDay} options={days} />}
         {message && <p role="status" className="mt-3 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">{message}</p>}
+        <PrepareDay key={day} data={data} config={config} day={dated ? day : data.today} agenda={agenda} noun={word} onConfirm={(plan, text) => { onPrepare(plan); say(text); }} />
         {loose.length > 0 && (
           <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-amber-900" data-tour="sin-asignar">
             <h3 className="flex items-center gap-2 font-extrabold"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose.length} {word}{loose.length === 1 ? "" : "s"} sin asignar</h3>

@@ -133,6 +133,8 @@ export type PickupConfig = {
   onBreach: BreachMode;
   proofs: Record<ProofGroup, Record<ProofId, ProofMode>>;
   receipts: ReceiptChannel[];
+  /** Varias recogidas de la misma tienda se guardan de una vez, con una sola firma. */
+  jointPickups: boolean;
   /** Quién elige la siguiente visita tras un intento fallido. */
   reprogram: "oficina" | "automatica";
   /** Avisos. Cero los desactiva. Ninguno cancela ni pausa nada. */
@@ -170,6 +172,7 @@ const professional: PickupConfig = {
     sin_retirada: { ...noProofs, firma_comercio: "obligatorio", receptor: "obligatorio", foto_sello: "opcional", observaciones: "opcional" },
   },
   receipts: ["papel", "qr"],
+  jointPickups: true,
   reprogram: "oficina",
   warnDays: 30,
   warnAttempts: 5,

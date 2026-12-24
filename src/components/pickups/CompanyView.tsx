@@ -2,19 +2,22 @@
 
 import { count } from "@/features/common/text";
 import { Plus, Upload } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePager } from "@/components/demo/Pager";
 import { SendList } from "@/components/demo/SendList";
 import { ShopSelect } from "@/components/demo/ShopSelect";
+import { UsualNote } from "@/components/demo/Suggestions";
+import { usualGroups } from "@/features/deliveries/suggest";
 import { Badge, Choice, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
 import { InfoTip } from "@/components/help/InfoTip";
+import { DayReport } from "@/components/demo/DayReport";
 import { buttonClass } from "@/components/ui/Button";
 import { destinationName } from "@/features/deliveries/logic";
 import { actions, triggers } from "@/features/pickups/config";
 import { attemptTitle } from "@/features/pickups/files";
 import { Assignments } from "@/components/assign/Assignments";
 import { dayText, daysBetween, nextAction, nowIso, openRequests, orderById, orderStatus, personName, quantities, shopById, stats, statusLabels, time, tray, visitGroup, warnings, type OrderStatus } from "@/features/pickups/logic";
-import { assignedVisits, changeCrews, reorganizeVisits, moveVisits, openVisits, cancelVisit, createVisit, reassignVisit } from "@/features/pickups/planning";
+import { assignedVisits, changeCrews, reorganizeVisits, moveVisits, openVisits, cancelVisit, createVisit, prepareVisits, reassignVisit, workIndex } from "@/features/pickups/planning";
 import { keepGroup } from "@/features/deliveries/service";
 import { approveBatch, closeIncidents, retrySend } from "@/features/pickups/service";
 import { ResolveIncident } from "@/components/demo/ResolveIncident";
@@ -25,7 +28,7 @@ import { OrderDetail, PlanForm } from "./OrderDetail";
 import { OrderBadge, productText, Warnings } from "./parts";
 import { Requests, ReviewSection, toReview } from "./Review";
 
-type Section = "ordenes" | "asignaciones" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos";
+type Section = "ordenes" | "asignaciones" | "pendientes" | "permisos" | "revisar" | "visitas" | "envios" | "avisos" | "resumen";
 
 /** `embedded`: dentro del panel de la empresa, que tiene su propia pantalla de asignaciones. */
 export function CompanyView({ embedded = false, paused = false }: { embedded?: boolean; /** Funcionalidad desactivada: se consulta y se termina lo que hay, sin crear nada nuevo. */ paused?: boolean }) {
@@ -40,7 +43,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
   const order = open ? orderById(server, open) : undefined;
   const sections: { id: Section; label: string }[] = [
     { id: "ordenes", label: "Órdenes" }, { id: "pendientes", label: "Pendientes" }, { id: "permisos", label: `Permisos${permits ? ` (${permits})` : ""}` }, { id: "revisar", label: `Por revisar${review ? ` (${review})` : ""}` },
-    { id: "visitas", label: "Visitas" }, ...(embedded ? [] : [{ id: "asignaciones" as const, label: "Asignaciones" }]), { id: "envios", label: "Envíos" }, { id: "avisos", label: "Avisos y reglas" },
+    { id: "visitas", label: "Visitas" }, ...(embedded ? [] : [{ id: "asignaciones" as const, label: "Asignaciones" }]), { id: "envios", label: "Envíos" }, { id: "avisos", label: "Avisos y reglas" }, ...(embedded ? [] : [{ id: "resumen" as const, label: "Resumen del día" }]),
   ];
   const finish = (text: string) => { setSheet(undefined); setMessage(text); };
   return (
@@ -64,6 +67,7 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
       {section === "permisos" && <Requests />}
       {section === "revisar" && <ReviewSection />}
       {section === "visitas" && <VisitsSection />}
+      {section === "resumen" && <DayReport data={server.deliveries} config={config.shared} pickups={{ data: server, config }} both={{ entregas: config.modules.entregas || server.visits.some((v) => v.stopId), recogidas: true }} />}
       {section === "asignaciones" && <PickupAssignments />}
       {section === "envios" && <SendsSection />}
       {section === "avisos" && <AlertsSection />}
@@ -150,11 +154,17 @@ function TraySection({ onOpen }: { onOpen: (id: string) => void }) {
 /** Las asignaciones de toda la empresa: sirven a la vez a entregas y recogidas. */
 export function PickupAssignments() {
   const { server, config, office } = usePickups();
+  const agenda = useMemo(() => {
+    const busy = workIndex(server);
+    const names = new Map(server.deliveries.establishments.map((e) => [e.id, e.name]));
+    return server.visits.filter((v) => v.status !== "cancelada").map((v) => ({ id: v.id, name: names.get(v.shopId) ?? "—", shopId: v.shopId, date: v.date, order: v.order, assigned: v.assigned, org: v.org, open: busy(v) }));
+  }, [server]);
   return (
     <Assignments data={server.deliveries} config={config.shared} word="visita" office={(change) => office((d) => changeCrews(d, change))}
       work={(id, date) => openVisits(server, config, id, date).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date, shopId: v.shopId }))} past={server.visits}
       onMove={(from, to, date, only) => office((d) => moveVisits(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => reassignVisit(d, config, id, to, nowIso(d.today)))}
       assigned={assignedVisits(server, config).map((v) => ({ id: v.id, name: shopById(server, v.shopId).name, date: v.date, zone: shopById(server, v.shopId).zone, assigned: v.assigned, org: v.org }))}
+      agenda={agenda} onPrepare={(plan) => office((d) => prepareVisits(d, config, plan, nowIso(d.today)))}
       onReorganize={(moves) => office((d) => reorganizeVisits(d, config, moves, nowIso(d.today)))} />
   );
 }
@@ -164,7 +174,10 @@ function VisitsSection() {
   const { server, config, office } = usePickups();
   const unit = config.shared.assignBy;
   const groups = server.deliveries.groups[unit];
-  const [form, setForm] = useState({ shopId: "e1", date: server.today, groupId: "" });
+  const [form, setForm] = useState({ shopId: "e1", date: server.today, groupId: null as string | null });
+  const usual = useMemo(() => (config.shared.solo || config.shared.autoAssign ? undefined : usualGroups(server.deliveries, config.shared, server.visits)), [server, config]);
+  const proposed = usual?.(form.shopId);
+  const groupId = form.groupId ?? proposed?.groupId ?? "";
   const [text, setText] = useState("");
   const all = server.visits.filter((v) => v.date >= server.today).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
   const words = text.trim().toLowerCase();
@@ -174,9 +187,9 @@ function VisitsSection() {
     <div className="space-y-4">
       <Panel title="Añadir visita">
         <p className="mb-3 text-sm text-ink-500">Las órdenes que esperan la próxima visita a esa tienda se añaden solas. Si ya hay una visita ese día, se usa la misma.</p>
-        <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_10rem_auto]" onSubmit={(e) => { e.preventDefault(); office((d) => createVisit(d, config, { ...form, groupId: form.groupId || undefined }, nowIso(d.today))); }}>
+        <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_10rem_auto]" onSubmit={(e) => { e.preventDefault(); office((d) => createVisit(d, config, { ...form, groupId: groupId || undefined }, nowIso(d.today))); }}>
           <ShopSelect label="Tienda de la visita" shops={server.deliveries.establishments} value={form.shopId} onChange={(shopId) => setForm({ ...form, shopId })} />
-          {!config.shared.solo && <Field label="Quién va"><select className={inputClass} value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="">{config.shared.autoAssign ? "Según la zona" : "Sin asignar"}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+          {!config.shared.solo && <div><Field label="Quién va"><select className={inputClass} value={groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="">{config.shared.autoAssign ? "Según la zona" : "Sin asignar"}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>{proposed && groupId === proposed.groupId && <UsualNote why={proposed.why} />}</div>}
           <Field label="Día de la visita"><input type="date" min={server.today} required className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
           <button type="submit" className={buttonClass("primary", "md")}>Añadir</button>
         </form>

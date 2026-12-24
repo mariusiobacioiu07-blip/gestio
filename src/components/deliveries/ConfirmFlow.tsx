@@ -7,22 +7,23 @@ import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } fro
 import { buttonClass } from "@/components/ui/Button";
 import { failedOutcomes, groupOf, outcomes, rejectReasons, requirements, type ControlDetail, type RequirementId, usualNotes } from "@/features/deliveries/config";
 import { hasRecordBy } from "@/features/deliveries/discrepancies";
-import { docAmount, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
+import { docAmount, docRef, refWord, effectiveRequirements, missingRequirements, nowIso, outcomeFromLines, shopOf, uid, workerName } from "@/features/deliveries/logic";
 import { emptyEvidence } from "@/features/deliveries/seed";
 import { attemptNo } from "@/features/deliveries/custody";
 import { knownReceivers } from "@/features/deliveries/suggest";
 import { useDraft } from "@/features/common/drafts";
+import { Autosaved, Recovered } from "@/components/demo/Autosave";
 import { Suggestions } from "@/components/demo/Suggestions";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { deliveryPackage } from "@/features/goods/documents";
 import { deliveryRights } from "@/features/goods/goods";
 import { useDevice } from "@/features/deliveries/store";
-import type { Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason, Stop } from "@/features/deliveries/types";
+import type { Doc, Evidence, Line, LineResult, Outcome, PhotoKind, RejectReason, Stop } from "@/features/deliveries/types";
 
 type LineState = { rejected: number; counted: number; checked: boolean; reason?: RejectReason; note?: string; photo?: boolean; seen: boolean; condition?: LineResult["condition"] };
 const blank: LineState = { rejected: 0, counted: 0, checked: false, seen: false };
-type Draft = { reviewed: string[]; withTime: boolean; outcome: Outcome; reason: string; allReason?: RejectReason; state: Record<string, LineState>; evidence: Evidence; /** Los productos correctos se han confirmado de una vez. */ joint: boolean };
-const newDraft = (): Draft => ({ reviewed: [], withTime: true, outcome: "completa", reason: "", state: {}, evidence: emptyEvidence(), joint: false });
+type Draft = { reviewed: string[]; withTime: boolean; outcome: Outcome; reason: string; allReason?: RejectReason; state: Record<string, LineState>; evidence: Evidence; /** Una firma por documento, si la empresa no admite una conjunta. */ signs: Record<string, string | undefined>; /** Los productos correctos se han confirmado de una vez. */ joint: boolean };
+const newDraft = (): Draft => ({ reviewed: [], withTime: true, outcome: "completa", reason: "", state: {}, evidence: emptyEvidence(), signs: {}, joint: false });
 const photoFor: Partial<Record<PhotoKind, RequirementId>> = { albaran: "foto_albaran", factura: "foto_factura", mercancia: "foto_mercancia", extra: "varias_fotos" };
 
 function ReasonSelect({ value, onChange, label }: { value?: RejectReason; onChange: (v: RejectReason) => void; label: string }) {
@@ -41,9 +42,10 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   const seen = deliveryRights(config, "trabajador");
   const lines = docs.flatMap((d) => d.lines);
   const shop = shopOf(view, stop);
+  const word = refWord(config.confirmLevel);
   const receivers = knownReceivers(view, shop.id);
-  const draft = useDraft<Draft>(`entrega|${stop.id}|${actorId}|${docIds.join()}|${docIds.map((id) => attemptNo(stop, id)).join()}`, newDraft);
-  const { reviewed, withTime, outcome, reason, allReason, state, evidence, joint } = draft.value;
+  const draft = useDraft<Draft>(`entrega|${stop.id}|${actorId}|${view.today}|${docIds.join()}|${docIds.map((id) => attemptNo(stop, id)).join()}`, newDraft);
+  const { reviewed, withTime, outcome, reason, allReason, state, evidence, signs, joint } = draft.value;
   const update = (change: Partial<Draft>) => draft.set((d) => ({ ...d, ...change }));
   // Confirmadas de una vez, las unidades siguen a lo que se rechace; en cuanto se cuenta una a mano, mandan las manuales.
   const ok = (s: LineState, line: Line): LineState => ({ ...s, checked: true, seen: true, counted: line.qty - (outcome === "parcial" ? s.rejected : 0) });
@@ -70,9 +72,14 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
   });
   // Si una regla depende de la foto de la factura, se ofrece aunque no sea un requisito.
   if (group !== "fallida" && modes.foto_factura === "no" && config.rules.some((r) => r.active && r.trigger === "foto_factura")) modes.foto_factura = "opcional";
+  // Qué cubre cada firma. Con varios documentos se dice siempre y queda escrito en el registro.
+  const signRef = (doc: Doc) => docRef(doc, config.confirmLevel);
+  const signRefs = [...new Set(docs.map(signRef))];
+  const apart = !config.jointSign && signRefs.length > 1;
+  const signed = apart ? { ...evidence, signature: signRefs.every((r) => signs[r]) ? "todas" : undefined } : evidence;
   const scanIds = lines.filter((l) => delivered(l) > 0).map((l) => l.id);
 
-  const problems: string[] = missingRequirements(config, modes, evidence, scanIds).map((id) => requirements.find((r) => r.id === id)!.label);
+  const problems: string[] = missingRequirements(config, modes, signed, scanIds).map((id) => apart && id === "firma" ? `Firma de ${signRefs.filter((r) => !signs[r]).join(", ")}` : requirements.find((r) => r.id === id)!.label);
   if (outcome === "parcial") {
     if (!lines.some((l) => get(l.id).rejected > 0)) problems.push("Indica al menos una unidad rechazada");
     if (lines.some((l) => get(l.id).rejected > 0 && !get(l.id).reason)) problems.push("Motivo de cada rechazo");
@@ -116,7 +123,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           const told = outcome === "parcial" ? rejected > 0 || s.condition === "desperfecto" : outcome === "completa" && s.condition === "desperfecto";
           return { lineId: line.id, delivered: done, rejected, reason: rejected ? (outcome === "rechazada" ? allReason : s.reason) : undefined, note: told ? s.note : undefined, photo: told ? s.photo : undefined, condition: done > 0 ? s.condition : undefined };
         });
-        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: group === "fallida" ? reason.trim() || undefined : undefined, lines: results, by: actorId, at, evidence: record, joint: (joint && group !== "fallida" && outcome !== "rechazada" && wholesale) || undefined, attempt: attemptNo(stop, doc.id) || undefined };
+        return { docId: doc.id, batch, outcome: doc.lines.length ? outcomeFromLines(doc, results, outcome) : outcome, reason: group === "fallida" ? reason.trim() || undefined : undefined, lines: results, by: actorId, at, evidence: { ...record, ...(apart && shown("firma") ? { signature: signs[signRef(doc)] } : {}), covers: signRefs.length > 1 && shown("firma") ? (apart ? [signRef(doc)] : signRefs) : undefined }, joint: (joint && group !== "fallida" && outcome !== "rechazada" && wholesale) || undefined, attempt: attemptNo(stop, doc.id) || undefined };
       }),
     });
     draft.clear();
@@ -164,7 +171,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           {workerName(view, earlier[0].by)} ya lo ha registrado. Si coincide, se añadirán tus pruebas sin sumar cantidades. Si no, decidirá administración.
         </p>
       )}
-      {draft.recovered && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm">Sigues donde lo dejaste: no se ha borrado nada. <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={draft.restart}>Empezar de cero</button></p>}
+      <Recovered draft={draft} />
       <p className="text-sm text-ink-500">{docs.map((d) => d.invoiceRef).join(" · ")}</p>
       <MerchandiseButton pack={deliveryPackage(view, config, stop, "trabajador")} name={shop.name} />
       <div data-tour="resultado"><Panel>
@@ -275,7 +282,17 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
               {action(false, "Confirmar documento", () => note({ recognized: docs[0].invoiceRef }), ScanLine)}
             </div>
           ))}
-          {requirement("firma", <SignaturePad value={evidence.signature} onChange={(signature) => note({ signature })} />)}
+          {requirement("firma", apart ? (
+            <div className="space-y-3">
+              <p className="text-sm text-ink-500">La empresa pide una firma por documento.</p>
+              {signRefs.map((r) => <div key={r} role="group" aria-label={`Firma de ${r}`}><p className="mb-1 text-sm font-semibold">{word} {r}</p><SignaturePad value={signs[r]} onChange={(signature) => draft.set((d) => ({ ...d, signs: { ...d.signs, [r]: signature } }))} /></div>)}
+            </div>
+          ) : (
+            <>
+              {signRefs.length > 1 && <p className="mb-2 rounded-lg bg-brand-50 p-2 text-sm" data-tour="firma-cubre"><b>Una sola firma para {signRefs.length} documentos:</b> {signRefs.join(", ")}. Enséñaselos a quien firma.</p>}
+              <SignaturePad value={evidence.signature} onChange={(signature) => note({ signature })} />
+            </>
+          ))}
           {requirement("receptor", <><input className={inputClass} aria-label="Nombre del receptor" placeholder="Nombre de quien recibe" value={evidence.receiver ?? ""} onChange={(e) => note({ receiver: e.target.value })} />
             <Suggestions label="Quién recibió otras veces" items={receivers} value={evidence.receiver} onPick={(receiver) => note({ receiver })} /></>)}
           {requirement("pin", <Field label="PIN del cliente (ejemplo: 1234)"><input className={inputClass} inputMode="numeric" maxLength={4} value={evidence.pin ?? ""} onChange={(e) => note({ pin: e.target.value })} /></Field>)}
@@ -304,6 +321,7 @@ export function ConfirmFlow({ stop, docIds, actorId, onDone }: { stop: Stop; doc
           <b>{outcome === "rechazada" ? "Vas a registrar como rechazado" : "Vas a confirmar"}:</b> {count(lines.reduce((n, l) => n + (outcome === "rechazada" ? l.qty : delivered(l)), 0), "unidad", "unidades")} de {count(lines.length, "producto")}, {docs.map((d) => d.invoiceRef).join(", ")}{outcome === "parcial" && <>. Vuelven {count(lines.reduce((n, l) => n + get(l.id).rejected, 0), "unidad", "unidades")}</>}.
         </p>
       )}
+      <Autosaved draft={draft} pending="Hasta que confirmes, la entrega sigue pendiente." />
       <button type="button" data-tour="guardar" disabled={problems.length > 0} onClick={submit} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}>
         <Check className="size-6" aria-hidden="true" /> {group === "fallida" ? "Registrar resultado" : "Confirmar entrega"}
       </button>

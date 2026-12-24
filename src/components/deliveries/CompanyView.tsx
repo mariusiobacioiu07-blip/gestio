@@ -2,13 +2,20 @@
 
 import { count } from "@/features/common/text";
 import { FolderOpen, Mail, Plug, Plus, Search, Server, Trash2, Upload, Workflow } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge, Field, inputClass, Panel, Segmented, Sheet } from "@/components/demo/ui";
+import { Autosaved, Recovered } from "@/components/demo/Autosave";
+import { DayReport } from "@/components/demo/DayReport";
+import { PasteLines } from "@/components/demo/PasteLines";
+import { useDraft } from "@/features/common/drafts";
 import { usePager } from "@/components/demo/Pager";
 import { ShopSelect } from "@/components/demo/ShopSelect";
+import { UsualNote } from "@/components/demo/Suggestions";
 import { buttonClass } from "@/components/ui/Button";
 import { Assignments } from "@/components/assign/Assignments";
 import { crewOf, isDue, isUnassigned, moveWork, placeWork, reorganize, shifts, uses } from "@/features/deliveries/assign";
+import { prepareDay } from "@/features/deliveries/prepare";
+import { usualGroups } from "@/features/deliveries/suggest";
 import { destinations, fileKeys, unitName, type IntroMethod } from "@/features/deliveries/config";
 import { actionLabel, docStatus, filePath, hasQuickDoc, nowIso, quantities, ruleGroup, shopOf, statusLabels, stopFiles, stopStatus, time, triggerLabel, workerName, zones, type StopStatus } from "@/features/deliveries/logic";
 import { addDeliveries, autoAssign, closeIncidents, invoiceExists, sampleImport, type Draft } from "@/features/deliveries/service";
@@ -23,7 +30,7 @@ import { ResolveIncident } from "@/components/demo/ResolveIncident";
 import { DocBadge, StatusBadge } from "./StatusBadge";
 
 type Quick = "todas" | StopStatus | "incidencias" | "documentos" | "devoluciones";
-type Section = "entregas" | "asignaciones" | "discrepancias" | "envios" | "archivos" | "automatizaciones";
+type Section = "entregas" | "asignaciones" | "discrepancias" | "envios" | "archivos" | "automatizaciones" | "resumen";
 type Sort = "fecha" | "cliente" | "trabajador" | "vehiculo" | "grupo" | "estado";
 const noFilters = { text: "", worker: "", vehicle: "", group: "", date: "", shift: "", warehouse: "", branch: "", carrier: "", zone: "" };
 
@@ -165,12 +172,15 @@ export function CompanyView({ embedded = false, paused = false }: { embedded?: b
         { id: "envios", label: "Envíos" },
         { id: "archivos", label: "Archivos" },
         { id: "automatizaciones", label: "Reglas" },
+        ...(embedded ? [] : [{ id: "resumen" as const, label: "Resumen del día" }]),
       ]} /></div>
 
+      {section === "resumen" && <DayReport data={server} config={config} both={{ entregas: true, recogidas: false }} />}
       {section === "asignaciones" && <Assignments data={server} config={config} office={office} word="entrega"
         work={(id, date) => server.stops.filter((s) => (id ? !s.org && s.assigned[unit] === id : isUnassigned(server, config, s)) && s.docs.some((d) => !s.resolutions[d.id]) && (!date || isDue(server.today, date, s.date, true))).map((s) => ({ id: s.id, name: shop(s).name, date: s.date, shopId: s.establishmentId }))}
         onMove={(from, to, date, only) => office((d) => moveWork(d, config, from, to, nowIso(d.today), date, only))} onPlace={(id, to) => office((d) => placeWork(d, config, id, to, nowIso(d.today)))}
         assigned={server.stops.filter((s) => !isUnassigned(server, config, s) && s.docs.some((d) => !s.resolutions[d.id])).map((s) => ({ id: s.id, name: shop(s).name, date: s.date, zone: shop(s).zone, assigned: s.assigned, org: s.org }))}
+        agenda={server.stops.map((s) => ({ id: s.id, name: shop(s).name, shopId: s.establishmentId, date: s.date, order: s.order, assigned: s.assigned, org: s.org, open: s.docs.some((d) => !s.resolutions[d.id]) }))} onPrepare={(plan) => office((d) => prepareDay(d, config, plan, nowIso(d.today)))}
         onReorganize={(moves) => office((d) => reorganize(d, config, moves, nowIso(d.today)))} />}
       {section === "entregas" && (
         <>
@@ -418,14 +428,16 @@ function RulesSection() {
 
 function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const { server, config } = useDeliveries();
-  const [shopId, setShopId] = useState(server.establishments[0].id);
-  const [fresh, setFresh] = useState({ client: "", address: "" });
-  const [invoice, setInvoice] = useState("");
-  const [lines, setLines] = useState([{ name: "", qty: 1, price: 0 }]);
-  const [date, setDate] = useState(server.today);
-  const [groupId, setGroupId] = useState("");
+  const draft = useDraft(`alta-entrega|${server.today}`, () => ({ shopId: server.establishments[0].id, fresh: { client: "", address: "" }, invoice: "", lines: [{ name: "", qty: 1, price: 0 }], date: server.today, groupId: null as string | null }));
+  const { shopId, fresh, invoice, lines, date } = draft.value;
+  const set = (next: Partial<typeof draft.value>) => draft.set((d) => ({ ...d, ...next }));
+  const setLines = (next: typeof lines) => set({ lines: next });
   const unit = config.assignBy;
   const known = server.establishments.find((e) => e.id === shopId);
+  // Quién suele ir viene ya elegido y a la vista. Lo que elija la persona, aunque sea «Sin asignar», manda.
+  const usual = useMemo(() => (config.solo || config.autoAssign ? undefined : usualGroups(server, config)), [server, config]);
+  const proposed = known && usual?.(shopId);
+  const groupId = draft.value.groupId ?? proposed?.groupId ?? "";
   // Primero lo que ya se ha llevado a ese cliente.
   const products = [...new Set([...server.stops.filter((s) => s.establishmentId === shopId), ...server.stops.slice(0, 60)].flatMap((s) => s.docs.flatMap((d) => d.lines.map((l) => l.name))))].slice(0, 40);
   const client = known?.name ?? fresh.client;
@@ -434,15 +446,16 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
   const change = (i: number, patch: Partial<(typeof lines)[number]>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
 
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!repeated) onCreate({ client, address, invoiceRef: invoice, lines, date, groupId: groupId || undefined }); }}>
-      <ShopSelect label="Cliente" shops={server.establishments} value={shopId} onChange={setShopId} fresh="Cliente nuevo…" />
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (repeated) return; draft.clear(); onCreate({ client, address, invoiceRef: invoice, lines, date, groupId: groupId || undefined }); }}>
+      <Recovered draft={draft} />
+      <ShopSelect label="Cliente" shops={server.establishments} value={shopId} onChange={(shopId) => set({ shopId })} fresh="Cliente nuevo…" />
       {!known && (
         <div className="grid gap-2 sm:grid-cols-2">
-          <Field label="Nombre"><input required className={inputClass} value={fresh.client} onChange={(e) => setFresh({ ...fresh, client: e.target.value })} /></Field>
-          <Field label="Dirección"><input required className={inputClass} value={fresh.address} onChange={(e) => setFresh({ ...fresh, address: e.target.value })} /></Field>
+          <Field label="Nombre"><input required className={inputClass} value={fresh.client} onChange={(e) => set({ fresh: { ...fresh, client: e.target.value } })} /></Field>
+          <Field label="Dirección"><input required className={inputClass} value={fresh.address} onChange={(e) => set({ fresh: { ...fresh, address: e.target.value } })} /></Field>
         </div>
       )}
-      <Field label="Número de factura"><input required className={inputClass} placeholder="F-5001" value={invoice} onChange={(e) => setInvoice(e.target.value)} /></Field>
+      <Field label="Número de factura"><input required className={inputClass} placeholder="F-5001" value={invoice} onChange={(e) => set({ invoice: e.target.value })} /></Field>
       {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Esa factura ya existe.</p>}
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-ink-700">Productos</legend>
@@ -454,17 +467,21 @@ function NewDelivery({ onCreate }: { onCreate: (draft: Draft) => void }) {
             <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, n) => n !== i))} aria-label={`Quitar producto ${i + 1}`} className="grid size-11 place-items-center disabled:opacity-30"><Trash2 className="size-4" aria-hidden="true" /></button>
           </div>
         ))}
-        <button type="button" className={buttonClass("soft", "sm")} onClick={() => setLines([...lines, { name: "", qty: 1, price: 0 }])}>Añadir producto</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={buttonClass("soft", "sm")} onClick={() => setLines([...lines, { name: "", qty: 1, price: 0 }])}>Añadir producto</button>
+          <PasteLines known={products} onAdd={(pasted) => setLines([...lines.filter((l) => l.name.trim()), ...pasted.map((l) => ({ name: l.name, qty: l.qty, price: l.price ?? 0 }))])} />
+        </div>
       </fieldset>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Field label="Fecha"><input type="date" required className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        {!config.solo && <Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
-          <select className={inputClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+        <Field label="Fecha"><input type="date" required className={inputClass} value={date} onChange={(e) => set({ date: e.target.value })} /></Field>
+        {!config.solo && <div><Field label={`Asignar a (${unitName[unit].toLowerCase()})`}>
+          <select className={inputClass} value={groupId} onChange={(e) => set({ groupId: e.target.value })}>
             <option value="">{config.autoAssign ? "Según las reglas de zona" : "Sin asignar"}</option>
             {server.groups[unit].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
-        </Field>}
+        </Field>{proposed && groupId === proposed.groupId && <UsualNote why={proposed.why} />}</div>}
       </div>
+      <Autosaved draft={draft} pending="Hasta que la crees, no existe para nadie más." />
       <button type="submit" disabled={repeated} className={buttonClass("primary", "md", "w-full disabled:opacity-50")}>Crear entrega</button>
     </form>
   );

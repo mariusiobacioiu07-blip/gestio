@@ -8,6 +8,7 @@ import { PhotoThumb, SignaturePad } from "@/components/demo/Evidence";
 import { Badge, Choice, Field, inputClass, NumberStepper, Panel, Segmented } from "@/components/demo/ui";
 import { MerchandiseButton } from "@/components/goods/Merchandise";
 import { orderPackage } from "@/features/goods/documents";
+import { Autosaved, Recovered } from "@/components/demo/Autosave";
 import { useDraft } from "@/features/common/drafts";
 import { knownReceivers } from "@/features/deliveries/suggest";
 import { pickupRights } from "@/features/goods/goods";
@@ -20,15 +21,15 @@ import type { Attempt, AttemptEvidence, FailReason, Order, OrderLine, PickupData
 import { Conditions, productName } from "./parts";
 
 export type AttemptTarget = { order: Order; taskId: string; visitId: string };
-type LineState = { qty: number; serials: string[]; damaged: boolean };
+export type LineState = { qty: number; serials: string[]; damaged: boolean };
 
 const photoKinds = { foto_mercancia: ["mercancia", "Foto de la mercancía"], foto_sello: ["sello", "Foto del papel sellado"] } as const;
 
 /** Pruebas que pide la empresa para cada resultado, y la excepción razonada si alguna no se puede obtener. */
-function EvidenceFields({ config, group, evidence, set, conditionPhoto, receivers, ownSignature }: { /** Quién ha firmado antes en esta tienda. */ receivers: string[]; /** La firma que este repartidor ya ha hecho en esta visita. */ ownSignature?: string; config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
+export function EvidenceFields({ config, group, evidence, set, conditionPhoto, receivers, ownSignature }: { /** Quién ha firmado antes en esta tienda. */ receivers: string[]; /** La firma que este repartidor ya ha hecho en esta visita. */ ownSignature?: string; config: PickupConfig; group: ProofGroup; evidence: AttemptEvidence; set: (change: Partial<AttemptEvidence>) => void; conditionPhoto?: boolean }) {
   const modes = config.proofs[group];
   const missing = missingProofs(config, group, evidence);
-  const [excused, setExcused] = useState(false);
+  const [excused, setExcused] = useState(Boolean(evidence.exception));
   const reasons = useId();
   const mark = (id: keyof typeof modes) => (modes[id] === "obligatorio" ? " (obligatorio)" : "");
   const kinds = (["foto_mercancia", "foto_sello"] as const).filter((id) => modes[id] !== "no" || (id === "foto_mercancia" && conditionPhoto));
@@ -80,7 +81,7 @@ function EvidenceFields({ config, group, evidence, set, conditionPhoto, receiver
 }
 
 /** Lo que ya se sabe para no volver a escribirlo: quién firma en la tienda y la firma propia de esta misma visita. */
-function known(view: PickupData, target: AttemptTarget, member: string) {
+export function known(view: PickupData, target: { order: Order; visitId: string }, member: string) {
   const { order, visitId } = target;
   const attempts = view.orders.flatMap((o) => (o.shopId === order.shopId ? o.attempts : []));
   return {
@@ -89,25 +90,24 @@ function known(view: PickupData, target: AttemptTarget, member: string) {
     ownSignature: attempts.filter((a) => a.visitId === visitId && a.by === member && a.evidence.driverSignature).at(-1)?.evidence.driverSignature,
   };
 }
-const Recovered = ({ draft }: { draft: { recovered: boolean; restart: () => void } }) => draft.recovered && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm">Sigues donde lo dejaste: no se ha borrado nada. <button type="button" className="min-h-11 font-semibold text-brand-600 underline" onClick={draft.restart}>Empezar de cero</button></p>;
 
-const proofProblems = (config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence) => {
+export const proofProblems = (config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence) => {
   const missing = missingProofs(config, group, evidence);
   return missing.length && !evidence.exception?.reason.trim() ? [`Pruebas: ${proofNames(missing)}`] : [];
 };
 /** La excepción solo cuenta lo que de verdad sigue faltando al guardar. */
-function finalEvidence(config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence): AttemptEvidence {
+export function finalEvidence(config: PickupConfig, group: ProofGroup, evidence: AttemptEvidence): AttemptEvidence {
   const missing = missingProofs(config, group, evidence);
   return { ...evidence, exception: missing.length ? { missing, reason: evidence.exception!.reason.trim() } : undefined };
 }
 
-function Problems({ list }: { list: string[] }) {
+export function Problems({ list }: { list: string[] }) {
   if (!list.length) return null;
   return <div className="rounded-xl bg-mist p-3 text-sm" role="status"><p className="font-bold">Antes de guardar:</p><ul className="list-disc pl-5">{list.map((p) => <li key={p}>{p}</li>)}</ul></div>;
 }
 
 /** Qué unidades se llevan: cantidad, serie y daños. */
-function LineFields({ order, line, state, set, needSerial, showModel, read, onTyping }: { showModel: boolean; /** Series del primer registro: esas unidades ya no figuran en la tienda. */ read: string[]; onTyping: (on: boolean) => void; order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
+export function LineFields({ order, line, state, set, needSerial, showModel, read, onTyping }: { showModel: boolean; /** Series del primer registro: esas unidades ya no figuran en la tienda. */ read: string[]; onTyping: (on: boolean) => void; order: Order; line: OrderLine; state: LineState; set: (change: Partial<LineState>) => void; needSerial: boolean }) {
   const available = order.units.filter((u) => u.lineId === line.id && u.state === "tienda");
   const max = Math.max(available.length, state.qty);
   const known = [...available.map((u) => u.serial).filter((s): s is string => Boolean(s)), ...read];
@@ -140,7 +140,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
   const shopUnits = (id: string) => order.units.filter((u) => u.lineId === id && u.state === "tienda").length;
   // Al añadir un segundo registro, la mercancía ya no figura en la tienda: se parte de lo que dijo el primero.
   const before = order.attempts.find((a) => a.taskId === target.taskId);
-  const draft = useDraft<{ lines: Record<string, LineState>; checks: Record<string, string>; evidence: AttemptEvidence }>(`recogida|${target.taskId}|${member}|${order.attempts.length}`, () => ({
+  const draft = useDraft<{ lines: Record<string, LineState>; checks: Record<string, string>; evidence: AttemptEvidence }>(`recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({
     lines: Object.fromEntries(order.lines.map((l) => [l.id, { qty: shopUnits(l.id) + (before?.lines.find((x) => x.lineId === l.id)?.qty ?? 0), serials: [], damaged: false }])), checks: {}, evidence: emptyPickupEvidence(),
   }));
   const { lines, checks, evidence } = draft.value;
@@ -223,10 +223,11 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
         <>
           <EvidenceFields {...known(view, target, member)} config={config} group="retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} conditionPhoto={conditions.some((c) => c.id === "foto") || record.some((l) => l.damaged)} />
           <Problems list={problems} />
+          <Autosaved draft={draft} pending="Hasta que guardes la recogida, sigue pendiente." />
           <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar recogida</button>
         </>
       )}
-      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>{draft.kept ? "Volver y seguir después" : "Volver sin guardar"}</button>
     </>
   );
 }
@@ -234,7 +235,7 @@ export function PickForm({ target, member, onDone, onFail }: { target: AttemptTa
 export function FailForm({ target, member, onDone }: { target: AttemptTarget; member: string; onDone: (attempt?: Attempt) => void }) {
   const { view, config, enqueue } = usePickupDevice();
   const { order } = target;
-  const draft = useDraft<{ reason?: FailReason; detail: string; evidence: AttemptEvidence }>(`no-recogida|${target.taskId}|${member}|${order.attempts.length}`, () => ({ detail: "", evidence: emptyPickupEvidence() }));
+  const draft = useDraft<{ reason?: FailReason; detail: string; evidence: AttemptEvidence }>(`no-recogida|${order.id}|${member}|${view.today}|${order.attempts.length}`, () => ({ detail: "", evidence: emptyPickupEvidence() }));
   const { reason, detail, evidence } = draft.value;
   const setReason = (next: FailReason) => draft.set((d) => ({ ...d, reason: next }));
   const setDetail = (next: string) => draft.set((d) => ({ ...d, detail: next }));
@@ -267,8 +268,9 @@ export function FailForm({ target, member, onDone }: { target: AttemptTarget; me
       </Panel>
       <EvidenceFields {...known(view, target, member)} config={config} group="sin_retirada" evidence={evidence} set={(change) => setEvidence((e) => ({ ...e, ...change }))} />
       <Problems list={problems} />
+      <Autosaved draft={draft} pending="Hasta que guardes la visita, sigue pendiente." />
       <button type="button" data-tour="guardar" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={problems.length > 0} onClick={save}>Guardar visita</button>
-      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>Volver sin guardar</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone()}>{draft.kept ? "Volver y seguir después" : "Volver sin guardar"}</button>
       {reason === "cerrado" && <Badge tone="amber">Si está cerrado, marca que la firma no se puede obtener</Badge>}
     </>
   );

@@ -55,6 +55,7 @@ export function receipt(data: PickupData, order: Order, attempt: Attempt) {
     driverSignature: attempt.evidence.driverSignature,
     shopSignature: attempt.evidence.shopSignature,
     receiver: attempt.evidence.receiver,
+    covers: attempt.evidence.covers,
     stamped: attempt.evidence.photos.includes("sello"),
     exception: attempt.evidence.exception,
   };

@@ -10,8 +10,9 @@
 
 1. **Mejora mucho la excepción y la oficina.** Una entrega de 30 productos con uno mal pasa de 130 pulsaciones a 12. Con 292
    decisiones pendientes, la oficina resuelve 282 con 30 pulsaciones; las otras 10 son permisos y se deciden una a una.
-2. **El día sin problemas del repartidor no mejora: 77 pulsaciones antes y 77 después.** Recoger varias órdenes con un solo guardado
-   (M5) y terminar la visita al guardar lo último (M6) no se han hecho. La estimación de 64 sigue sin cumplirse.
+2. **El día sin problemas del repartidor baja de 77 pulsaciones a 60** (22 % menos), mejor que las 64 estimadas. Se ahorra en recoger
+   varias órdenes juntas, en no pulsar «Terminar visita» y en no volver atrás. **No se ha quitado ninguna comprobación:** las 28 pruebas
+   pasan a 26 porque tres firmas iguales del conductor son ahora una, que dice qué órdenes cubre.
 3. **Tres tareas cuestan más, a propósito:** cerrar una incidencia (ahora pide cómo se resolvió), finalizar la jornada con
    trabajo pendiente (ahora avisa) y asignar una sola visita (ahora se confirma).
 4. **Nada de esto demuestra la capacidad de un servicio real.** La empresa grande se simula entera en un navegador: sin servidor,
@@ -38,7 +39,16 @@ Las dos columnas están **medidas** con el mismo programa y las mismas reglas de
 | Recibir recogidas sin diferencias (A03) | 13 | **3** | «Ha llegado todo», un toque por vehículo |
 | Recibir lo que vuelve del reparto (A02) | 5 para 5 líneas | **2** para 9 líneas | No es la misma carga: ahora incluye lo no entregado |
 | 2.º registro del ayudante en una recogida (K02) | 7, 1 campo | **7, sin teclear** | El escáner ya funciona |
-| Jornada entera sin problemas (J01) | 77 | **77** | Sin mejora |
+| Jornada entera sin problemas (J01) | 77 | **60** | 5 visitas y 6 recogidas. Confirmaciones: de 16 a 9 |
+| La misma con la plantilla Esencial (J02) | 25 | **16** | 3 visitas, dos ya hechas |
+| Tres recogidas en la misma tienda (R02) | 20 | **11** | Una firma y un guardado |
+| Crear una entrega de 30 productos (C05) | 97, 61 campos | **9**, 2 campos | Pegando la lista. Si solo está en papel, hay que teclearla |
+| Crear una entrega de 3 productos (C04) | 16, 7 campos | **9**, 2 campos | Pegando la lista |
+| Añadir una visita futura (C19) | 8 | **6** | Quien suele ir viene propuesto |
+| Preparar el día con 30 visitas sin asignar | 61 (estimado) | **3** | Empresa grande. Por la bandeja son 5 |
+| Ver el resultado del día | No existía | **1** | Se calcula solo |
+| Posponer un aviso | No se podía | **3** | |
+| 3 facturas con una firma por documento | No se podía elegir | **9** | Solo si la empresa la exige. Con firma conjunta, 7 |
 | Entrega completa con atajos (T06) | 7 | **7** | Igual |
 | Asignar la visita que no tiene nadie (C11) | 3 | **4** | Un paso más: confirmar |
 | Cerrar una incidencia (C13) | 2 | **4**, 1 campo | Explica cómo se resolvió |
@@ -92,11 +102,49 @@ organiza por vehículos, y programar 80 recogidas creaba 80 visitas sin asignar,
 
 | Estado | Mejoras |
 |---|---|
-| Hecho | M0 (F1–F9), M1, M2, M3, M9, M10 |
-| En parte | M4: en la bandeja y en Asignaciones, no en el listado de Entregas · M7: recuerda la columna y propone quién va, no el remitente · M8: sugiere productos ya usados; falta repetir la última entrega y pegar una lista · M16: recuerda quién decide y quién recibe en ese navegador; la identidad real exige cuentas · M17: aviso de lo pendiente al terminar; falta el resumen del día |
-| Sin hacer | M5 (varias recogidas con un guardado; solo se reutiliza la firma propia dentro de la visita), M6, M11, M12, M13, M14, M15, M18. Posponer avisos (apartado 7) |
+| Hecho | M0 (F1–F9), M1, M2, M3, M5, M6, M9, M10, M17. Posponer avisos (apartado 7) |
+| Hecho de otra forma | M12: «Preparar el día» copia de otra jornada equipos, asignaciones y orden, con vista previa |
+| En parte | M4: en la bandeja y en Asignaciones, no en el listado de Entregas · M7: recuerda la columna y propone quién va, no el remitente · M8: sugiere productos ya usados y acepta listas pegadas; falta repetir la última entrega · M16: recuerda quién decide en ese navegador; la identidad real exige cuentas |
+| Sin hacer, y no se recomienda | M11, M13 y M15 (motivos debajo) |
+| Sin hacer, puede esperar | M14 (una sola vista para el autónomo) y M18 (ordenar arrastrando) |
 
-**Lo siguiente más útil:** M5 y M6, porque son lo único que reduce el día normal del repartidor, y pegar una lista de productos (M8).
+### Revisión de otras acciones repetitivas
+
+| Quién | Acción | Decisión |
+|---|---|---|
+| Trabajador | Buscar la siguiente recogida de la tienda | **Hecho:** «Siguiente recogida» o «Siguiente: confirmar la entrega» |
+| Trabajador | Contar al terminar el día qué ha hecho | **Hecho:** el resumen se calcula |
+| Trabajador | El ayudante firma lo mismo que su compañero (M11) | **No.** Sería una segunda prueba sin que nadie mire |
+| Trabajador | Escanear código y serie del mismo producto (M15) | **No.** Ya decide la empresa si pide una cosa, otra o las dos |
+| Administración | Elegir quién va al crear una entrega o una visita | **Hecho:** viene propuesto quien suele ir. Antes quedaba sin asignar y daba trabajo después |
+| Administración | Explicar cómo se cerró una incidencia | **Se mantiene a mano.** Una frase hecha se elegiría sin leer |
+| Administración | Aprobar permisos o elegir entre dos registros | **Nunca se automatiza** |
+| Empresario | Reunir los resultados | **Hecho:** «Resumen del día», con PDF |
+| Empresario | Preguntas de una respuesta que avancen solas (M13) | **No.** Se hace una vez y saltaría la explicación de cada opción |
+| Almacén | Confirmar lo que ha llegado | Ya era un toque por vehículo. **Sin cambios:** quitarlo sería dar por recibido lo que nadie ha visto |
+| Almacén | Segunda comprobación | **Sin cambios.** Su valor es que la haga otra persona |
+
+### «Repetir la última entrega»: propuesta sin implementar
+
+**Para qué serviría.** Para clientes que piden casi lo mismo cada semana y cuyo pedido no llega en un archivo. Se elegiría el cliente y
+se copiarían los productos de su última entrega. Quedarían por escribir el número de factura y las cantidades que cambien.
+
+**Cuánto ahorra.** Poco sobre lo que ya hay: pegar una lista son 9 pulsaciones y repetir serían unas 8 (**estimado**). La ventaja real es no
+necesitar la lista a mano. No sirve a quien importa sus facturas. **El riesgo** es enviar las cantidades de la semana pasada.
+
+**Cómo se evitarían las duplicidades:**
+
+1. No es una segunda copia de la entrega: es un formulario nuevo con los productos escritos. **Nunca copia** número de factura, pedido, albarán,
+   fecha, series, lotes, precios, fotos, firmas ni resultado.
+2. El número de factura queda vacío y es obligatorio. Gestio ya rechaza uno que exista.
+3. Si lo último **no se entregó o se entregó en parte**, no se ofrece repetir: se ofrece «Volver a entregar» esa misma factura. Es el caso más
+   peligroso, porque la mercancía ya está en el vehículo o en el almacén y se cargaría dos veces.
+4. Si el cliente ya tiene una entrega ese día, se enseña y hay que confirmar que es otra.
+5. Las cantidades copiadas se marcan «de la última vez» y hay que revisarlas antes de crear.
+6. Al crear se vacía el formulario, y pulsar dos veces crea una sola. Con varias oficinas a la vez, la clave única debe estar en el servidor.
+7. Queda escrito de qué entrega se copió.
+
+**Recomendación:** esperar. Solo compensa si una empresa real confirma que crea a mano entregas repetidas.
 
 ## 1. Conclusión
 

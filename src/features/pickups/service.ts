@@ -13,7 +13,7 @@ import { productInfo } from "../deliveries/products";
 import { decideDispute, openCancellation, recordAttempt } from "./attempts";
 import type { PickupConfig } from "./config";
 import { allRecords, edit, orderById, personName, quantities, returningFromDelivery, shopById, visitById, visitGroup } from "./logic";
-import { addVisitFor, finishVisit, linkWaiting } from "./planning";
+import { addVisitFor, closeIfDone, finishVisit, linkWaiting, reopenVisit } from "./planning";
 import type { CheckId, CheckMode, Destination, GoodsUnit, Measure, Order, PickupData, PickupOperation, PickupRequest } from "./types";
 import { close } from "./warehouse";
 
@@ -283,13 +283,25 @@ export function applyPickup(source: PickupData, config: PickupConfig, op: Pickup
         const stop = data.deliveries.stops.find((s) => s.docs.some((d) => d.id === doc));
         if (stop) addVisitFor(data, config, stop, at);
       }
+      const records = op.op.type === "resolve" ? op.op.resolutions : op.op.type === "add" ? Object.values(op.op.stop.resolutions) : [];
+      for (const stop of data.deliveries.stops.filter((s) => s.docs.some((d) => records.some((r) => r.docId === d.id)))) closeIfDone(data, config, data.visits.find((v) => v.stopId === stop.id && v.status === "prevista"), records[0], at);
       if (server) linkWaiting(data, at);
     });
   }
   return edit(source, (data) => {
     data.applied.push(op.id);
     if (op.type === "attempt") for (const attempt of op.attempts) recordAttempt(data, config, attempt, server, at);
-    if (op.type === "request") openRequest(data, config, op.request, at);
+    if (op.type === "attempt") for (const id of new Set(op.attempts.map((a) => a.visitId))) closeIfDone(data, config, visitById(data, id), op.attempts.at(-1)!, at);
+    if (op.type === "reopen") {
+      reopenVisit(data, visitById(data, op.visitId), op.by, at);
+      if (server) linkWaiting(data, at);
+    }
+    if (op.type === "request") {
+      // El compañero pidió permiso sin cobertura mientras se cerraba: queda algo pendiente, así que la visita sigue.
+      const visit = visitById(data, op.request.visitId);
+      if (visit?.autoClosed) reopenVisit(data, visit, op.request.by, at);
+      openRequest(data, config, op.request, at);
+    }
     if (op.type === "answer") {
       const request = data.requests.find((r) => r.id === op.requestId);
       if (request?.status === "informacion") {

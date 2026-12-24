@@ -217,7 +217,9 @@ export function stopFiles(data: Data, config: DeliveryConfig, stop: Stop): FileI
       const count = evidence.photos.filter((p) => p === kind).length;
       for (let i = 1; i <= count; i += 1) add(kind, `${refs}_${photoSlugs[kind]}${count > 1 ? `-${i}` : ""}`, "jpg");
     }
-    if (evidence.signature) add("firma", `${refs}_firma-receptor`, "png", evidence.signature);
+    // Con una firma por documento, cada una se guarda con el suyo.
+    const signed = new Map(list.filter((r) => r.evidence.signature).map((r) => [r.evidence.covers ? unique(r.evidence.covers) : refs, r.evidence.signature!]));
+    for (const [ref, signature] of signed) add("firma", `${ref}_firma-receptor`, "png", signature);
     if (evidence.docScanned) add("escaneo", `${refs}_documento-escaneado`, "pdf");
     docs.forEach((doc, i) => {
       for (const result of list[i].lines.filter((l) => l.photo && !l.rejected && l.condition === "desperfecto"))

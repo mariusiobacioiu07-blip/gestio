@@ -21,12 +21,18 @@ import { WorkerGoods } from "@/components/deliveries/Goods";
 import { PastAttempts } from "@/components/deliveries/PastAttempts";
 import { attemptTitle } from "@/features/pickups/files";
 import { allRecords, dayText, nowIso, orderById, personName, plural, returningFromDelivery, shopById, uid, visitById, visitGroup, worksOnVisit } from "@/features/pickups/logic";
-import { visitOrders } from "@/features/pickups/planning";
+import { visitOrders, visitPending } from "@/features/pickups/planning";
 import { DeliveriesBridge, PickupDevice, usePickupDevice, usePickups } from "@/features/pickups/store";
 import type { Attempt, Measure, Order, PickupData, PickupRequest, Visit } from "@/features/pickups/types";
 import { FailForm, PickForm, type AttemptTarget } from "./AttemptForm";
+import { JointPickForm } from "./JointPick";
 import { Conditions, OrderBadge, productText } from "./parts";
-import { AttemptDocuments } from "./Receipt";
+import { AttemptDocuments, JointReceipt } from "./Receipt";
+import { DayDetail } from "@/components/demo/DayReport";
+import { Autosaved, Recovered } from "@/components/demo/Autosave";
+import { useDraft, useStarted } from "@/features/common/drafts";
+import { daySummary, nothingYet } from "@/features/pickups/day";
+import { deliveryRights } from "@/features/goods/goods";
 
 /** `combined`: la empresa usa también Entregas, así que el móvil puede crear entregas nuevas. */
 export function WorkerView({ combined = false }: { combined?: boolean }) {
@@ -51,9 +57,11 @@ type Screen =
   | { name: "visit"; id: string }
   | { name: "deliver"; id: string }
   | { name: "pick" | "fail"; orderId: string; taskId: string; visitId: string }
+  | { name: "together"; id: string }
+  | { name: "summary" }
   | { name: "new" }
   | { name: "request"; id: string }
-  | { name: "document"; orderId: string; attemptId: string; visitId: string };
+  | { name: "document"; orderId: string; attemptId: string; visitId: string; /** Las demás que se guardaron con ella. */ more?: { orderId: string; attemptId: string }[] };
 
 const requestStatus = { pendiente: ["Esperando respuesta", "amber"], informacion: ["Piden información", "blue"], aprobada: ["Autorizada", "green"], rechazada: ["No autorizada", "red"] } as const;
 
@@ -65,6 +73,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
   const [screen, setScreen] = useState<Screen>({ name: "day" });
   const [day, setDay] = useState(data.today);
   const [toast, setToast] = useState("");
+  const started = useStarted();
   const go = (next: Screen) => { setScreen(next); setToast(""); };
 
   const date = config.shared.planByDate ? day : data.today;
@@ -88,7 +97,17 @@ function Phone({ title, member, combined }: { title: string; member: string; com
   };
   // Una visita terminada con facturas sin registrar sigue a medias: la mercancía continúa en reparto.
   const isDone = (v: Visit) => work(v).openDocs === 0 && (v.status === "terminada" || work(v).openOrders === 0);
-  const unfinished = own.filter((v) => v.date <= data.today && !isDone(v)).map((v) => { const { openDocs, openOrders } = work(v); return `${shopById(data, v.shopId).name}: ${[openDocs && count(openDocs, "factura"), openOrders && count(openOrders, "recogida")].filter(Boolean).join(" y ")}`; });
+  /** Empezado y guardado en el móvil, pero sin confirmar: no cuenta como hecho. */
+  const halfway = (v: Visit) => {
+    const { stop, orders } = work(v);
+    const mark = `${member}|${data.today}`;
+    return isDone(v) ? false : Boolean((stop && work(v).openDocs && started(`entrega|${stop.id}|${mark}`)) || started(`recogidas|${v.id}|${mark}`) || orders.some((o) => o.task?.visitId === v.id && (started(`recogida|${o.id}|${mark}`) || started(`no-recogida|${o.id}|${mark}`))));
+  };
+  const unfinished = own.filter((v) => v.date <= data.today && !isDone(v)).map((v) => { const { openDocs, openOrders } = work(v); return `${shopById(data, v.shopId).name}${halfway(v) ? " (empezada, sin guardar)" : ""}: ${[openDocs && count(openDocs, "factura"), openOrders && count(openOrders, "recogida")].filter(Boolean).join(" y ")}`; });
+  const saved = device.online ? "Guardado. Se está enviando a la oficina." : "Guardado en este móvil. La oficina todavía no lo ve.";
+  /** ¿Queda algo en la visita, aparte de lo que se acaba de guardar? */
+  const closes = (v: Visit, now: { docs?: boolean; orders?: string[] }) =>
+    config.shared.autoClose && v.date === data.today && !visitPending({ ...data, orders: data.orders.filter((o) => !now.orders?.includes(o.id)), deliveries: now.docs ? { ...data.deliveries, stops: data.deliveries.stops.filter((s) => s.id !== v.stopId) } : data.deliveries }, v).length;
   const requests = data.requests.filter((r) => r.by === member && r.at.slice(0, 10) === data.today);
 
   let content: React.ReactNode;
@@ -105,7 +124,8 @@ function Phone({ title, member, combined }: { title: string; member: string; com
           <p>{shop.address}</p>
           <p className="text-sm text-ink-500">Teléfono ficticio: {shop.phone}</p>
           {shop.notes && <p className="mt-2 rounded-xl bg-brand-50 p-3 text-sm">{shop.notes}</p>}
-          {ended && <p className="mt-2 text-sm font-semibold">Visita terminada a las {visit.leftAt?.slice(11, 16)}.</p>}
+          {ended && <p className="mt-2 text-sm font-semibold">{visit.autoClosed ? "Todo registrado. La visita se ha cerrado sola" : "Visita terminada"} a las {visit.leftAt?.slice(11, 16)}.</p>}
+          {ended && visit.date === data.today && <button type="button" data-tour="reabrir" className={buttonClass("outline", "sm", "mt-2")} onClick={() => { enqueue({ type: "reopen", visitId: visit.id, by: member, label: `Sigo en ${shop.name}` }); setToast("La visita vuelve a estar abierta"); }}>Sigo aquí: volver a abrirla</button>}
         </Panel>
         {stop && loadNotice(data.deliveries, config.shared, stop) && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{loadNotice(data.deliveries, config.shared, stop)}</p>}
         {stop && <PastAttempts data={data.deliveries} stop={stop} />}
@@ -118,6 +138,12 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         )}
         {(config.modules.recogidas || orders.length > 0) && <h3 className="px-1 text-lg font-extrabold">Recogidas</h3>}
         {!orders.length && config.modules.recogidas && <p className="rounded-xl bg-white p-3 text-sm shadow-card">No hay recogidas en esta visita.</p>}
+        {config.jointPickups && !ended && visit.date === data.today && left.length > 1 && (
+          <div className="space-y-2 rounded-2xl bg-brand-50 p-4">
+            <p className="text-sm"><b>{left.length} recogidas en esta tienda.</b> Compruébalas y guárdalas de una vez, con una sola firma.</p>
+            <button type="button" data-tour="recoger-juntas" className={buttonClass("primary", "md", "w-full")} onClick={() => go({ name: "together", id: visit.id })}>Recoger las {left.length} juntas</button>
+          </div>
+        )}
         {orders.map((order) => <OrderCard key={order.id} data={data} visit={visit} order={order} member={member} go={go} />)}
         {config.modules.recogidas && config.unplanned !== "prohibido" && !ended && (
           <button type="button" data-tour="solicitar" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "request", id: visit.id })}><PackagePlus className="size-5" aria-hidden="true" /> Solicitar otra recogida</button>
@@ -136,13 +162,37 @@ function Phone({ title, member, combined }: { title: string; member: string; com
   } else if (screen.name === "deliver") {
     const visit = visitById(data, screen.id)!;
     const stop = data.deliveries.stops.find((s) => s.id === visit.stopId)!;
-    content = <ConfirmFlow stop={stop} docIds={stop.docs.filter((d) => !stop.resolutions[d.id]).map((d) => d.id)} actorId={member} onDone={(saved) => { go({ name: "visit", id: visit.id }); if (saved) setToast("Entrega registrada. Las recogidas no cambian."); }} />;
+    content = <ConfirmFlow stop={stop} docIds={stop.docs.filter((d) => !stop.resolutions[d.id]).map((d) => d.id)} actorId={member} onDone={(done) => {
+      const closed = done && closes(visit, { docs: true });
+      go(closed ? { name: "day" } : { name: "visit", id: visit.id });
+      if (done) setToast(closed ? "Entrega registrada. No quedaba nada más: visita cerrada." : "Entrega registrada. Las recogidas no cambian.");
+    }} />;
+  } else if (screen.name === "together") {
+    const visit = visitById(data, screen.id)!;
+    const list = data.orders.filter((o) => o.task?.visitId === visit.id);
+    content = list.length ? <JointPickForm visit={visit} orders={list} member={member} onDone={(attempts) => {
+      if (!attempts) return go({ name: "visit", id: visit.id });
+      const [first, ...more] = attempts.map((a) => ({ orderId: a.orderId, attemptId: a.id }));
+      go({ name: "document", ...first, visitId: visit.id, more });
+      setToast(saved);
+    }} /> : <><Back onClick={() => go({ name: "visit", id: visit.id })}>Volver a la visita</Back><p role="status" className="rounded-xl bg-white p-3 text-sm shadow-card">Ya no queda ninguna por recoger aquí.</p></>;
+  } else if (screen.name === "summary") {
+    const summary = daySummary(data.deliveries, config.shared, { date: data.today, member }, { data, config });
+    content = (
+      <>
+        <Back onClick={() => go({ name: "day" })}>Mi jornada</Back>
+        <h2 className="text-2xl font-extrabold">Resumen de hoy</h2>
+        <p className="text-sm text-ink-500">Se hace solo con lo que has registrado. La oficina ve lo mismo.</p>
+        {device.outbox.length > 0 && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{count(device.outbox.length, "registro")} sin enviar todavía: la oficina lo verá cuando haya cobertura.</p>}
+        <Panel><DayDetail summary={summary} both={{ entregas: config.modules.entregas || own.some((v) => v.stopId), recogidas: config.modules.recogidas }} names={deliveryRights(config.shared, "trabajador").has("productos")} /></Panel>
+      </>
+    );
   } else if ((screen.name === "pick" || screen.name === "fail") && orderById(data, screen.orderId)) {
     const target: AttemptTarget = { order: orderById(data, screen.orderId)!, taskId: screen.taskId, visitId: screen.visitId };
     const finish = (attempt?: Attempt) => {
       if (!attempt) return go({ name: "visit", id: screen.visitId });
       go({ name: "document", orderId: target.order.id, attemptId: attempt.id, visitId: screen.visitId });
-      setToast(device.online ? "Guardado. Se está enviando a la oficina." : "Guardado en este móvil. La oficina todavía no lo ve.");
+      setToast(saved);
     };
     const form = `${screen.name}-${screen.orderId}`;
     content = screen.name === "pick"
@@ -151,10 +201,17 @@ function Phone({ title, member, combined }: { title: string; member: string; com
   } else if (screen.name === "document") {
     const order = orderById(data, screen.orderId);
     const attempt = order && allRecords(order).find((a) => a.id === screen.attemptId);
+    const visit = visitById(data, screen.visitId);
+    const joint = [{ orderId: screen.orderId, attemptId: screen.attemptId }, ...(screen.more ?? [])].flatMap((x) => { const o = orderById(data, x.orderId); const a = o && allRecords(o).find((r) => r.id === x.attemptId); return o && a ? [{ order: o, attempt: a }] : []; });
+    // Lo siguiente de esta misma tienda, sin volver atrás a buscarlo.
+    const next = visit?.status === "prevista" && visit.date === data.today ? data.orders.find((o) => o.task?.visitId === visit.id) : undefined;
     content = (
       <>
-        <Back onClick={() => go({ name: "visit", id: screen.visitId })}>Volver a la visita</Back>
-        {order && attempt ? <div data-tour="justificante"><AttemptDocuments data={data} config={config} order={order} attempt={attempt} internal={false} /></div> : <p>Documento no disponible.</p>}
+        {visit?.autoClosed ? <Back onClick={() => go({ name: "day" })}>Mi jornada</Back> : <Back onClick={() => go({ name: "visit", id: screen.visitId })}>Volver a la visita</Back>}
+        {visit?.autoClosed && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-900">No quedaba nada más en esta tienda: la visita se ha cerrado sola.</p>}
+        {joint.length > 1 ? <div data-tour="justificante"><JointReceipt data={data} config={config} records={joint} /></div> : order && attempt ? <div data-tour="justificante"><AttemptDocuments data={data} config={config} order={order} attempt={attempt} internal={false} /></div> : <p>Documento no disponible.</p>}
+        {next && <button type="button" data-tour="siguiente" className={buttonClass("primary", "lg", "w-full max-sm:whitespace-normal")} onClick={() => go({ name: "pick", orderId: next.id, taskId: next.task!.id, visitId: screen.visitId })}>Siguiente recogida: {next.code}</button>}
+        {!next && visit && !visit.autoClosed && work(visit).openDocs > 0 && <button type="button" data-tour="siguiente" className={buttonClass("primary", "lg", "w-full")} onClick={() => go({ name: "deliver", id: visit.id })}>Siguiente: confirmar la entrega</button>}
       </>
     );
   } else if (screen.name === "new") {
@@ -164,6 +221,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
     content = <RequestForm visit={visit} member={member} onDone={(sent) => { go({ name: "visit", id: visit.id }); if (sent) setToast(config.unplanned === "permitido" ? "Orden creada. Ya puedes recogerla." : "Petición guardada. Sigue con la jornada mientras responden."); }} />;
   } else {
     const done = visits.filter(isDone).length;
+    const today = daySummary(data.deliveries, config.shared, { date: data.today, member }, { data, config });
     const free = config.shared.allowUnassigned ? data.visits.filter((v) => !visitGroup(data, config, v) && v.date === date && v.status === "prevista") : [];
     const move = (i: number, by: number) => {
       const ids = visits.map((v) => v.id);
@@ -202,7 +260,7 @@ function Phone({ title, member, combined }: { title: string; member: string; com
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight font-bold">{shop.name}</span>
                     <span className="block text-sm text-ink-500">{[v.date !== date && dayText(v.date), docs && `1 entrega (${count(docs, "factura")}, ${count(quantities(stop!).total, "unidad", "unidades")})`, orders.length && `${count(orders.length, "recogida")}`].filter(Boolean).join(" · ") || "Solo visita"}</span>
-                    <Badge tone={isDone(v) ? "green" : "blue"}>{isDone(v) ? "Hecha" : openOrders ? `${openOrders} por recoger` : "Pendiente"}</Badge>
+                    <Badge tone={isDone(v) ? "green" : halfway(v) ? "amber" : "blue"}>{isDone(v) ? "Hecha" : halfway(v) ? "A medias" : openOrders ? `${openOrders} por recoger` : "Pendiente"}</Badge>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-brand-600" aria-hidden="true" />
                 </button>
@@ -231,9 +289,10 @@ function Phone({ title, member, combined }: { title: string; member: string; com
         <RequestList list={requests} member={member} />
         <WorkerGoods member={member} />
         <History items={history.map((v) => { const { docs, openDocs, orders } = work(v); const made = orders.filter((o) => allRecords(o).some((a) => a.visitId === v.id)).length; return { id: v.id, date: v.date, title: shopById(data, v.shopId).name, detail: [docs > openDocs && `${count(docs - openDocs, "entrega")}`, made && count(made, "recogida registrada", "recogidas registradas")].filter(Boolean).join(" · ") || "Visita terminada" }; })} onOpen={(id) => go({ name: "visit", id })} />
+        {!nothingYet(today) && <button type="button" data-tour="ver-resumen" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "summary" })}>Ver el resumen de hoy</button>}
         {(crews.length > 0 || visits.some((v) => v.org)) && (
           <div data-tour="finalizar-jornada"><FinishButton label="Finalizar jornada" pending={unfinished} text="Lo pendiente no se pierde: la oficina lo verá para decidir qué se hace."
-            onFinish={() => { for (const g of workGroups(config.shared, memberJornadas(data.deliveries, config.shared, member), visits)) office({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); setToast("Jornada finalizada"); }} /></div>
+            onFinish={() => { for (const g of workGroups(config.shared, memberJornadas(data.deliveries, config.shared, member), visits)) office({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); go({ name: "summary" }); setToast("Jornada finalizada"); }} /></div>
         )}
       </>
     );
@@ -249,6 +308,8 @@ function Back({ onClick, children }: { onClick: () => void; children: React.Reac
 function OrderCard({ data, visit, order, member, go }: { data: PickupData; visit: Visit; order: Order; member: string; go: (screen: Screen) => void }) {
   const { config } = usePickupDevice();
   const attempt = order.attempts.find((a) => a.visitId === visit.id);
+  const started = useStarted();
+  const halfway = started(`recogida|${order.id}|${member}|${data.today}`) || started(`no-recogida|${order.id}|${member}|${data.today}`);
   const active = order.task?.visitId === visit.id && visit.status === "prevista" && visit.date === data.today;
   const mine = attempt && allRecords(order).some((a) => a.taskId === attempt.taskId && a.by === member);
   const open = (name: "pick" | "fail", taskId: string) => go({ name, orderId: order.id, taskId, visitId: visit.id });
@@ -256,7 +317,7 @@ function OrderCard({ data, visit, order, member, go }: { data: PickupData; visit
   const back = order.exchangeRef ? returningFromDelivery(data, order.shopId, order.lines[0].product, order.exchangeRef) : [];
   return (
     <section aria-label={`Orden ${order.code}`} data-tour="orden-movil" className="space-y-2 rounded-2xl bg-white p-4 shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold">{order.code}</h4>{attempt ? <Badge tone={attempt.outcome === "no_recogida" ? "amber" : "green"}>{attemptTitle(attempt)}</Badge> : <OrderBadge data={data} order={order} />}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold">{order.code}</h4>{attempt ? <Badge tone={attempt.outcome === "no_recogida" ? "amber" : "green"}>{attemptTitle(attempt)}</Badge> : active && halfway ? <Badge tone="amber">A medias, sin guardar</Badge> : <OrderBadge data={data} order={order} />}</div>
       <p className="font-semibold">{productText(order)}</p>
       <p className="text-sm text-ink-500">Motivo de la recogida: {order.reason}</p>
       {order.exchangeRef && <p className="text-sm"><Badge tone="blue">Intercambio con {order.exchangeRef}</Badge> Cada operación tiene su resultado.</p>}
@@ -266,14 +327,14 @@ function OrderCard({ data, visit, order, member, go }: { data: PickupData; visit
       <Merchandise pack={pack} name={order.code} plain />
       {active && (
         <div className="grid gap-2">
-          <button type="button" data-tour="recoger" className={buttonClass("primary", "md", "w-full")} onClick={() => open("pick", order.task!.id)}>Recoger<span className="sr-only"> {order.code}</span></button>
+          <button type="button" data-tour="recoger" className={buttonClass("primary", "md", "w-full")} onClick={() => open("pick", order.task!.id)}>{halfway ? "Seguir con la recogida" : "Recoger"}<span className="sr-only"> {order.code}</span></button>
           <button type="button" data-tour="no-recoger" className={buttonClass("outline", "md", "w-full")} onClick={() => open("fail", order.task!.id)}>No se ha podido recoger<span className="sr-only"> {order.code}</span></button>
         </div>
       )}
       {attempt && (
         <div className="grid gap-2">
           <button type="button" className={buttonClass("soft", "md", "w-full")} onClick={() => go({ name: "document", orderId: order.id, attemptId: attempt.id, visitId: visit.id })}><FileText className="size-5" aria-hidden="true" /> Ver documento<span className="sr-only"> de {order.code}</span></button>
-          {!mine && visit.status === "prevista" && (
+          {!mine && visit.date === data.today && (
             <details className="rounded-xl bg-mist p-3 text-sm">
               <summary className="cursor-pointer font-bold">Añadir mi registro<span className="sr-only"> de {order.code}</span></summary>
               <p className="my-2">{personName(data, attempt.by)} ya lo ha registrado. Si coincides se suman tus pruebas; si no, decide la oficina.</p>
@@ -320,7 +381,9 @@ function RequestItem({ request, member }: { request: PickupRequest; member: stri
 
 function RequestForm({ visit, member, onDone }: { visit: Visit; member: string; onDone: (sent: boolean) => void }) {
   const { view, config, enqueue } = usePickupDevice();
-  const [draft, setDraft] = useState({ product: "", model: "", qty: 1, measure: "ud" as Measure, reason: "", photo: false });
+  const form = useDraft(`solicitud|${visit.id}|${member}|${view.today}`, () => ({ product: "", model: "", qty: 1, measure: "ud" as Measure, reason: "", photo: false }));
+  const draft = form.value;
+  const setDraft = (next: typeof draft) => form.set(() => next);
   const back = returningFromDelivery(view, visit.shopId, draft.product);
   const ready = draft.product.trim() && draft.reason.trim();
   const request: () => PickupRequest = () => ({
@@ -329,6 +392,7 @@ function RequestForm({ visit, member, onDone }: { visit: Visit; member: string; 
   });
   return (
     <>
+      <Recovered draft={form} />
       <Panel title="Solicitar otra recogida" action={<InfoTip id="recogidas.imprevistas" />}>
         <p className="mb-3 text-sm text-ink-500">{shopById(view, visit.shopId).name}. {config.unplanned === "permitido" ? "La empresa te permite crearla directamente." : "Alguien tiene que autorizarla antes de que te la lleves. Si no contestan, no está autorizada."}</p>
         <div className="space-y-3" data-tour="formulario-solicitud">
@@ -341,8 +405,9 @@ function RequestForm({ visit, member, onDone }: { visit: Visit; member: string; 
         </div>
         {back.length > 0 && <p className="mt-2 rounded-xl bg-amber-50 p-2 text-sm">Ese producto ya vuelve al almacén por un rechazo de la entrega. Pídelo solo si es otra unidad.</p>}
       </Panel>
-      <button type="button" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={!ready} onClick={() => { enqueue({ type: "request", request: request(), label: `Solicitud · ${draft.product.trim()}` }); onDone(true); }}>{config.unplanned === "permitido" ? "Crear orden" : "Pedir permiso"}</button>
-      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone(false)}>Volver sin guardar</button>
+      <Autosaved draft={form} pending="Hasta que la envíes, la oficina no la ve." />
+      <button type="button" className={buttonClass("primary", "lg", "w-full disabled:opacity-50")} disabled={!ready} onClick={() => { enqueue({ type: "request", request: request(), label: `Solicitud · ${draft.product.trim()}` }); form.clear(); onDone(true); }}>{config.unplanned === "permitido" ? "Crear orden" : "Pedir permiso"}</button>
+      <button type="button" data-tour="volver-movil" className={buttonClass("outline", "md", "w-full")} onClick={() => onDone(false)}>{form.kept ? "Volver y seguir después" : "Volver sin guardar"}</button>
     </>
   );
 }

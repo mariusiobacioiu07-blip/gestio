@@ -1,6 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
+import { coverText, listed } from "@/features/common/text";
 import { useState } from "react";
 import { PhotoThumb, Signature } from "@/components/demo/Evidence";
 import { Badge, Segmented } from "@/components/demo/ui";
@@ -13,6 +14,26 @@ import type { Attempt, Order, PickupData } from "@/features/pickups/types";
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="flex flex-wrap justify-between gap-x-3 border-b border-line py-1.5"><dt className="text-ink-500">{label}</dt><dd className="font-semibold">{children}</dd></div>;
 }
+
+type Copy = ReturnType<typeof receipt>;
+const Goods = ({ lines }: { lines: Copy["lines"] }) => (
+  <ul className="mt-1 space-y-1">
+    {lines.map((l) => (
+      <li key={l.product}>{amount(l.qty, l.measure)} · {l.product}{l.model && ` (${l.model})`}{l.serials.length > 0 && <span className="block text-ink-500">Serie: {l.serials.join(", ")}</span>}{l.damaged && <span className="block font-semibold text-amber-800">Se retira con daños visibles</span>}</li>
+    ))}
+  </ul>
+);
+const Signatures = ({ r }: { r: Copy }) => (
+  <>
+    <div className="mt-3 flex flex-wrap gap-4">
+      {r.driverSignature && <figure><Signature value={r.driverSignature} /><figcaption className="text-xs text-ink-500">Firma del repartidor</figcaption></figure>}
+      {r.shopSignature && <figure><Signature value={r.shopSignature} /><figcaption className="text-xs text-ink-500">Firma del comercio{r.receiver && ` · ${r.receiver}`}</figcaption></figure>}
+      {r.stamped && <PhotoThumb kind="sello" />}
+    </div>
+    {r.exception && <p className="mt-2 rounded-lg bg-amber-50 p-2">Sin {proofNames(r.exception.missing)}: {r.exception.reason}</p>}
+    {r.covers && <p className="mt-2 rounded-lg bg-brand-50 p-2 font-semibold">{coverText(r.covers)}.</p>}
+  </>
+);
 
 /** Copia para la tienda. Con retirada acredita la mercancía; sin ella, solo la visita. */
 export function ReceiptPaper({ data, order, attempt }: { data: PickupData; order: Order; attempt: Attempt }) {
@@ -33,23 +54,14 @@ export function ReceiptPaper({ data, order, attempt }: { data: PickupData; order
       {goods ? (
         <>
           <p className="mt-3 font-bold">Mercancía retirada</p>
-          <ul className="mt-1 space-y-1">
-            {r.lines.map((l) => (
-              <li key={l.product}>{amount(l.qty, l.measure)} · {l.product}{l.model && ` (${l.model})`}{l.serials.length > 0 && <span className="block text-ink-500">Serie: {l.serials.join(", ")}</span>}{l.damaged && <span className="block font-semibold text-amber-800">Se retira con daños visibles</span>}</li>
-            ))}
-          </ul>
+          <Goods lines={r.lines} />
         </>
       ) : (
         <p className="mt-3 rounded-lg bg-mist p-2"><b>No se ha retirado ninguna mercancía.</b><br />Motivo: {r.reason}{r.detail && `. ${r.detail}`}</p>
       )}
       {r.notes && <p className="mt-2"><b>Observaciones de la tienda:</b> {r.notes}</p>}
       {r.suggestedDate && <p className="mt-2"><b>Fecha sugerida por la tienda:</b> {dayText(r.suggestedDate)}</p>}
-      <div className="mt-3 flex flex-wrap gap-4">
-        {r.driverSignature && <figure><Signature value={r.driverSignature} /><figcaption className="text-xs text-ink-500">Firma del repartidor</figcaption></figure>}
-        {r.shopSignature && <figure><Signature value={r.shopSignature} /><figcaption className="text-xs text-ink-500">Firma del comercio{r.receiver && ` · ${r.receiver}`}</figcaption></figure>}
-        {r.stamped && <PhotoThumb kind="sello" />}
-      </div>
-      {r.exception && <p className="mt-2 rounded-lg bg-amber-50 p-2">Sin {proofNames(r.exception.missing)}: {r.exception.reason}</p>}
+      <Signatures r={r} />
     </article>
   );
 }
@@ -74,10 +86,59 @@ function DemoQr() {
   );
 }
 
+/** Formas de dar la copia a la tienda que ha elegido la empresa. */
+function CopyButtons({ config }: { config: PickupConfig }) {
+  const [used, setUsed] = useState<ReceiptChannel>();
+  return config.receipts.length > 0 ? (
+    <div>
+      <p className="mb-1 text-sm font-semibold">Entregar la copia (simulado)</p>
+      <div className="flex flex-wrap gap-2">
+        {receiptChannels.filter((c) => config.receipts.includes(c.id)).map((c) => (
+          <button key={c.id} type="button" className={buttonClass("soft", "sm")} onClick={() => setUsed(c.id)}>{c.id === "papel" && <Printer className="size-4" aria-hidden="true" />}{buttons[c.id]}</button>
+        ))}
+      </div>
+      {used && <p role="status" className="mt-2 text-sm text-ink-700">{done[used]}</p>}
+      {used === "qr" && <DemoQr />}
+    </div>
+  ) : <p className="text-sm text-ink-500">La empresa no ha elegido ningún canal para entregar la copia.</p>;
+}
+
+/** Un solo papel para varias recogidas guardadas a la vez. Cada una conserva además su justificante. */
+export function JointReceipt({ data, config, records }: { data: PickupData; config: PickupConfig; records: { order: Order; attempt: Attempt }[] }) {
+  const list = records.map(({ order, attempt }) => ({ order, attempt, r: receipt(data, order, attempt) }));
+  const { r } = list[0];
+  return (
+    <div className="space-y-3">
+      <article aria-label="Justificante conjunto de recogida" className="rounded-lg border border-line bg-white p-4 text-sm shadow-card">
+        <p className="text-xs font-bold tracking-wide text-ink-500 uppercase">Documento de ejemplo, sin validez</p>
+        <h2 className="mt-1 text-lg font-extrabold">Justificante conjunto de recogida</h2>
+        <dl className="mt-2">
+          <Row label="Órdenes">{listed(list.map((x) => x.r.code))}</Row>
+          <Row label="Fecha y hora">{dayText(r.at)} · {time(r.at)}</Row>
+          <Row label="Establecimiento">{r.shop}</Row>
+          <Row label="Repartidor">{r.worker}</Row>
+        </dl>
+        {list.map(({ order, attempt, r: own }) => (
+          <section key={order.id} className="mt-3">
+            <h3 className="font-bold">{own.code}{own.externalRef && ` · ${own.externalRef}`}{attempt.outcome === "parcial" && " · parcial"}</h3>
+            <Goods lines={own.lines} />
+          </section>
+        ))}
+        {r.notes && <p className="mt-2"><b>Observaciones de la tienda:</b> {r.notes}</p>}
+        <Signatures r={r} />
+      </article>
+      <CopyButtons config={config} />
+      <details className="rounded-2xl bg-white p-3 shadow-card">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">Justificante de cada orden</summary>
+        <div className="space-y-3 pt-2">{list.map(({ order, attempt }) => <ReceiptPaper key={order.id} data={data} order={order} attempt={attempt} />)}</div>
+      </details>
+    </div>
+  );
+}
+
 /** Documentos de un intento: la copia de la tienda y, para la empresa, el expediente completo. */
 export function AttemptDocuments({ data, config, order, attempt, internal }: { data: PickupData; config: PickupConfig; order: Order; attempt: Attempt; internal: boolean }) {
   const [view, setView] = useState<"tienda" | "interno">("tienda");
-  const [used, setUsed] = useState<ReceiptChannel>();
   const records = [attempt, ...(attempt.extras ?? [])];
   return (
     <div className="space-y-3">
@@ -85,18 +146,7 @@ export function AttemptDocuments({ data, config, order, attempt, internal }: { d
       {view === "tienda" ? (
         <>
           <ReceiptPaper data={data} order={order} attempt={attempt} />
-          {config.receipts.length > 0 ? (
-            <div>
-              <p className="mb-1 text-sm font-semibold">Entregar la copia (simulado)</p>
-              <div className="flex flex-wrap gap-2">
-                {receiptChannels.filter((c) => config.receipts.includes(c.id)).map((c) => (
-                  <button key={c.id} type="button" className={buttonClass("soft", "sm")} onClick={() => setUsed(c.id)}>{c.id === "papel" && <Printer className="size-4" aria-hidden="true" />}{buttons[c.id]}</button>
-                ))}
-              </div>
-              {used && <p role="status" className="mt-2 text-sm text-ink-700">{done[used]}</p>}
-              {used === "qr" && <DemoQr />}
-            </div>
-          ) : <p className="text-sm text-ink-500">La empresa no ha elegido ningún canal para entregar la copia.</p>}
+          <CopyButtons config={config} />
         </>
       ) : (
         <div className="space-y-3 text-sm">

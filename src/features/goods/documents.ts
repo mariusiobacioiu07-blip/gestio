@@ -3,6 +3,7 @@
  * enseña la ficha digital. Cuando un original lleva algo que esa persona no puede ver, no se entrega: se crea
  * otra versión a partir de los datos ya filtrados, así que lo oculto no está ni en pantalla ni en la descarga.
  */
+import { coverText } from "../common/text";
 import { workerRights, outcomes, type DeliveryConfig } from "../deliveries/config";
 import { isDisputed } from "../deliveries/discrepancies";
 import { shopOf, slug, time, workerName } from "../deliveries/logic";
@@ -98,7 +99,7 @@ export function deliveryPackage(data: Data, config: DeliveryConfig, stop: Stop, 
     return { id: `${stop.id}-comprobante-${docs[0].id}`, kind: "comprobante", number, title: `Comprobante ${number}`, origin: "gestio", format: "pdf", docIds: docs.map((d) => d.id), file: `comprobante_${docs.map((d) => d.invoiceRef).join("_")}.pdf`,
       pages: compose({
         issuer: own, title: "Comprobante de entrega", number, kindNote: "Generado por Gestio al registrar la entrega",
-        meta: [["Cliente", shop.name], ["Dirección", shop.address], ["Resultado", results], ...(r.evidence.noTime ? [] : [["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`] as [string, string]]), ["Registrado por", workerName(data, r.by)], ...(r.evidence.receiver ? [["Recibe", r.evidence.receiver] as [string, string]] : [])],
+        meta: [["Cliente", shop.name], ["Dirección", shop.address], ["Resultado", results], ...(r.evidence.noTime ? [] : [["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`] as [string, string]]), ["Registrado por", workerName(data, r.by)], ...(r.evidence.signature && r.evidence.covers ? [["Firma", r.evidence.covers.length > 1 ? coverText(r.evidence.covers) : docs.length > 1 ? "Una por documento" : coverText(r.evidence.covers)] as [string, string]] : []), ...(r.evidence.receiver ? [["Recibe", r.evidence.receiver] as [string, string]] : [])],
         items: items(linesOf(goods, docs, false)).map((i) => ({ ...i, note: undefined, description: undefined })), detail: outcomeText, empty: nothing(goods), sections: [{ title: "Anotado al entregar", lines: [r.reason, r.evidence.notes].filter((x): x is string => Boolean(x)) }],
       }) };
   });
@@ -139,7 +140,7 @@ export function orderPackage(data: PickupData, config: PickupConfig, order: Orde
     const moved = r.lines.map((l) => [`${amount(l.qty, l.measure)} · ${l.product}`, l.model && rights.has("modelos") && `modelo ${l.model}`, l.serials.length && rights.has("series") && `serie ${l.serials.join(", ")}`, l.damaged && "con daños"].filter(Boolean).join(", "));
     return { id: `${order.id}-comprobante-${a.id}`, kind: "comprobante", number: `${order.code}-${i + 1}`, title: `${r.title} · intento ${i + 1}`, origin: "gestio", format: "pdf", docIds: [order.id], file: `${slug(order.code)}_intento-${i + 1}.pdf`,
       pages: compose({ issuer: own, title: r.title, number: `${order.code} · intento ${i + 1}`, kindNote: "Generado por Gestio al registrar la visita",
-        meta: [["Tienda", r.shop], ["Dirección", r.address], ["Resultado", attemptTitle(a)], ["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`], ["Registrado por", r.worker], ...(r.receiver ? [["Atendió", r.receiver] as [string, string]] : [])],
+        meta: [["Tienda", r.shop], ["Dirección", r.address], ["Resultado", attemptTitle(a)], ["Fecha y hora", `${dayText(r.at)} a las ${time(r.at)}`], ["Registrado por", r.worker], ...(r.covers ? [["Firma", coverText(r.covers)] as [string, string]] : []), ...(r.receiver ? [["Atendió", r.receiver] as [string, string]] : [])],
         items: [], empty: moved.length ? moved.join(". ") : "No se retiró nada en esta visita.", sections: [{ title: "Anotado en la visita", lines: [r.detail, r.notes !== r.detail && r.notes].filter((x): x is string => Boolean(x)) }] }) };
   });
   return { goods, documents: [main, ...files, ...proofs], download: rights.has("descarga") };

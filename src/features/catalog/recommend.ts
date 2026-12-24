@@ -192,6 +192,9 @@ export function wishes(raw: Answers): Record<string, Wish> {
   if (!is("controlar", "series", "estado") && !fragile) w["control.conjunta"] = general("Agiliza las entregas en las que todo está bien.", "controlar");
   w["control.resto"] = general("Si algo falla, solo hay que tocar lo que falla.");
   w["seguimiento.vuelve"] = general("Es lo habitual: lo no entregado se descarga al volver. Cada caso se puede cambiar.");
+  w["control.firma"] = general("Quien recibe varios documentos firma una vez, y consta cuáles.");
+  w["seguimiento.cierre"] = general("Con todo registrado, cerrar la visita a mano no aporta nada.");
+  if (wantsPickups(a)) w["justificante.juntas"] = general("Si una tienda devuelve varias cosas, firma una sola vez.");
   w["seguimiento.todo"] = general("Descargar un vehículo completo es una pulsación. Las comprobaciones que exijas se mantienen.");
   for (const id of ["completo", "danos", "pruebas", "incidencias"]) w[`envio.${id}`] = general("Está preparada, pero no actúa: hoy no has activado el envío con condiciones.");
   const proof = (id: string, wish: Wish, undone: Value = "no"): void => { w[`prueba.${id}`] = { ...wish, scopes: { completa: wish.value, parcial: wish.value, fallida: undone } }; };

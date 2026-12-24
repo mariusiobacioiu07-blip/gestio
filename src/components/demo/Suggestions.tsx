@@ -10,3 +10,6 @@ export function Suggestions({ label, items, value, onPick }: { label: string; it
     </div>
   );
 }
+
+/** Aclara por qué viene ya elegida una jornada: es una propuesta y se puede cambiar antes de crear. */
+export const UsualNote = ({ why }: { why: "habitual" | "zona" }) => <span className="mt-1 block text-xs font-normal text-ink-700">{why === "habitual" ? "Propuesto: suele ir a este cliente." : "Propuesto: lleva su zona."} Puedes cambiarlo.</span>;

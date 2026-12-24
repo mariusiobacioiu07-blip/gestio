@@ -47,8 +47,23 @@ export const tips: Tip[] = [
   },
   {
     id: "comun.bandeja", title: "Necesita tu decisión", what: "Todo lo que está parado hasta que alguien de la oficina decide, de entregas y recogidas, en una sola lista.",
-    effects: [e("Prioridad", "«Urgente» tiene a alguien esperando o el trabajo de hoy sin hacer. «Hoy» frena algo. «Puede esperar» no."), e("Resolver", "Se decide aquí mismo. Es lo mismo que hacerlo en su apartado: no hay que repetirlo."), e("Elegir varios", "Solo se juntan los que admiten la misma decisión. Las discrepancias, los permisos y las anulaciones se miran uno a uno."), e("Avisos", "Informan, no detienen nada y no suman en el contador.")],
+    effects: [e("Prioridad", "«Urgente» tiene a alguien esperando o el trabajo de hoy sin hacer. «Hoy» frena algo. «Puede esperar» no."), e("Resolver", "Se decide aquí mismo. Es lo mismo que hacerlo en su apartado: no hay que repetirlo."), e("Elegir varios", "Solo se juntan los que admiten la misma decisión. Las discrepancias, los permisos y las anulaciones se miran uno a uno."), e("Avisos", "Informan, no detienen nada y no suman en el contador."), e("Dejar para otro día", "Solo lo que puede esperar. Vuelve ese día, o antes si cambia.")],
     examples: [s("Paquetería", "treinta visitas sin nadie se asignan de una vez a quien suele ir."), s("Bebidas", "se aprueban juntos los envíos que esperaban revisión.")], when: "Al empezar el día y cada vez que el contador de Inicio suba.",
+  },
+  {
+    id: "comun.preparar", title: "Preparar el día", what: "Reutiliza la organización de un día anterior para no volver a introducirla.",
+    effects: [e("Personas y vehículos", "Se copian solo para ese día. Lo que ya habías cambiado se respeta."), e("Sin asignar", "Se propone quien fue ese día a la misma tienda o, si no, quien suele ir."), e("Orden de las rutas", "Las tiendas van en el orden de aquel día. Las nuevas, al final."), e("Hasta que confirmas", "No cambia nada. Puedes quitar cualquiera de las tres partes.")],
+    examples: [s("Bebidas", "el martes se prepara como el martes pasado."), s("Paquetería", "mañana se trabaja con los mismos equipos que hoy.")], when: "Al dejar listo el día siguiente, si se parece a otro.",
+  },
+  {
+    id: "comun.resumen", title: "Resumen de la jornada", what: "Lo que se ha hecho y lo que falta, sin que nadie rellene un parte.",
+    effects: [e("De dónde sale", "De lo registrado. No se puede escribir encima."), e("Si llega algo tarde", "Se actualiza solo."), e("Sin registrar", "Lo que nadie ha hecho o confirmado. No se da por entregado."), e("Descargar PDF", "El mismo resumen, para archivarlo.")],
+    examples: [s("Muebles", "se ve que quedan dos mesas en el furgón."), s("Paquetería", "se compara lo hecho por cada ruta.")], when: "Durante el día para ver cómo va, y al cerrarlo.",
+  },
+  {
+    id: "comun.pegar", title: "Pegar una lista", what: "Añade muchos productos de una vez a partir de un texto copiado.",
+    effects: [e("Un producto por línea", "Entiende «3 x Silla», «Mesa, 2», «2 cajas de vasos» y columnas copiadas de una hoja de cálculo."), e("Línea dudosa", "Se marca y hay que mirarla antes de añadir."), e("Sin cantidad", "Se pone 1 y se avisa.")],
+    examples: [s("Hostelería", "el cliente manda el pedido por mensaje y se pega entero.")], when: "Cuando el pedido ya está escrito en otro sitio.",
   },
   {
     id: "comun.envio-automatico", title: "Qué sale sin revisión", what: "Condiciones que debe cumplir un registro para enviarse sin que nadie lo apruebe.",

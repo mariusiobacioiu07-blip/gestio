@@ -25,7 +25,7 @@ export const generalArticles: Article[] = [
   {
     id: "general.datos", module: "general", question: "¿Se guardan los datos que escribo?",
     variants: ["qué pasa con mis datos", "es privado", "usáis cookies", "se pierde al recargar la página", "se envía lo que pongo"], keywords: ["datos", "privacidad", "cookies", "guardar", "recargar", "seguro"],
-    answer: ["Lo que haces en las demostraciones no se envía a ningún sitio y se pierde al recargar.", "Este navegador recuerda por dónde ibas en los recorridos guiados, la configuración de tu empresa si pruebas el primer acceso y las asignaciones habituales que guardes. No se envían a nadie."], status: "disponible",
+    answer: ["Lo que haces en las demostraciones no se envía a ningún sitio y se pierde al recargar. Solo lo que tienes a medio escribir se conserva hasta que cierras la pestaña.", "Este navegador recuerda por dónde ibas en los recorridos guiados, la configuración de tu empresa si pruebas el primer acceso y las asignaciones habituales que guardes. No se envían a nadie."], status: "disponible",
     place: { href: "/cookies", label: "Política de cookies" },
   },
   {

@@ -173,7 +173,7 @@ export function createDeviceStore<Data, Config, Op extends BaseOperation>(option
   const DeviceContext = createContext<DeviceId>("a");
 
   function Provider({ children, ...start }: Start<Config> & { children: React.ReactNode }) {
-    const [drafts] = useState(() => new Drafts());
+    const [drafts] = useState(() => new Drafts(`gestio-a-medias-${options.name.toLowerCase()}${start.live ? "-empresa" : ""}`));
     return <DraftsContext.Provider value={drafts}><Context.Provider value={useValue(start, drafts)}>{children}</Context.Provider></DraftsContext.Provider>;
   }
 

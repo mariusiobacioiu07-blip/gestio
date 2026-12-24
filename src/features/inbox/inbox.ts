@@ -10,7 +10,7 @@ import type { Send, Stop } from "../deliveries/types";
 import type { PickupConfig } from "../pickups/config";
 import { amount, canPlan, dayText, openDispute, openExceptions, openRequests, pendingCancellation, proofNames, quantities, visitGroup, warnings } from "../pickups/logic";
 import { workIndex } from "../pickups/planning";
-import type { Order, PickupData } from "../pickups/types";
+import type { Order, PickupData, Postponed } from "../pickups/types";
 
 export type Kind =
   | "permiso" | "sin_asignar" | "atrasada" | "discrepancia" | "disputa" | "diferencia" | "anulacion" | "no_entregado"
@@ -141,6 +141,21 @@ export function decisions(data: PickupData, config: PickupConfig): Decision[] {
   return list.sort((a, b) => a.priority - b.priority || (a.since ?? a.date ?? "").localeCompare(b.since ?? b.date ?? ""));
 }
 export const isNotice = (d: Decision) => Boolean(kinds[d.kind].notice);
+/** Solo lo que puede esperar. Lo urgente, lo de hoy y lo que alguien aguarda en la calle no se pospone. */
+export const canPostpone = (d: Decision) => d.priority === 3 && d.kind !== "permiso";
+export const markOf = (d: Decision) => `${d.priority}|${d.title}|${d.detail}`;
+/** Aparta lo pospuesto. Vuelve solo al llegar su día o si lo que decía ha cambiado. */
+export function splitPostponed(data: PickupData, list: Decision[]): { now: Decision[]; later: (Decision & { postponed: Postponed })[] } {
+  const saved = new Map((data.postponed ?? []).filter((p) => p.until > data.today).map((p) => [p.id, p]));
+  const now: Decision[] = [];
+  const later: (Decision & { postponed: Postponed })[] = [];
+  for (const d of list) {
+    const postponed = saved.get(d.id);
+    if (postponed && canPostpone(d) && postponed.mark === markOf(d)) later.push({ ...d, postponed });
+    else now.push(d);
+  }
+  return { now, later };
+}
 export const pendingDecisions = (list: Decision[]) => list.filter((d) => !isNotice(d)).length;
 
 export type Filters = { text: string; kind: "" | Kind; priority: "" | `${Priority}`; who: string };

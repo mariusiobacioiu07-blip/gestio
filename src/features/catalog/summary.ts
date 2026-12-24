@@ -8,7 +8,7 @@ import type { Group, GroupId, Option } from "./types";
 export const listText = listed;
 const lower = (text: string) => (/^[A-ZÁÉÍÓÚ]{2}/.test(text) || /^(Excel|WhatsApp|Google|OneDrive|Dropbox|Webhooks|Drive)/.test(text) ? text : text[0].toLowerCase() + text.slice(1));
 const names = (list: Option[]) => listText(list.map((o) => lower(o.name)));
-const wholesale = ["control.conjunta", "control.resto"];
+const wholesale = ["control.conjunta", "control.resto", "control.firma"];
 export type SummaryLine = { group: Group; lines: string[] };
 
 export function summary(config: PickupConfig): SummaryLine[] {
@@ -40,6 +40,7 @@ export function summary(config: PickupConfig): SummaryLine[] {
       config.shared.confirmLevel === "general" ? "Sin revisar productos uno a uno" : names(on("control").filter((o) => o.kind === "varias" && !wholesale.includes(o.id))) ? `Se comprueba: ${names(on("control").filter((o) => o.kind === "varias" && !wholesale.includes(o.id)))}` : "Sin comprobaciones por producto",
       config.shared.confirmAll ? "Con confirmación conjunta" : "",
       config.shared.restOk ? "En las parciales, el resto se confirma de una vez" : "",
+      config.shared.jointSign ? "Una firma puede cubrir varias facturas o albaranes, y dice cuáles" : "Se pide una firma por documento",
     ],
     pruebas: () => [...required("pruebas", "prueba."), config.shared.customFields.length ? `Campos propios: ${listText(config.shared.customFields)}` : ""],
     consulta: () => {
@@ -50,9 +51,10 @@ export function summary(config: PickupConfig): SummaryLine[] {
       const must = [...on("condiciones").filter((o) => o.kind === "nivel" && o.read(config) === "obligatorio").map((o) => lower(o.name)), ...config.customChecks.filter((c) => config.checks[c] === "obligatorio").map(lower)];
       return [`Tipo de recogida: ${lower(one("condiciones", "¿Qué recoges?") ?? "")}`, must.length ? `Antes de cargar se exige: ${listText(must)}` : "Sin condiciones obligatorias", `Si algo no se cumple: ${lower(one("condiciones", "Si no se cumple algo obligatorio, ¿qué debe pasar?") ?? "")}`];
     },
-    justificantes: () => [...required("justificantes", "justificante."), on("justificantes", "copia.").length ? `Copia para la tienda: ${names(on("justificantes", "copia."))}` : "La tienda no recibe copia", `Recogidas imprevistas: ${lower(one("justificantes", "Si en la tienda aparece algo más, ¿qué se hace?") ?? "")}`],
+    justificantes: () => [...required("justificantes", "justificante."), on("justificantes", "copia.").length ? `Copia para la tienda: ${names(on("justificantes", "copia."))}` : "La tienda no recibe copia", config.jointPickups ? "Varias recogidas de una tienda se guardan juntas, con una firma" : "", `Recogidas imprevistas: ${lower(one("justificantes", "Si en la tienda aparece algo más, ¿qué se hace?") ?? "")}`],
     seguimiento: () => [
       config.shared.leftover === "almacen" ? "Lo no entregado vuelve al almacén" : "Lo no entregado se queda en el vehículo",
+      config.shared.autoClose ? "La visita se cierra sola al registrar lo último" : "Cada visita se cierra a mano",
       config.shared.allArrived ? "El almacén puede confirmar de una vez todo lo que llega" : "",
       ...(active.includes("recogidas") ? [
       config.reprogram === "oficina" ? "Si no se puede recoger, la oficina decide cuándo volver" : "Si no se puede recoger, pasa a la próxima visita",

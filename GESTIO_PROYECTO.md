@@ -85,8 +85,8 @@ Mediciones, fallos y propuestas: [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPL
 - **Siguiente funcionalidad:** **no autorizada**. No empezar ninguna de las otras 16.
 - **Pendiente de decisión:** [`PROPUESTA_FUNCIONALIDADES.md`](PROPUESTA_FUNCIONALIDADES.md), con el inventario de las 18 y
   los cambios propuestos. No aplicar nada sin aprobación.
-- **Simplificación:** los nueve fallos (F1–F9) están corregidos. Qué mejoras faltan, en el apartado 0 de
-  [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md). M5 y M6 son las que más ayudarían al repartidor: sin autorizar.
+- **Simplificación:** completada en lo autorizado (24-12-2026). La jornada normal baja de 77 pulsaciones a 60. Qué falta y qué se ha descartado, en
+  el apartado 0 de [`AUDITORIA_SIMPLIFICACION.md`](AUDITORIA_SIMPLIFICACION.md).
 - **No existe todavía:** base de datos, autenticación, registro, correo, envío del formulario,
   paneles reales, PWA, pagos, almacenamiento ni ninguna integración. Los paneles de Entregas y
   Recogidas son demostraciones.
@@ -377,16 +377,33 @@ Autorizada por el propietario tras la auditoría. Mediciones antes y después: a
 - **Borradores:** volver atrás no borra lo escrito en una confirmación.
 - La firma del conductor se puede reutilizar dentro de la misma visita y solo por él. La del comercio, nunca.
 
+Segunda parte, autorizada el 24-12-2026:
+
+- **Recogidas juntas** (`justificante.juntas`): cada orden conserva sus comprobaciones, series, foto y justificante. Se comparten la firma y el
+  guardado. Se puede dejar una fuera: sigue pendiente. Las que tienen algo que impide recogerlas no se juntan.
+- **Qué cubre cada firma:** se dice antes de firmar y queda escrito (`covers`) en registros, justificantes, comprobantes y archivos. Si la empresa quita
+  la firma conjunta (`control.firma`), se pide una por documento.
+- **Cierre automático** (`seguimiento.cierre`): la visita se cierra al registrar lo último. No se cierra con entregas, recogidas o permisos sin
+  resolver. Queda escrito que se cerró sola y se puede volver a abrir. Marcharse antes sigue siendo una acción expresa.
+- **Resumen del día:** se calcula con los registros, no se guarda ni se rellena. Lo que falta por registrar sale primero. Lo que llega tarde lo actualiza.
+- **Guardado automático:** guarda lo empezado en ese navegador hasta cerrar la pestaña. Nunca cuenta como hecho: pone «A medias» y sigue pendiente.
+- **Listas pegadas:** se enseña lo entendido antes de añadirlo. Un número que puede ser parte del nombre («TV 55») se pregunta. Máximo, 200 líneas.
+- **Posponer:** solo avisos y asuntos que pueden esperar. Nunca permisos, urgentes ni lo de hoy. Vuelven ese día, o antes si cambian.
+- **Preparar el día:** copia de otra jornada equipos, asignaciones y orden. No crea visitas, no quita trabajo a nadie y respeta lo ya cambiado para ese día.
+- **Quién va, propuesto** al crear entregas y visitas. Manda lo que elija la persona, también «Sin asignar».
+- **«Repetir la última entrega» no está implementada.** Utilidad, riesgos y condiciones, en el apartado 0 de la auditoría. Decide el propietario.
+
 ### Dónde está
 
 `src/features/inbox/` y `src/components/inbox/` (bandeja), `src/features/deliveries/custody.ts`, `autosend.ts` y `suggest.ts`,
-`src/features/common/drafts.ts`, `src/components/assign/AssignMany.tsx` y `src/features/scale/company.ts` (empresa grande de ejemplo).
+`src/features/common/drafts.ts`, `src/features/pickups/day.ts` (resumen), `src/features/deliveries/prepare.ts` y `paste.ts`,
+`src/components/pickups/JointPick.tsx`, `src/components/demo/` (`DayReport`, `Autosave`, `PasteLines`), `src/components/assign/AssignMany.tsx`, `PrepareDay.tsx` y `src/features/scale/company.ts` (empresa grande de ejemplo).
 
 ### Límites
 
 - La empresa grande se simula en un solo navegador. No prueba la capacidad de un servicio real con personas a la vez.
 - «Quién decide» se recuerda en el navegador: no identifica a nadie. Hará falta acceso propio.
-- Los avisos no se pueden posponer todavía.
+- El guardado automático no pasa de un móvil a otro y se pierde al cerrar la pestaña. En la versión real debe guardarse en el servidor, con cuentas.
 
 ## Configuración de la empresa (ampliación de la fase 2.2)
 
@@ -624,8 +641,7 @@ se desactivan, y la web ya no entrega el archivo.
 
 ### Producto y diseño
 
-- [ ] Simplificación pendiente de autorizar: recoger varias órdenes con un guardado, terminar la visita al guardar lo último, repetir la
-      última entrega, pegar una lista de productos y resumen del día.
+- [ ] Decidir si se hace «Repetir la última entrega» (explicada en la auditoría; recomendación: esperar).
 - [ ] Observar a repartidores y personal de oficina reales: la auditoría cuenta pasos, no mide a personas.
 - [ ] **Documento de control digital (DeCA):** obligatorio en transporte público de mercancías y sin desarrollar. Confirmar
       excepciones con un profesional.

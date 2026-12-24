@@ -25,6 +25,11 @@ import { FinishButton } from "./DayEnd";
 import { WorkerGoods } from "./Goods";
 import { loadNotice } from "@/features/deliveries/custody";
 import { PastAttempts } from "./PastAttempts";
+import { PasteLines } from "@/components/demo/PasteLines";
+import { DayDetail } from "@/components/demo/DayReport";
+import { Autosaved, Recovered } from "@/components/demo/Autosave";
+import { useDraft, useStarted } from "@/features/common/drafts";
+import { daySummary, nothingYet } from "@/features/pickups/day";
 
 const byDocument: ConfirmLevel[] = ["pedido", "factura", "albaran"];
 
@@ -67,7 +72,7 @@ export function History({ items, onOpen }: { items: { id: string; date: string; 
   );
 }
 
-type Screen = { name: "day" } | { name: "stop"; id: string } | { name: "confirm"; id: string; docIds: string[] } | { name: "new" } | { name: "incident"; id: string };
+type Screen = { name: "day" } | { name: "stop"; id: string } | { name: "confirm"; id: string; docIds: string[] } | { name: "new" } | { name: "summary" } | { name: "incident"; id: string };
 
 function Phone({ title, member }: { title: string; member: string }) {
   const { view: data, config, outbox, online, failNext, synced, notice, setOnline, setFailNext, retry, enqueue, closeNotice, id: device } = useDevice();
@@ -77,6 +82,7 @@ function Phone({ title, member }: { title: string; member: string }) {
   const [scanning, setScanning] = useState(false);
   const [day, setDay] = useState(data.today);
 
+  const started = useStarted();
   const go = (next: Screen) => { setToast(""); setScreen(next); };
   const resolved = (s: Stop) => s.docs.every((d) => s.resolutions[d.id]);
   const onDay = (s: Stop) => !config.planByDate || isDue(data.today, day, s.date, !resolved(s));
@@ -92,7 +98,10 @@ function Phone({ title, member }: { title: string; member: string }) {
   const history = data.stops.filter((s) => registeredBy(s, member)).sort((a, b) => b.date.localeCompare(a.date));
   const free = data.stops.filter((s) => isUnassigned(data, config, s) && onDay(s) && !resolved(s) && !mine.includes(s));
   const done = mine.filter(resolved).length;
-  const unfinished = own.filter((s) => s.date <= data.today && !resolved(s)).map((s) => shopOf(data, s).name);
+  /** Empezado y guardado en el móvil, pero sin confirmar: no cuenta como hecho. */
+  const halfway = (s: Stop) => !resolved(s) && started(`entrega|${s.id}|${member}|${data.today}`);
+  const unfinished = own.filter((s) => s.date <= data.today && !resolved(s)).map((s) => `${shopOf(data, s).name}${halfway(s) ? " (empezada, sin confirmar)" : ""}`);
+  const today = daySummary(data, config, { date: data.today, member });
   const load = new Map<string, number>();
   for (const s of mine) for (const doc of s.docs) if (!s.resolutions[doc.id]) for (const line of doc.lines) load.set(line.name, (load.get(line.name) ?? 0) + line.qty);
   const creators = [
@@ -132,7 +141,22 @@ function Phone({ title, member }: { title: string; member: string }) {
       <>
         {back({ name: "stop", id: stop.id }, "Volver")}
         <h2 className="text-xl font-extrabold">{shopOf(data, stop).name}</h2>
-        <ConfirmFlow stop={stop} docIds={screen.docIds} actorId={member} onDone={(saved) => { setScreen({ name: "stop", id: stop.id }); setToast(saved ? "Guardado en el dispositivo" : ""); }} />
+        <ConfirmFlow stop={stop} docIds={screen.docIds} actorId={member} onDone={(saved) => {
+          // Era lo último de esta visita: se vuelve a la ruta sin un paso más. Desde allí se puede consultar.
+          const closed = saved && config.autoClose && stop.docs.every((d) => stop.resolutions[d.id] || screen.docIds.includes(d.id)) && screen.docIds.some((id) => !stop.resolutions[id]);
+          setScreen(closed ? { name: "day" } : { name: "stop", id: stop.id });
+          setToast(closed ? `Guardado en el dispositivo. ${shopOf(data, stop).name}: todo registrado.` : saved ? "Guardado en el dispositivo" : "");
+        }} />
+      </>
+    );
+  } else if (screen.name === "summary") {
+    content = (
+      <>
+        {back({ name: "day" })}
+        <h2 className="text-2xl font-extrabold">Resumen de hoy</h2>
+        <p className="text-sm text-ink-500">Se hace solo con lo que has registrado. La oficina ve lo mismo.</p>
+        {outbox.length > 0 && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{count(outbox.length, "registro")} sin enviar todavía: la oficina lo verá cuando haya cobertura.</p>}
+        <Panel><DayDetail summary={today} both={{ entregas: true, recogidas: false }} names={deliveryRights(config, "trabajador").has("productos")} /></Panel>
       </>
     );
   } else if (screen.name === "incident" && stop) {
@@ -221,7 +245,7 @@ function Phone({ title, member }: { title: string; member: string }) {
                       <span className="block text-sm text-ink-500">
                         {count(s.docs.length, "factura")} · {count(quantities(s).total, "unidad", "unidades")}{unit === "zona" ? ` · ${shopOf(data, s).address.split(",")[0]}` : ""}{!config.planByDate && s.date !== data.today ? ` · ${s.date.split("-").reverse().join("/")}` : ""}
                       </span>
-                      <StatusBadge status={stopStatus(s, data.today, unit)} />
+                      {halfway(s) ? <Badge tone="amber">A medias, sin confirmar</Badge> : <StatusBadge status={stopStatus(s, data.today, unit)} />}
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-brand-600" aria-hidden="true" />
                   </button>
@@ -303,9 +327,10 @@ function Phone({ title, member }: { title: string; member: string }) {
         <div className="grid gap-2">
           {types.length > 0 && <button type="button" className={buttonClass("soft", "md")} onClick={() => setScanning(true)}><ScanLine className="size-5" aria-hidden="true" /> Escanear</button>}
                   </div>
+        {!nothingYet(today) && <button type="button" data-tour="ver-resumen" className={buttonClass("outline", "md", "w-full")} onClick={() => go({ name: "summary" })}>Ver el resumen de hoy</button>}
         {(crews.length > 0 || mine.some((s) => s.org)) && (
           <div data-tour="finalizar-jornada"><FinishButton label="Finalizar jornada" pending={unfinished} text="Lo pendiente no se pierde: la oficina lo verá para decidir cuándo se entrega."
-            onFinish={() => { for (const g of workGroups(config, memberJornadas(data, config, member), mine)) enqueue({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); setToast("Jornada finalizada"); }} /></div>
+            onFinish={() => { for (const g of workGroups(config, memberJornadas(data, config, member), mine)) enqueue({ type: "end_day", ...g, by: member, left: unfinished, label: "Fin de jornada" }); setScreen({ name: "summary" }); setToast("Jornada finalizada"); }} /></div>
         )}
       </>
     );
@@ -321,25 +346,28 @@ function Phone({ title, member }: { title: string; member: string }) {
 
 function IncidentForm({ stopId, member, shopName, onDone }: { stopId: string; member: string; shopName: string; onDone: () => void }) {
   const { view, enqueue } = useDevice();
-  const [title, setTitle] = useState("Producto dañado");
-  const [detail, setDetail] = useState("");
-  const [photo, setPhoto] = useState(false);
+  const draft = useDraft(`incidencia|${stopId}|${member}|${view.today}`, () => ({ title: "Producto dañado", detail: "", photo: false }));
+  const { title, detail, photo } = draft.value;
+  const set = (change: Partial<typeof draft.value>) => draft.set((d) => ({ ...d, ...change }));
   return (
     <Panel title="Nueva incidencia">
+      <Recovered draft={draft} />
       <p className="mb-2 text-sm text-ink-500">{shopName}. No cambia el resultado de la entrega.</p>
       <Field label="Tipo">
-        <select className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)}>
+        <select className={inputClass} value={title} onChange={(e) => set({ title: e.target.value })}>
           {["Producto dañado", "Falta mercancía", "Problema de acceso", "Retraso", "Avería del vehículo", "Otra"].map((t) => <option key={t}>{t}</option>)}
         </select>
       </Field>
-      <div className="mt-2"><Field label="Descripción"><textarea className={`${inputClass} min-h-24`} value={detail} onChange={(e) => setDetail(e.target.value)} /></Field></div>
-      <button type="button" className={buttonClass(photo ? "outline" : "soft", "md", "mt-2 w-full")} onClick={() => setPhoto(true)}>
+      <div className="mt-2"><Field label="Descripción"><textarea className={`${inputClass} min-h-24`} value={detail} onChange={(e) => set({ detail: e.target.value })} /></Field></div>
+      <button type="button" className={buttonClass(photo ? "outline" : "soft", "md", "mt-2 w-full")} onClick={() => set({ photo: true })}>
         <Camera className="size-5" aria-hidden="true" /> {photo ? "Foto añadida" : "Añadir foto (simulada)"}
       </button>
       {photo && <div className="mt-2"><PhotoThumb kind="mercancia" /></div>}
+      <Autosaved draft={draft} pending="Hasta que la registres, la oficina no la ve." />
       <button type="button" className={buttonClass("primary", "lg", "mt-3 w-full")}
         onClick={() => {
           enqueue({ type: "incident", label: `Incidencia · ${shopName}`, incident: { id: uid("inc"), stopId, title, detail: detail.trim() || "Sin descripción", by: member, at: nowIso(view.today), open: true, photo } });
+          draft.clear();
           onDone();
         }}>
         Registrar
@@ -419,20 +447,37 @@ function PhotoDelivery({ groupId, member, onDone }: CreateProps) {
 
 function ManualDelivery({ groupId, member, onDone }: CreateProps) {
   const { view, config, enqueue } = useDevice();
-  const [form, setForm] = useState({ client: "", invoice: "", product: "", qty: 1 });
+  const draft = useDraft(`alta-entrega|${member}|${view.today}`, () => ({ client: "", invoice: "", lines: [{ name: "", qty: 1 }] }));
+  const form = draft.value;
+  const set = (next: Partial<typeof form>) => draft.set((d) => ({ ...d, ...next }));
+  const change = (i: number, next: Partial<(typeof form.lines)[number]>) => set({ lines: form.lines.map((l, n) => (n === i ? { ...l, ...next } : l)) });
+  const products = [...new Set(view.stops.slice(0, 60).flatMap((s) => s.docs.flatMap((d) => d.lines.map((l) => l.name))))].slice(0, 40);
   const repeated = Boolean(form.invoice.trim()) && invoiceExists(view, form.invoice);
   return (
     <form className="space-y-2" onSubmit={(e) => {
       e.preventDefault();
       if (repeated) return;
-      enqueue({ type: "add", label: `Alta · ${form.client}`, ...mobileStop(view, config, { client: form.client.trim(), invoiceRef: form.invoice.trim(), groupId, by: member, lines: [{ name: form.product.trim(), qty: form.qty, price: 0 }] }, nowIso(view.today)) });
+      enqueue({ type: "add", label: `Alta · ${form.client}`, ...mobileStop(view, config, { client: form.client.trim(), invoiceRef: form.invoice.trim(), groupId, by: member, lines: form.lines.map((l) => ({ name: l.name.trim(), qty: l.qty, price: 0 })) }, nowIso(view.today)) });
+      draft.clear();
       onDone();
     }}>
-      <Field label="Cliente"><input required className={inputClass} value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} /></Field>
-      <Field label="Número de factura"><input required className={inputClass} value={form.invoice} onChange={(e) => setForm({ ...form, invoice: e.target.value })} /></Field>
-      <Field label="Producto"><input required className={inputClass} value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })} /></Field>
-      <Field label="Cantidad"><input required type="number" min="1" className={inputClass} value={form.qty} onChange={(e) => setForm({ ...form, qty: Math.max(1, Math.floor(Number(e.target.value))) })} /></Field>
+      <Recovered draft={draft} />
+      <Field label="Cliente"><input required className={inputClass} value={form.client} onChange={(e) => set({ client: e.target.value })} /></Field>
+      <Field label="Número de factura"><input required className={inputClass} value={form.invoice} onChange={(e) => set({ invoice: e.target.value })} /></Field>
+      <datalist id="productos-movil">{products.map((p) => <option key={p} value={p} />)}</datalist>
+      {form.lines.map((line, i) => (
+        <div key={i} className="grid grid-cols-[1fr_5rem] gap-2">
+          <Field label={form.lines.length > 1 ? `Producto ${i + 1}` : "Producto"}><input required className={inputClass} list="productos-movil" value={line.name} onChange={(e) => change(i, { name: e.target.value })} /></Field>
+          <Field label={form.lines.length > 1 ? `Cantidad ${i + 1}` : "Cantidad"}><input required type="number" min="1" className={inputClass} value={line.qty} onChange={(e) => change(i, { qty: Math.max(1, Math.floor(Number(e.target.value))) })} /></Field>
+          {form.lines.length > 1 && <button type="button" className="col-span-2 min-h-11 text-left text-sm font-semibold text-red-800" onClick={() => set({ lines: form.lines.filter((_, n) => n !== i) })}>Quitar producto {i + 1}</button>}
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={buttonClass("soft", "sm")} onClick={() => set({ lines: [...form.lines, { name: "", qty: 1 }] })}>Añadir producto</button>
+        <PasteLines known={products} onAdd={(pasted) => set({ lines: [...form.lines.filter((l) => l.name.trim()), ...pasted.map((l) => ({ name: l.name, qty: l.qty }))] })} />
+      </div>
       {repeated && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-900">Esa factura ya existe.</p>}
+      <Autosaved draft={draft} pending="Hasta que la crees, la oficina no la ve." />
       <button type="submit" disabled={repeated} className={buttonClass("primary", "lg", "w-full disabled:opacity-40")}>Crear entrega</button>
     </form>
   );

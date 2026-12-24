@@ -1,5 +1,6 @@
 /** Planificación: a qué visita va cada orden. Una orden tiene como mucho una tarea pendiente. */
 import { keepAssignments, itemJornada, moveWork, place, soloGroup, wouldMove, type Reassign } from "../deliveries/assign";
+import { prepareCrews, reorderItems, summaryText, type DayPlan } from "../deliveries/prepare";
 import { addDays } from "../deliveries/seed";
 import { addDeliveries } from "../deliveries/service";
 import { ruleGroup } from "../deliveries/logic";
@@ -118,10 +119,37 @@ export const cancelVisit = (source: PickupData, config: PickupConfig, visitId: s
 /** El trabajador se marcha: lo que no ha intentado vuelve a la bandeja sin contar como intento. */
 export function finishVisit(data: PickupData, config: PickupConfig, visit: Visit, at: string, by?: string) {
   if (visit.status !== "prevista") return;
+  visit.autoClosed = undefined;
   visit.status = "terminada";
   visit.leftAt = at;
   visit.history.push({ at, text: `Visita terminada${by ? ` por ${personName(data, by)}` : ""}` });
-  for (const order of data.orders.filter((o) => o.task?.visitId === visit.id)) release(data, config, order, at, "La visita terminó sin intentar esta recogida. No cuenta como intento");
+  const skipped = data.orders.filter((o) => o.task?.visitId === visit.id);
+  if (skipped.length) visit.skipped = skipped.map((o) => o.code);
+  for (const order of skipped) release(data, config, order, at, "La visita terminó sin intentar esta recogida. No cuenta como intento");
+}
+
+/** Lo que impide cerrar una visita: facturas sin registrar, recogidas sin intentar o permisos sin respuesta. */
+export function visitPending(data: PickupData, visit: Visit): string[] {
+  const stop = data.deliveries.stops.find((s) => s.id === visit.stopId);
+  return [
+    ...(stop?.docs.filter((d) => !stop.resolutions[d.id]).map((d) => `Entrega: factura ${d.invoiceRef}`) ?? []),
+    ...data.orders.filter((o) => o.task?.visitId === visit.id).map((o) => `Recogida ${o.code}`),
+    ...data.requests.filter((r) => r.visitId === visit.id && (r.status === "pendiente" || r.status === "informacion")).map((r) => `Permiso sin respuesta: ${r.product}`),
+  ];
+}
+/** Cierra la visita en la que se acaba de registrar lo último. Nunca con algo pendiente ni si la empresa prefiere cerrarla a mano. */
+export function closeIfDone(data: PickupData, config: PickupConfig, visit: Visit | undefined, record: { at: string; by: string }, at: string) {
+  if (!config.shared.autoClose || visit?.status !== "prevista" || visit.date !== data.today || visitPending(data, visit).length) return;
+  visit.status = "terminada";
+  visit.leftAt = record.at;
+  visit.autoClosed = true;
+  visit.history.push({ at, text: `Visita cerrada sola al registrar ${personName(data, record.by)} lo último: no quedaba nada pendiente` });
+}
+export function reopenVisit(data: PickupData, visit: Visit | undefined, by: string, at: string) {
+  if (visit?.status !== "terminada" || visit.date !== data.today) return;
+  visit.status = "prevista";
+  visit.leftAt = visit.autoClosed = visit.skipped = undefined;
+  visit.history.push({ at, text: `${personName(data, by)} sigue en la tienda: la visita vuelve a estar abierta` });
 }
 
 const attended = (data: PickupData, visit: Visit) =>
@@ -303,3 +331,16 @@ export const reorganizeVisits = (source: PickupData, config: PickupConfig, moves
     if (!changed) return false;
     data.log.unshift({ at, text: `Asignación. La oficina reorganiza ${count(changed, "visita")}.` });
   });
+
+/** Prepara un día como otro anterior: equipos, visitas sin asignar y orden de las rutas, en un solo cambio. */
+export function prepareVisits(source: PickupData, config: PickupConfig, plan: DayPlan, at: string): PickupData {
+  const crewed = changeCrews(source, (d) => prepareCrews(d, config.shared, plan, at));
+  const assigned = reorganizeVisits(crewed, config, plan.moves, at);
+  return edit(assigned, (data) => {
+    const stops = new Map(data.deliveries.stops.map((s) => [s.id, s]));
+    const moved = reorderItems(data.visits, plan.routes, plan.from, at);
+    for (const visit of moved) { const stop = visit.stopId && stops.get(visit.stopId); if (stop) stop.order = visit.order; }
+    if (!moved.length && assigned === source) return false;
+    data.log.unshift({ at, text: summaryText(plan) });
+  });
+}

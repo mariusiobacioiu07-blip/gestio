@@ -124,3 +124,4 @@ export const planned: Record<string, string> = {
   "Formularios personalizados": "Permitirá crear formularios propios para cualquier trabajo.",
   Integraciones: "Permitirá conectar Gestio con las herramientas de la empresa.",
 };
+export const autoClose = t("Permite que la visita termine sola al registrar lo último que quedaba en ella.", "Solo se cierra si no queda ninguna entrega, recogida ni permiso por resolver. Se avisa en el móvil y, si seguías allí, puedes volver a abrirla. Si la quitas, hay que pulsar «Terminar visita» en las recogidas y volver a la ruta en las entregas.", "Nadie olvida cerrar una visita ya hecha.", "Las que hacen muchas paradas al día.", "Guardan lo último y siguen con la ruta.", "Entregas dos facturas y recoges una caja: al guardar la caja, la visita queda hecha.");

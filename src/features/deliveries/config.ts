@@ -234,6 +234,10 @@ export type DeliveryConfig = {
   confirmAll: boolean;
   /** «El resto está bien»: tras marcar lo que falla, confirma de una vez los demás productos. */
   restOk: boolean;
+  /** Una sola firma vale para varios documentos del mismo establecimiento. */
+  jointSign: boolean;
+  /** La visita se cierra sola al registrar lo último, si no queda nada pendiente. */
+  autoClose: boolean;
   /** «Ha llegado todo»: el almacén confirma de una vez lo que esperaba. */
   allArrived: boolean;
   /** Qué se hace con lo que no se entrega, si nadie decide otra cosa. */
@@ -280,6 +284,8 @@ const essential: DeliveryConfig = {
   control: [],
   confirmAll: true,
   restOk: true,
+  jointSign: true,
+  autoClose: true,
   allArrived: true,
   leftover: "almacen",
   requirements: {
@@ -318,6 +324,8 @@ const professional: DeliveryConfig = {
   control: ["cantidades"],
   confirmAll: true,
   restOk: true,
+  jointSign: true,
+  autoClose: true,
   allArrived: true,
   leftover: "almacen",
   requirements: {

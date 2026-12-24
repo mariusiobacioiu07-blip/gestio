@@ -69,6 +69,8 @@ export type AttemptEvidence = {
   suggestedDate?: string;
   /** Prueba que no se ha podido obtener y por qué. No sustituye a la prueba: queda para revisión. */
   exception?: { missing: ProofId[]; reason: string };
+  /** Órdenes que cubre esta firma, cuando es una sola para varias. */
+  covers?: string[];
 };
 export type AttemptLine = { lineId: string; qty: number; serials: string[]; damaged?: boolean };
 export type Attempt = {
@@ -178,6 +180,10 @@ export type Visit = {
   stopId?: string;
   status: "prevista" | "terminada" | "cancelada" | "no_atendida";
   leftAt?: string;
+  /** Se cerró sola al registrar lo último. */
+  autoClosed?: boolean;
+  /** Recogidas que volvieron a la oficina sin intentarse al terminar la visita. */
+  skipped?: string[];
   history: HistoryEntry[];
 };
 
@@ -234,6 +240,8 @@ export type Alert = { id: string; audience: "almacen" | "trafico" | "responsable
 export type Incident = { id: string; orderId: string; title: string; detail: string; by: string; at: string; open: boolean; origin?: RunOrigin; solution?: string; closedBy?: string; closedAt?: string };
 export type Report = { id: string; title: string; at: string; lines: string[]; origin?: RunOrigin; closed?: string };
 
+export type Postponed = { id: string; title: string; until: string; by: string; at: string; /** Lo que decía al posponerlo: si cambia, vuelve a la lista. */ mark: string };
+
 export type PickupData = {
   today: string;
   /** Datos completos de Entregas: mismas tiendas, personas, vehículos y visitas. */
@@ -251,6 +259,8 @@ export type PickupData = {
   incidents: Incident[];
   reports: Report[];
   runs: RuleRun[];
+  /** Avisos de la bandeja dejados para otro día. No cambian nada de lo que avisan. */
+  postponed?: Postponed[];
   log: HistoryEntry[];
   /** Operaciones ya recibidas: un reenvío no vuelve a aplicarse. */
   applied: string[];
@@ -263,6 +273,8 @@ export type PickupOperation = { id: string; label: string; status: "guardada" | 
   | { type: "request"; request: PickupRequest }
   | { type: "answer"; requestId: string; text: string; by: string }
   | { type: "leave"; visitId: string; by: string }
+  /** Seguía en la tienda: la visita terminada vuelve a estar abierta. */
+  | { type: "reopen"; visitId: string; by: string }
   | { type: "claim"; visitId: string; unit: AssignUnit; groupId: string; by: string }
   | { type: "reorder"; visitIds: string[] }
 );

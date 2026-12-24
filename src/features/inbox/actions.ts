@@ -9,6 +9,7 @@ import { dayText, edit } from "../pickups/logic";
 import { addVisit, linkWaiting, planProblem, withDeliveries, type PlanChoice } from "../pickups/planning";
 import { closeIncidents as closePickupIncidents } from "../pickups/service";
 import type { PickupData } from "../pickups/types";
+import { canPostpone, markOf, type Decision } from "./inbox";
 
 /** Aprueba o reintenta envíos. Solo cambia los que siguen en ese estado: repetirlo no los envía dos veces. */
 export const releaseSends = (source: PickupData, ids: string[], from: "revision" | "error", at: string) =>
@@ -107,4 +108,21 @@ export const seeClosings = (source: PickupData, ids: string[], by: string, at: s
     const list = data.deliveries.closings.filter((c) => ids.includes(c.id) && !c.seen);
     for (const closing of list) closing.seen = { by, at };
     return list.length > 0;
+  });
+
+/** Deja avisos para otro día. Queda escrito quién lo hizo; el asunto sigue abierto y no cambia. */
+export const postpone = (source: PickupData, items: Decision[], until: string, by: string, at: string) =>
+  edit(source, (data) => {
+    const list = items.filter(canPostpone);
+    if (!list.length || until <= data.today) return false;
+    const ids = new Set(list.map((d) => d.id));
+    data.postponed = [...(data.postponed ?? []).filter((p) => !ids.has(p.id)), ...list.map((d) => ({ id: d.id, title: d.title, until, by, at, mark: markOf(d) }))];
+    data.log.unshift({ at, text: `${by} deja para el ${dayText(until)} ${count(list.length, "aviso")}: ${list.slice(0, 5).map((d) => d.title).join(", ")}${list.length > 5 ? "…" : ""}.` });
+  });
+export const recall = (source: PickupData, ids: string[], by: string, at: string) =>
+  edit(source, (data) => {
+    const back = (data.postponed ?? []).filter((p) => ids.includes(p.id));
+    if (!back.length) return false;
+    data.postponed = data.postponed!.filter((p) => !ids.includes(p.id));
+    data.log.unshift({ at, text: `${by} recupera ${count(back.length, "aviso pospuesto", "avisos pospuestos")}: ${back.map((p) => p.title).slice(0, 5).join(", ")}.` });
   });

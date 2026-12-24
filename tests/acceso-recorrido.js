@@ -356,7 +356,9 @@ const URL_ACCESO = BASE + "/primer-acceso";
         "Necesita tu decisión",
         "Tus entregas",
         "Tus recogidas",
+        "Preparar el día",
         "Asignaciones de cada día",
+        "El resumen del día",
         "El móvil de tu equipo",
         "Configuración permanente",
       ]) {

@@ -12,6 +12,7 @@ import { useHelp, useHelpScreen, type HelpScreen } from "@/components/help/HelpP
 import { CompanyView as PickupsView, PickupAssignments } from "@/components/pickups/CompanyView";
 import { NextVisit } from "@/components/pickups/NextVisit";
 import { WarehouseView as PickupsWarehouse } from "@/components/pickups/WarehouseView";
+import { DayReport } from "@/components/demo/DayReport";
 import { Inbox } from "@/components/inbox/Inbox";
 import { buttonClass } from "@/components/ui/Button";
 import { planned } from "@/features/catalog/catalog";
@@ -20,7 +21,7 @@ import type { GroupId, Module } from "@/features/catalog/types";
 import { withTour } from "@/features/help/progress";
 import type { Place } from "@/features/help/types";
 import { stopStatus } from "@/features/deliveries/logic";
-import { decisions, pendingDecisions } from "@/features/inbox/inbox";
+import { decisions, pendingDecisions, splitPostponed } from "@/features/inbox/inbox";
 import { stats } from "@/features/pickups/logic";
 import { openVisits } from "@/features/pickups/planning";
 import { DeliveriesBridge, usePickups } from "@/features/pickups/store";
@@ -34,7 +35,7 @@ const tabs = [
   { id: "config", label: "Configuración", icon: Settings2 },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
-type Section = "inicio" | "asignaciones" | Module;
+type Section = "inicio" | "asignaciones" | "resumen" | Module;
 /** Pasos de los asistentes de cada demostración, en el orden de sus apartados. */
 const wizard: Record<Module, GroupId[]> = {
   entregas: ["funciones", "entrada", "asignacion", "control", "pruebas", "consulta", "destino", "reglas", "seguimiento"],
@@ -60,7 +61,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
   const shown = functions.map((f): Module => f.id).filter((m) => config.modules[m] || exists[m]);
   const label = (m: Module) => (config.modules[m] ? nameOf(m) : `${nameOf(m)} (desactivada)`);
   const loose = openVisits(server, config).length;
-  const undecided = useMemo(() => pendingDecisions(decisions(server, config)), [server, config]);
+  const undecided = useMemo(() => pendingDecisions(splitPostponed(server, decisions(server, config)).now), [server, config]);
   const startOver = () => { setRound(round + 1); setSection("inicio"); show("empresa"); setConfirming(false); };
   const openGroup = (id: GroupId) => { setGroup(id); setConfigView("apartados"); show("config"); };
 
@@ -74,7 +75,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
     if (next === "config") { const id = place.group ?? (module && place.step !== undefined ? wizard[module][place.step] : undefined); if (id) setGroup(id); }
     if (module && next === "empresa") setSection(module);
     if (module && next === "almacen") setDepot(module);
-    if (!module && next === "empresa") setSection(place.anchor === "jornadas" || place.anchor?.startsWith("ayuda-comun.asignaciones") ? "asignaciones" : "inicio");
+    if (!module && next === "empresa") setSection(place.anchor === "resumen-dia" ? "resumen" : place.anchor === "jornadas" || place.anchor === "preparar-dia" || place.anchor?.startsWith("ayuda-comun.asignaciones") ? "asignaciones" : "inicio");
     if (next !== tab) show(next);
     return true;
   };
@@ -89,7 +90,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
       <div key={round} className="space-y-4">
         {tab === "empresa" && (
           <>
-            <div data-tour="apartados"><Segmented label="Apartado del panel" value={section} onChange={setSection} options={[{ id: "inicio", label: `Inicio${undecided ? ` (${undecided} por decidir)` : ""}` }, ...shown.map((m) => ({ id: m, label: label(m) })), { id: "asignaciones", label: `Asignaciones${loose ? ` (${loose} sin asignar)` : ""}` }]} /></div>
+            <div data-tour="apartados"><Segmented label="Apartado del panel" value={section} onChange={setSection} options={[{ id: "inicio", label: `Inicio${undecided ? ` (${undecided} por decidir)` : ""}` }, ...shown.map((m) => ({ id: m, label: label(m) })), { id: "asignaciones", label: `Asignaciones${loose ? ` (${loose} sin asignar)` : ""}` }, { id: "resumen", label: "Resumen del día" }]} /></div>
             {loose > 0 && section !== "asignaciones" && section !== "inicio" && (
               <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900"><TriangleAlert className="size-5 shrink-0" aria-hidden="true" /> {loose === 1 ? "1 visita sin asignar: nadie la tiene en su móvil." : `${loose} visitas sin asignar: nadie las tiene en su móvil.`}
                 <button type="button" className="min-h-11 underline" onClick={() => setSection("asignaciones")}>Asignar{loose === 1 ? "la" : "las"}</button></p>
@@ -101,6 +102,7 @@ export function CompanyPanel({ access, save, onRestart }: { access: Access; save
             )}
             {section === "entregas" && <DeliveriesBridge><DeliveriesView embedded paused={!config.modules.entregas} /></DeliveriesBridge>}
             {section === "recogidas" && <><NextVisit /><PickupsView embedded paused={!config.modules.recogidas} /></>}
+            {section === "resumen" && <DayReport data={server.deliveries} config={config.shared} pickups={{ data: server, config }} both={{ entregas: shown.includes("entregas"), recogidas: shown.includes("recogidas") }} />}
             {section === "asignaciones" && <><h1 className="text-2xl font-extrabold tracking-tight">Asignaciones</h1><PickupAssignments /></>}
           </>
         )}

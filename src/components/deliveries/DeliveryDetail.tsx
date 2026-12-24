@@ -1,6 +1,6 @@
 "use client";
 
-import { count, word } from "@/features/common/text";
+import { count, coverText, word } from "@/features/common/text";
 import { FileText } from "lucide-react";
 import { HeldCard } from "./Goods";
 import { PastAttempts } from "./PastAttempts";
@@ -73,7 +73,7 @@ export function DeliveryDetail({ stop }: { stop: Stop }) {
           return (
             <div key={doc.id} className="mb-3 rounded-xl border border-line p-3 text-sm">
               <p className="font-bold">Pedido {doc.orderRef} · Factura {doc.invoiceRef} · Albarán {doc.noteRef}</p>
-              <p className="text-ink-500">{result ? `${outcomes[result.outcome]} · ${name(result.by)}${result.evidence.noTime ? "" : ` · ${time(result.at)}`}${result.reason ? ` · ${result.reason}` : ""}${result.joint ? " · productos confirmados de una vez" : ""}` : "Sin registrar"}</p>
+              <p className="text-ink-500">{result ? `${outcomes[result.outcome]} · ${name(result.by)}${result.evidence.noTime ? "" : ` · ${time(result.at)}`}${result.reason ? ` · ${result.reason}` : ""}${result.joint ? " · productos confirmados de una vez" : ""}${result.evidence.signature && result.evidence.covers ? ` · ${coverText(result.evidence.covers)}` : ""}` : "Sin registrar"}</p>
               {isDisputed(stop, doc.id) && <p className="font-semibold text-red-800">En discrepancia: se muestra el primer registro recibido, todavía sin validar.</p>}
               {doc.lines.length > 0 && (
                 <table className="mt-2 w-full text-left">
